@@ -1,0 +1,35 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "ascend-optimization",
+  "owner": {
+    "name": "HG-KDA"
+  },
+  "metadata": {
+    "description": "昇腾算子性能诊断、严格 Triton 优化与 DeepSeek harness 集成",
+    "version": "0.1.0",
+    "pluginRoot": "./plugins"
+  },
+  "plugins": [
+    {
+      "name": "hgkda-kernel-design",
+      "description": "在 DeepSeek harness（omp）中调起 HG-KDA kernel design，显示流程、结果与优化历史。",
+      "source": "./hgkda/harness-plugin",
+      "category": "development",
+      "tags": [
+        "ascend",
+        "triton",
+        "kernel",
+        "performance",
+        "mcp",
+        "dashboard"
+      ],
+      "keywords": [
+        "hgkda",
+        "kernel-design",
+        "ascend",
+        "triton"
+      ],
+      "version": "0.1.0"
+    }
+  ]
+}

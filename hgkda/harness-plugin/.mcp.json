@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "hgkda": {
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server/kda_mcp.py"
+      ],
+      "env": {
+        "KDA_PLUGIN_ROOT": "${CLAUDE_PLUGIN_ROOT}"
+      },
+      "timeout": 3600000,
+      "instructions": true
+    }
+  }
+}

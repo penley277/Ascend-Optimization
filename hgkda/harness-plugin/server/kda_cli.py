@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""HG-KDA 插件的命令行入口；与 MCP 工具共享同一套显式动作。"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import kda_core as core  # noqa: E402
+import kda_dashboard as dashboard  # noqa: E402
+
+
+def emit(value, pretty: bool) -> int:
+    print(json.dumps(value, ensure_ascii=False, indent=2 if pretty else None, allow_nan=False))
+    return 0
+
+
+def read_json_argument(value: str | None):
+    if not value:
+        return None
+    path = Path(value).expanduser()
+    if path.is_file():
+        return json.loads(path.read_text(encoding="utf8"))
+    return json.loads(value)
+
+
+def parser() -> argparse.ArgumentParser:
+    root = argparse.ArgumentParser(description="HG-KDA kernel design 插件控制面")
+    root.add_argument("--pretty", action="store_true")
+    commands = root.add_subparsers(dest="command", required=True)
+
+    commands.add_parser("doctor", help="检查安装、交付、dashboard 与设备环境")
+
+    operators = commands.add_parser("operators", help="列出算子或读取单个算子交付")
+    operators.add_argument("--operator")
+    operators.add_argument("--accepted-only", action="store_true")
+
+    start = commands.add_parser("start", help="prepare 新运行")
+    start.add_argument("--operator", required=True)
+    start.add_argument("--environment")
+    start.add_argument("--environment-json")
+    start.add_argument("--run-directory")
+    start.add_argument("--policy", choices=["performance_first", "target_only"], default="performance_first")
+    start.add_argument("--threshold", type=float)
+    start.add_argument("--label")
+
+    status = commands.add_parser("status", help="运行状态或运行列表")
+    status.add_argument("--run")
+    status.add_argument("--all", action="store_true")
+
+    advance = commands.add_parser("advance", help="执行一个 hgkda 动作")
+    advance.add_argument("--run")
+    advance.add_argument("--action", required=True)
+    advance.add_argument("--options", help="JSON 对象或文件")
+    advance.add_argument("--round", default="host")
+    advance.add_argument("--timeout", type=int)
+
+    record = commands.add_parser("record", help="登记决策或源码审查")
+    record.add_argument("--run")
+    record.add_argument("--round", default="host")
+    record.add_argument("--json", help="完整记录 JSON 文件；与下方字段合并")
+    record.add_argument("--kind", choices=["decision", "review"])
+    record.add_argument("--hypothesis")
+    record.add_argument("--change")
+    record.add_argument("--expected")
+    record.add_argument("--validation")
+    record.add_argument("--evidence", help="JSON 证据数组")
+    record.add_argument("--reviewer")
+    record.add_argument("--review-note")
+    record.add_argument("--method")
+    record.add_argument("--all-branches", action="store_true")
+    record.add_argument("--dependencies", action="store_true")
+
+    launch = commands.add_parser("launch", help="启动无头 DeepSeek harness")
+    launch.add_argument("--run")
+    launch.add_argument("--extra-prompt")
+    launch.add_argument("--model")
+    launch.add_argument("--max-time")
+
+    job = commands.add_parser("job", help="查询或停止无头作业")
+    job.add_argument("--run")
+    job.add_argument("--job")
+    job.add_argument("--action", choices=["status", "list", "stop"], default="status")
+
+    history = commands.add_parser("history", help="算子优化历史")
+    history.add_argument("--operator", required=True)
+    history.add_argument("--limit", type=int, default=0)
+
+    dash = commands.add_parser("dashboard", help="本地 dashboard")
+    dash.add_argument("--action", choices=["ensure", "status", "stop", "open"], default="ensure")
+    # 允许 --pretty 写在子命令之后；默认值由根解析器提供。
+    for sub in commands.choices.values():
+        sub.add_argument("--pretty", action="store_true", default=argparse.SUPPRESS)
+    return root
+
+
+def main(argv=None) -> int:
+    args = parser().parse_args(argv)
+    try:
+        if args.command == "doctor":
+            return emit(core.doctor(), args.pretty)
+        if args.command == "operators":
+            distribution = core.resolve_distribution()
+            if args.operator:
+                return emit(core.operator_detail(distribution, args.operator), args.pretty)
+            rows = core.operator_rows(distribution)
+            if args.accepted_only:
+                rows = [row for row in rows if row.get("accepted")]
+            return emit({"distribution": str(distribution) if distribution else None, "rows": rows}, args.pretty)
+        if args.command == "start":
+            environment = (read_json_argument(args.environment_json)
+                           if args.environment_json else args.environment)
+            return emit(core.prepare_run(
+                operator=args.operator,
+                environment=environment,
+                run_directory=args.run_directory,
+                optimization_policy=args.policy,
+                threshold=args.threshold,
+                label=args.label,
+            ), args.pretty)
+        if args.command == "status":
+            return emit(core.list_runs() if args.all else core.state_summary(args.run), args.pretty)
+        if args.command == "advance":
+            return emit(core.run_action(
+                run_reference=args.run,
+                action=args.action,
+                options=read_json_argument(args.options) or {},
+                round_id=args.round,
+                timeout=args.timeout,
+            ), args.pretty)
+        if args.command == "record":
+            document = read_json_argument(args.json) or {}
+            kind = args.kind or ("decision" if document.get("hypothesis") else "review")
+            if kind == "decision":
+                return emit(core.record_decision(
+                    run_reference=args.run,
+                    hypothesis=args.hypothesis or document.get("hypothesis", ""),
+                    change=args.change or document.get("change", ""),
+                    expected=args.expected or document.get("expected", ""),
+                    validation=args.validation or document.get("validation", ""),
+                    evidence=read_json_argument(args.evidence) or document.get("evidence") or [],
+                    alternatives=document.get("alternatives") or [],
+                    discriminating_observation=document.get("discriminating_observation", ""),
+                    unknown=document.get("unknown") or [],
+                    round_id=args.round,
+                ), args.pretty)
+            return emit(core.record_review(
+                run_reference=args.run,
+                reviewer=args.reviewer or document.get("reviewer", ""),
+                review_note=args.review_note or document.get("review_note", ""),
+                method=args.method or document.get("method", ""),
+                all_branches_reviewed=args.all_branches or bool(document.get("all_branches_reviewed")),
+                dependencies_reviewed=args.dependencies or bool(document.get("dependencies_reviewed")),
+                reviewed_host_bridges=document.get("reviewed_host_bridges") or [],
+                source_sha256=document.get("source_sha256"),
+            ), args.pretty)
+        if args.command == "launch":
+            return emit(core.launch_design(
+                run_reference=args.run,
+                extra_prompt=args.extra_prompt,
+                model=args.model,
+                max_time=args.max_time,
+            ), args.pretty)
+        if args.command == "job":
+            return emit(core.job_action(action=args.action, job_id=args.job, run_reference=args.run), args.pretty)
+        if args.command == "history":
+            return emit(core.operator_history(args.operator, limit=args.limit), args.pretty)
+        if args.command == "dashboard":
+            if args.action == "status":
+                return emit(dashboard.dashboard_status(), args.pretty)
+            if args.action == "stop":
+                return emit(dashboard.stop(), args.pretty)
+            current = dashboard.ensure()
+            if args.action == "open" and current.get("url"):
+                import webbrowser
+                webbrowser.open(current["url"])
+            return emit(current, args.pretty)
+        raise core.KdaError("未知命令")
+    except core.KdaError as error:
+        print(json.dumps({"status": "failed", "error": str(error)}, ensure_ascii=False), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

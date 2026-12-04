@@ -1,0 +1,573 @@
+#!/usr/bin/env python3
+"""HG-KDA kernel design MCP server（stdio，JSON-RPC 2.0）。
+
+只暴露显式动作：准备运行、执行 hgkda 动作、登记决策/审查、启动无头 harness、
+读取运行状态与优化历史，以及打开本地 dashboard。所有写操作都落在运行目录或
+插件状态目录内；候选源码由模型生成。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import traceback
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import kda_core as core  # noqa: E402
+import kda_dashboard as dashboard  # noqa: E402
+
+PROTOCOL_VERSION = "2024-11-05"
+SERVER_NAME = "hgkda-kernel-design"
+
+
+def _tool(name: str, title: str, description: str, schema: dict, *, read_only: bool = False) -> dict:
+    return {
+        "name": name,
+        "title": title,
+        "description": description,
+        "inputSchema": schema,
+        "annotations": {
+            "title": title,
+            "readOnlyHint": read_only,
+            "destructiveHint": False,
+            "idempotentHint": read_only,
+            "openWorldHint": False,
+        },
+    }
+
+
+RUN = {"type": "string", "description": "运行 id、运行目录或 latest；省略时使用 KDA_RUN 或最近运行"}
+
+TOOLS = [
+    _tool(
+        "kda_doctor", "HG-KDA 环境检查",
+        "检查分发根、hgkda 导入、operators 交付、dashboard、无头 harness 与设备环境文件。",
+        {"type": "object", "properties": {}, "additionalProperties": False},
+        read_only=True,
+    ),
+    _tool(
+        "kda_operators", "算子交付与成绩",
+        "列出 operators/index.json 中的算子；传入 operator 时返回交付清单、选中源码 SHA、合同和既有运行。",
+        {
+            "type": "object",
+            "properties": {
+                "operator": {"type": "string", "description": "算子名；省略时返回索引"},
+                "accepted_only": {"type": "boolean", "description": "只列出达标算子"},
+            },
+            "additionalProperties": False,
+        },
+        read_only=True,
+    ),
+    _tool(
+        "kda_start", "启动 kernel design 运行",
+        "调用 hgkda runtime prepare，从交付中已选用源码建立新运行目录并登记到插件。设备环境必须显式提供。",
+        {
+            "type": "object",
+            "properties": {
+                "operator": {"type": "string", "description": "operators 中的算子名"},
+                "environment": {"type": "string", "description": "设备环境 JSON 路径；省略时读取 HGKDA_ENVIRONMENT、分发根或插件状态目录"},
+                "environment_json": {"type": "object", "description": "直接传入环境对象；写入插件状态目录，不写入仓库"},
+                "run_directory": {"type": "string", "description": "新运行目录；省略时使用插件状态目录下的 runs/"},
+                "optimization_policy": {"type": "string", "enum": ["performance_first", "target_only"], "default": "performance_first"},
+                "threshold": {"type": "number", "description": "验收阈值；只用于保留判断，不是默认停止条件"},
+                "label": {"type": "string", "description": "可读标签"},
+            },
+            "required": ["operator"],
+            "additionalProperties": False,
+        },
+    ),
+    _tool(
+        "kda_status", "运行状态与流程",
+        "返回当前运行的阶段、轮次、正式评测、决策、事件与作业。省略 run 时汇总全部运行。",
+        {
+            "type": "object",
+            "properties": {
+                "run": RUN,
+                "all": {"type": "boolean", "description": "只返回登记运行列表，不构建详细状态"},
+            },
+            "additionalProperties": False,
+        },
+        read_only=True,
+    ),
+    _tool(
+        "kda_advance", "执行一个 hgkda 动作",
+        "执行上下文、成对采集、模拟器采集、预检、正式评测或其他公开 runtime 动作；每次调用只做一个明确动作。",
+        {
+            "type": "object",
+            "properties": {
+                "run": RUN,
+                "action": {
+                    "type": "string",
+                    "enum": sorted(core.CORE_ACTIONS),
+                },
+                "options": {"type": "object", "description": "透传为 --key value 的公开参数；config/source/review 由插件绑定"},
+                "round": {"type": "string", "description": "trace 轮次标识，默认 host"},
+                "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 86400},
+            },
+            "required": ["action"],
+            "additionalProperties": False,
+        },
+    ),
+    _tool(
+        "kda_record", "登记修改前决策或源码审查",
+        "kind=decision 写入 diagnosis.json 并调用 hgkda trace decision；kind=review 先运行静态筛查，再保存逐路径审查绑定到当前源码 SHA。",
+        {
+            "type": "object",
+            "properties": {
+                "run": RUN,
+                "kind": {"type": "string", "enum": ["decision", "review"]},
+                "round": {"type": "string", "description": "trace 轮次标识，默认 host"},
+                "hypothesis": {"type": "string", "description": "decision：当前机制解释"},
+                "change": {"type": "string", "description": "decision：准备修改的机制"},
+                "expected": {"type": "string", "description": "decision：预期可观察变化"},
+                "validation": {"type": "string", "description": "decision：重新采集与验收方式"},
+                "evidence": {
+                    "type": "array",
+                    "description": "decision：实际引用的证据；路径相对运行目录或绝对路径",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "path": {"type": "string"},
+                            "category": {"type": "string", "enum": sorted(core.DECISION_CATEGORIES)},
+                            "role": {"type": "string", "enum": sorted(core.DECISION_ROLES)},
+                            "finding": {"type": "string"},
+                            "source_sha256": {"type": "string"},
+                            "sha256": {"type": "string"},
+                        },
+                        "required": ["path", "category", "role"],
+                        "additionalProperties": False,
+                    },
+                },
+                "alternatives": {"type": "array", "items": {"type": "string"}},
+                "discriminating_observation": {"type": "string"},
+                "unknown": {"type": "array", "items": {"type": "string"}},
+                "source_sha256": {"type": "string", "description": "review：必须等于当前候选 SHA；省略时自动绑定"},
+                "reviewer": {"type": "string", "description": "review：实际审查人与范围"},
+                "review_note": {"type": "string", "description": "review：逐路径审查结论"},
+                "method": {"type": "string", "description": "review：候选方法说明"},
+                "all_branches_reviewed": {"type": "boolean"},
+                "dependencies_reviewed": {"type": "boolean"},
+                "reviewed_host_bridges": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["kind"],
+            "additionalProperties": False,
+        },
+    ),
+    _tool(
+        "kda_launch", "启动无头 DeepSeek harness",
+        "用 omp -p 在运行工作区启动 kernel design 子代理；共享运行目录、dashboard 与插件工具。作业在后台运行。",
+        {
+            "type": "object",
+            "properties": {
+                "run": RUN,
+                "extra_prompt": {"type": "string", "description": "本轮附加要求"},
+                "model": {"type": "string", "description": "传给 omp 的模型 id 或角色"},
+                "max_time": {"type": "string", "description": "例如 30m、2h；无头会话墙钟上限"},
+            },
+            "additionalProperties": False,
+        },
+    ),
+    _tool(
+        "kda_job", "无头作业",
+        "查询、列出或停止由 kda_launch 启动的作业，并返回日志尾部。",
+        {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["status", "list", "stop"], "default": "status"},
+                "job": {"type": "string", "description": "作业 id；省略时取运行的最新作业"},
+                "run": RUN,
+            },
+            "additionalProperties": False,
+        },
+        read_only=False,
+    ),
+    _tool(
+        "kda_history", "算子优化历史",
+        "汇总已登记运行的正式评测点、失败尝试与交付起点，供前端绘制历史曲线。",
+        {
+            "type": "object",
+            "properties": {
+                "operator": {"type": "string"},
+                "limit": {"type": "integer", "minimum": 0, "description": "0 表示全部"},
+            },
+            "required": ["operator"],
+            "additionalProperties": False,
+        },
+        read_only=True,
+    ),
+    _tool(
+        "kda_dashboard", "前端 dashboard",
+        "启动、查询、停止或打开本地只读 dashboard；显示流程阶段、轮次、决策、diff 与优化历史。",
+        {
+            "type": "object",
+            "properties": {"action": {"type": "string", "enum": ["ensure", "status", "stop", "open"], "default": "ensure"}},
+            "additionalProperties": False,
+        },
+        read_only=False,
+    ),
+]
+
+
+# ---------------------------------------------------------------- 结果摘要
+
+
+def _text(value: Any, limit: int = 6000) -> str:
+    if isinstance(value, str):
+        return value[:limit]
+    return json.dumps(value, ensure_ascii=False, indent=2)[:limit]
+
+
+def summarize(name: str, result: dict) -> str:
+    if name == "kda_doctor":
+        checks = result.get("checks", {})
+        lines = [f"状态：{result.get('status')} · 插件 {result.get('version')}"]
+        for key in ("distribution", "hgkda_import", "operators", "state_home", "dashboard", "harness", "environment"):
+            item = checks.get(key) or {}
+            if key == "hgkda_import":
+                lines.append(f"- hgkda: {'ok' if item.get('ok') else 'fail'} {item.get('version') or ''} {item.get('module') or ''}")
+            elif key == "operators":
+                lines.append(f"- operators: {item.get('rows', 0)} 项，{item.get('accepted', 0)} 达标 · {item.get('path')}")
+            elif key == "dashboard":
+                lines.append(f"- dashboard: {item.get('url') if item.get('running') else '未运行'}")
+            elif key == "harness":
+                lines.append(f"- harness: {item.get('path') or '未找到'}")
+            elif key == "environment":
+                lines.append(f"- 环境文件: {'已找到' if item.get('present') else '未找到'}")
+            elif key == "state_home":
+                lines.append(f"- 状态目录: {item.get('path')}")
+            else:
+                lines.append(f"- {key}: {'ok' if item.get('ok') else 'fail'} {item.get('path') or ''}")
+        return "\n".join(lines)
+    if name == "kda_operators":
+        if "operator" in result:
+            item = result
+            lines = [f"算子：{item['operator']}"]
+            index = item.get("index") or {}
+            lines.append(f"- 状态：{index.get('status')} · CANN 分数 {index.get('cann_score')}")
+            source = item.get("source") or {}
+            lines.append(f"- 源码：{source.get('path')} · {core.short_sha(source.get('sha256'))} · 清单一致={source.get('matches_manifest')}")
+            manifest = item.get("manifest") or {}
+            lines.append(f"- 合同：正式 {manifest.get('formal_cases')} 项；补测 {', '.join(manifest.get('checks') or [])}")
+            lines.append(f"- 已登记运行：{len(item.get('runs') or [])}")
+            return "\n".join(lines)
+        rows = result.get("rows") or []
+        lines = [f"operators：{len(rows)} 项（{result.get('distribution')}）"]
+        for row in rows[:40]:
+            lines.append(f"- {row['operator']}: {row.get('status')} · 分数 {row.get('cann_score')}")
+        if len(rows) > 40:
+            lines.append(f"… 其余 {len(rows) - 40} 项见 structuredContent")
+        return "\n".join(lines)
+    if name == "kda_start":
+        run = result.get("run") or {}
+        return (f"运行已准备：{run.get('operator')} · {run.get('id')}\n"
+                f"- 目录：{run.get('run_directory')}\n"
+                f"- 起点源码 SHA：{result.get('source_sha256')}\n"
+                f"- dashboard：{result.get('dashboard', {}).get('url')}")
+    if name == "kda_status":
+        if "runs" in result:
+            rows = result.get("runs") or []
+            return "\n".join([f"{len(rows)} 个已登记运行"] + [
+                f"- {row.get('id')} · {row.get('operator')} · {row.get('policy')}" for row in rows[:30]
+            ])
+        run = result.get("run") or {}
+        summary = result.get("summary") or {}
+        best = summary.get("best") or {}
+        lines = [
+            f"{run.get('operator')} · {run.get('id')}",
+            f"- 状态：{(result.get('status') or {}).get('label')}；阶段：{(result.get('status') or {}).get('stage')}",
+            f"- 轮次：{summary.get('rounds')}；正式评测：{summary.get('formals')}",
+            f"- 当前源码：{core.short_sha(run.get('source_sha256'))}；预算：{run.get('policy')}",
+        ]
+        if best:
+            lines.append(f"- 最佳合格：{best.get('score')} · {best.get('directory')} · {core.short_sha(best.get('source_sha256'))}")
+        for stage in result.get("pipeline") or []:
+            lines.append(f"- [{stage['status']}] {stage['label']}：{stage['detail']}")
+        dash = (result.get("dashboard") or {}).get("url")
+        if dash:
+            lines.append(f"- dashboard：{dash}")
+        return "\n".join(lines)
+    if name == "kda_advance":
+        parsed = result.get("parsed")
+        return (f"{result.get('label')}：{result.get('status')} · rc={result.get('returncode')} · {result.get('seconds')}s\n"
+                f"controller：{result.get('controller_state')}\n" + _text(parsed, 2400))
+    if name == "kda_record":
+        if result.get("status") == "recorded":
+            return f"修改前决策已登记：{result.get('decision', {}).get('decision_id')} · 源码 {core.short_sha(result.get('source_sha256'))}"
+        return f"审查已登记：{result.get('path')} · 源码 {core.short_sha(result.get('source_sha256'))}"
+    if name == "kda_launch":
+        job = result.get("job") or {}
+        return (f"无头 harness 已启动：{job.get('id')} · pid {job.get('pid')}\n"
+                f"- 日志：{result.get('log')}\n- dashboard：{result.get('dashboard')}")
+    if name == "kda_job":
+        if "jobs" in result:
+            jobs = result.get("jobs") or []
+            return "\n".join([f"{len(jobs)} 个作业"] + [
+                f"- {job.get('id')} · {job.get('status')} · rc={job.get('returncode')} · {job.get('run_id')}"
+                for job in jobs[-20:]
+            ])
+        job = result.get("job") or {}
+        return (f"作业 {job.get('id')}：{job.get('status')} · rc={job.get('returncode')} · pid {job.get('pid')}\n"
+                + (result.get("log_tail") or "")[-2500:])
+    if name == "kda_history":
+        best = result.get("best") or {}
+        return (f"{result.get('operator')} 优化历史：{result.get('total_points', 0)} 个正式点，"
+                f"{len(result.get('attempts') or [])} 个未计分尝试\n"
+                f"- 交付起点：{(result.get('baseline') or {}).get('score')} · {core.short_sha((result.get('baseline') or {}).get('source_sha256'))}\n"
+                f"- 最佳：{best.get('score')} · {best.get('round')} · {core.short_sha(best.get('source_sha256'))}")
+    if name == "kda_dashboard":
+        if result.get("url"):
+            return f"dashboard：{result.get('url')}"
+        return _text(result, 1000)
+    return _text(result)
+
+
+# ---------------------------------------------------------------- 工具派发
+
+
+def default_run(args: dict) -> str | None:
+    return args.get("run") or os.environ.get("KDA_RUN") or None
+
+
+def call_tool(name: str, args: dict) -> dict:
+    args = args or {}
+    if name == "kda_doctor":
+        return core.doctor()
+    if name == "kda_operators":
+        distribution = core.resolve_distribution()
+        operator = args.get("operator")
+        if operator:
+            return core.operator_detail(distribution, operator)
+        rows = core.operator_rows(distribution)
+        if args.get("accepted_only"):
+            rows = [row for row in rows if row.get("accepted")]
+        return {"distribution": str(distribution) if distribution else None, "rows": rows}
+    if name == "kda_start":
+        environment = args.get("environment_json") if args.get("environment_json") else args.get("environment")
+        return core.prepare_run(
+            operator=args["operator"],
+            environment=environment,
+            run_directory=args.get("run_directory"),
+            optimization_policy=args.get("optimization_policy", "performance_first"),
+            threshold=args.get("threshold"),
+            label=args.get("label"),
+        )
+    if name == "kda_status":
+        if args.get("all"):
+            return core.list_runs()
+        return core.state_summary(default_run(args))
+    if name == "kda_advance":
+        return core.run_action(
+            run_reference=default_run(args),
+            action=args["action"],
+            options=args.get("options") or {},
+            round_id=args.get("round") or "host",
+            timeout=args.get("timeout_seconds"),
+        )
+    if name == "kda_record":
+        kind = args.get("kind")
+        if kind == "decision":
+            return core.record_decision(
+                run_reference=default_run(args),
+                hypothesis=args.get("hypothesis", ""),
+                change=args.get("change", ""),
+                expected=args.get("expected", ""),
+                validation=args.get("validation", ""),
+                evidence=args.get("evidence") or [],
+                alternatives=args.get("alternatives") or [],
+                discriminating_observation=args.get("discriminating_observation", ""),
+                unknown=args.get("unknown") or [],
+                round_id=args.get("round") or "host",
+            )
+        if kind == "review":
+            return core.record_review(
+                run_reference=default_run(args),
+                reviewer=args.get("reviewer", ""),
+                review_note=args.get("review_note", ""),
+                method=args.get("method", ""),
+                all_branches_reviewed=bool(args.get("all_branches_reviewed")),
+                dependencies_reviewed=bool(args.get("dependencies_reviewed")),
+                reviewed_host_bridges=args.get("reviewed_host_bridges") or [],
+                source_sha256=args.get("source_sha256"),
+            )
+        raise core.KdaError("kind 必须是 decision 或 review")
+    if name == "kda_launch":
+        return core.launch_design(
+            run_reference=default_run(args),
+            extra_prompt=args.get("extra_prompt"),
+            model=args.get("model"),
+            max_time=args.get("max_time"),
+        )
+    if name == "kda_job":
+        return core.job_action(
+            action=args.get("action", "status"),
+            job_id=args.get("job"),
+            run_reference=default_run(args),
+        )
+    if name == "kda_history":
+        return core.operator_history(args["operator"], limit=int(args.get("limit") or 0))
+    if name == "kda_dashboard":
+        action = args.get("action", "ensure")
+        if action == "status":
+            return dashboard.dashboard_status()
+        if action == "stop":
+            return dashboard.stop()
+        if action == "open":
+            current = dashboard.ensure()
+            if current.get("url"):
+                import webbrowser
+                webbrowser.open(current["url"])
+            return current
+        return dashboard.ensure()
+    raise core.KdaError("未知工具：" + name)
+
+
+# ---------------------------------------------------------------- 资源
+
+
+def resources() -> list[dict]:
+    return [
+        {"uri": "kda://operators", "name": "HG-KDA 算子索引", "mimeType": "application/json"},
+        {"uri": "kda://runs", "name": "已登记运行", "mimeType": "application/json"},
+    ]
+
+
+def read_resource(uri: str) -> dict:
+    if uri == "kda://operators":
+        distribution = core.resolve_distribution()
+        return {"uri": uri, "mimeType": "application/json",
+                "text": json.dumps({"distribution": str(distribution) if distribution else None,
+                                    "rows": core.operator_rows(distribution)}, ensure_ascii=False, indent=2)}
+    if uri == "kda://runs":
+        return {"uri": uri, "mimeType": "application/json",
+                "text": json.dumps(core.list_runs(), ensure_ascii=False, indent=2)}
+    if uri.startswith("kda://run/"):
+        parts = uri.removeprefix("kda://run/").split("/")
+        run_id = parts[0]
+        suffix = parts[1] if len(parts) > 1 else "state"
+        if suffix == "state":
+            return {"uri": uri, "mimeType": "application/json",
+                    "text": json.dumps(core.state_summary(run_id), ensure_ascii=False, indent=2)}
+    raise core.KdaError("未知资源：" + uri)
+
+
+# ---------------------------------------------------------------- JSON-RPC
+
+
+def response(request_id, result, *, error=False):
+    if error:
+        return {"jsonrpc": "2.0", "id": request_id, "error": result}
+    return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+
+def handle(request: dict) -> dict | None:
+    method = request.get("method")
+    request_id = request.get("id")
+    params = request.get("params") or {}
+    if method == "initialize":
+        return response(request_id, {
+            "protocolVersion": params.get("protocolVersion") or PROTOCOL_VERSION,
+            "capabilities": {
+                "tools": {"listChanged": False},
+                "resources": {"subscribe": False, "listChanged": False},
+            },
+            "serverInfo": {"name": SERVER_NAME, "version": core.PLUGIN_VERSION},
+            "instructions": (
+                "HG-KDA kernel design 控制面。候选源码由模型生成；工具只执行显式 hgkda 动作、"
+                "保存决策/审查并读取证据。性能结论只来自绑定当前源码的正式 KGS 评测。"
+            ),
+        })
+    if method in {"notifications/initialized", "notifications/cancelled"}:
+        return None
+    if method == "ping":
+        return response(request_id, {})
+    if method == "tools/list":
+        return response(request_id, {"tools": TOOLS})
+    if method == "tools/call":
+        name = params.get("name")
+        arguments = params.get("arguments") or {}
+        try:
+            value = call_tool(name, arguments)
+            return response(request_id, {
+                "content": [{"type": "text", "text": summarize(name, value)}],
+                "structuredContent": value,
+                "isError": False,
+            })
+        except Exception as error:  # noqa: BLE001
+            core.log_line(f"tool {name} failed: {traceback.format_exc()}")
+            message = str(error) if isinstance(error, core.KdaError) else f"{type(error).__name__}: {error}"
+            return response(request_id, {
+                "content": [{"type": "text", "text": "Error: " + message}],
+                "isError": True,
+            })
+    if method == "resources/list":
+        return response(request_id, {"resources": resources()})
+    if method == "resources/read":
+        try:
+            return response(request_id, {"contents": [read_resource(params.get("uri", ""))]})
+        except Exception as error:  # noqa: BLE001
+            return response(request_id, {"code": -32000, "message": str(error)}, error=True)
+    if method == "prompts/list":
+        return response(request_id, {"prompts": []})
+    return response(request_id, {"code": -32601, "message": "Method not found: " + str(method)}, error=True)
+
+
+def read_message(stream) -> dict | None:
+    headers: dict[str, str] = {}
+    while True:
+        line = stream.readline()
+        if not line:
+            return None
+        if line in (b"\r\n", b"\n"):
+            break
+        if b":" in line and not line.lstrip().startswith(b"{"):
+            key, _, value = line.decode("ascii", "replace").partition(":")
+            headers[key.strip().lower()] = value.strip()
+            continue
+        try:
+            return json.loads(line.decode("utf8"))
+        except ValueError:
+            core.log_line("invalid JSON on stdin")
+            return None
+    length = int(headers.get("content-length", "0"))
+    if not length:
+        return None
+    raw = stream.read(length)
+    try:
+        return json.loads(raw.decode("utf8"))
+    except ValueError:
+        core.log_line("invalid framed JSON")
+        return None
+
+
+def write_message(message: dict) -> None:
+    data = (json.dumps(message, ensure_ascii=False, allow_nan=False) + "\n").encode("utf8")
+    sys.stdout.buffer.write(data)
+    sys.stdout.buffer.flush()
+
+
+def main() -> int:
+    core.log_line(f"mcp server started pid={os.getpid()}")
+    stream = sys.stdin.buffer
+    while True:
+        message = read_message(stream)
+        if message is None:
+            break
+        if isinstance(message, list):
+            replies = [handle(item) for item in message if isinstance(item, dict)]
+            write_message([reply for reply in replies if reply is not None])
+            continue
+        if not isinstance(message, dict):
+            continue
+        reply = handle(message)
+        if reply is not None:
+            write_message(reply)
+    core.log_line("mcp server stopped")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

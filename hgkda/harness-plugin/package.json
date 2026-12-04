@@ -1,0 +1,9 @@
+{
+  "name": "hgkda-kernel-design",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DeepSeek harness（omp）中的 HG-KDA kernel design 插件：MCP 工具、skill、命令与本地 dashboard。",
+  "omp": {
+    "extensions": []
+  }
+}

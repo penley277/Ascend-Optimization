@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="kda-token" content="__KDA_TOKEN__">
+<title>HG-KDA · Kernel Design</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">K</span>
+    <div>
+      <h1>HG-KDA</h1>
+      <p>昇腾算子性能诊断与严格 Triton 优化</p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span id="connection" class="pill pill-muted" aria-live="polite">连接中</span>
+    <button id="refresh" class="button" type="button">刷新</button>
+    <button id="open-dash" class="button button-ghost" type="button" title="在新标签页打开">新窗口</button>
+  </div>
+</header>
+
+<div id="error" class="error-banner" hidden></div>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="运行与算子">
+    <section class="side-section">
+      <div class="side-head">
+        <h2>运行</h2>
+        <label class="search">
+          <span class="sr-only">筛选运行</span>
+          <input id="run-filter" type="search" placeholder="筛选运行" autocomplete="off">
+        </label>
+      </div>
+      <ul id="run-list" class="run-list"></ul>
+    </section>
+    <section class="side-section">
+      <div class="side-head">
+        <h2>算子</h2>
+        <label class="search">
+          <span class="sr-only">筛选算子</span>
+          <input id="operator-filter" type="search" placeholder="筛选算子" autocomplete="off">
+        </label>
+      </div>
+      <ul id="operator-list" class="operator-list"></ul>
+    </section>
+  </aside>
+
+  <main class="main">
+    <section id="run-header" class="run-header" aria-live="polite"></section>
+    <section id="pipeline" class="pipeline" aria-label="优化流程"></section>
+    <section class="columns">
+      <article class="card chart-card">
+        <div class="card-head">
+          <div>
+            <h2>优化历史</h2>
+            <p class="muted" id="history-caption">正式评测相对同轮 CANN 参考的几何平均加速比</p>
+          </div>
+          <div id="history-legend" class="legend"></div>
+        </div>
+        <div id="history-chart" class="chart" role="img" aria-label="算子优化历史曲线"></div>
+        <div id="history-empty" class="empty" hidden>尚无正式评测点。</div>
+      </article>
+      <article class="card summary-card">
+        <h2>当前状态</h2>
+        <dl id="summary" class="summary"></dl>
+        <div id="jobs" class="jobs"></div>
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>优化轮次</h2>
+        <p class="muted">选择一轮查看决策、预检、正式评测与 diff</p>
+      </div>
+      <div class="table-wrap">
+        <table class="rounds">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">时间</th>
+              <th scope="col">状态</th>
+              <th scope="col">方法</th>
+              <th scope="col">源码</th>
+              <th scope="col">预检</th>
+              <th scope="col">正式分数</th>
+              <th scope="col">保留</th>
+            </tr>
+          </thead>
+          <tbody id="rounds-body"></tbody>
+        </table>
+      </div>
+      <div id="rounds-empty" class="empty" hidden>尚无模型调用轮次。</div>
+    </section>
+
+    <section class="columns columns-wide">
+      <article class="card detail-card">
+        <div class="card-head">
+          <h2 id="detail-title">轮次详情</h2>
+          <div id="detail-actions" class="actions"></div>
+        </div>
+        <div id="detail" class="detail">
+          <p class="empty">选择上方轮次查看记录。</p>
+        </div>
+      </article>
+
+      <article class="card events-card">
+        <div class="card-head">
+          <h2>流程事件</h2>
+          <span class="muted" id="events-count"></span>
+        </div>
+        <ol id="events" class="events"></ol>
+        <div id="events-empty" class="empty" hidden>尚无 trace 事件。</div>
+      </article>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <h2 id="modal-title">详情</h2>
+      <button id="modal-close" class="button button-ghost" type="button">关闭</button>
+    </div>
+    <pre id="modal-body" class="modal-body"></pre>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

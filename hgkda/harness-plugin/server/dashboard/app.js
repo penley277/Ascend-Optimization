@@ -1,0 +1,960 @@
+/* HG-KDA dashboard：只读展示运行流程、轮次与优化历史。 */
+(function () {
+  "use strict";
+
+  var TOKEN = (document.querySelector('meta[name="kda-token"]') || {}).content || "";
+  var state = {
+    runs: [],
+    operators: [],
+    runId: null,
+    roundId: null,
+    run: null,
+    history: null,
+    operatorView: null,
+    diff: null,
+    loading: false,
+    timer: null
+  };
+
+  function qs(name) {
+    var params = new URLSearchParams(location.search);
+    return params.get(name);
+  }
+
+  function el(tag, attrs) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (key) {
+        if (key === "text") node.textContent = attrs[key];
+        else if (key === "class") node.className = attrs[key];
+        else if (key === "dataset") Object.assign(node.dataset, attrs[key]);
+        else if (key === "on") {
+          Object.keys(attrs.on).forEach(function (event) {
+            node.addEventListener(event, attrs.on[event]);
+          });
+        } else if (attrs[key] !== null && attrs[key] !== undefined) node.setAttribute(key, attrs[key]);
+      });
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var child = arguments[i];
+      if (child === null || child === undefined) continue;
+      if (Array.isArray(child)) child.forEach(function (item) { if (item) node.appendChild(item); });
+      else if (typeof child === "string") node.appendChild(document.createTextNode(child));
+      else node.appendChild(child);
+    }
+    return node;
+  }
+
+  function svgEl(tag, attrs) {
+    var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      if (attrs[key] !== null && attrs[key] !== undefined) node.setAttribute(key, attrs[key]);
+    });
+    return node;
+  }
+
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function api(path, params) {
+    var url = new URL(path, location.origin);
+    url.searchParams.set("token", TOKEN);
+    Object.keys(params || {}).forEach(function (key) {
+      if (params[key] !== null && params[key] !== undefined && params[key] !== "") {
+        url.searchParams.set(key, params[key]);
+      }
+    });
+    return fetch(url.toString(), { headers: { "X-KDA-Token": TOKEN } }).then(function (response) {
+      return response.json().catch(function () { return { error: "invalid_json" }; }).then(function (body) {
+        if (!response.ok) throw new Error(body.message || body.error || ("HTTP " + response.status));
+        return body;
+      });
+    });
+  }
+
+  function fmtScore(value) {
+    if (value === null || value === undefined || value === "") return "—";
+    var number = Number(value);
+    if (!isFinite(number)) return String(value);
+    if (Math.abs(number) >= 100) return number.toFixed(1);
+    if (Math.abs(number) >= 10) return number.toFixed(2);
+    return number.toFixed(4);
+  }
+
+  function fmtPct(value) {
+    var number = Number(value);
+    if (!isFinite(number)) return "—";
+    return (number * 100).toFixed(1) + "%";
+  }
+
+  function shortSha(sha) {
+    return sha ? String(sha).slice(0, 10) : "—";
+  }
+
+  function fmtTime(value) {
+    if (!value) return "—";
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return String(value);
+    return date.toLocaleString("zh-CN", { hour12: false });
+  }
+
+  function fmtClock(value) {
+    if (!value) return "—";
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return String(value);
+    return date.toLocaleTimeString("zh-CN", { hour12: false });
+  }
+
+  function statusBadge(status) {
+    var text = status || "unknown";
+    var klass = "badge";
+    if (["passed", "done", "returned", "target_met", "finished", "recorded", "reviewed", "completed"].indexOf(text) >= 0) klass += " ok";
+    else if (["failed", "raised", "blocked", "requires_attention", "stale", "timeout"].indexOf(text) >= 0) klass += " bad";
+    else if (["awaiting_source_review", "awaiting_preflight_source_review", "running", "no_change", "pending"].indexOf(text) >= 0) klass += " warn";
+    else klass += " info";
+    return el("span", { class: klass, text: text });
+  }
+
+  function showError(error) {
+    var banner = document.getElementById("error");
+    if (!error) { banner.hidden = true; banner.textContent = ""; return; }
+    banner.hidden = false;
+    banner.textContent = String(error.message || error);
+  }
+
+  function setConnection(text, klass) {
+    var node = document.getElementById("connection");
+    node.textContent = text;
+    node.className = "pill " + (klass || "pill-muted");
+  }
+
+  // ------------------------------------------------------------ 导航
+
+  function updateUrl() {
+    var params = new URLSearchParams();
+    if (state.runId) params.set("run", state.runId);
+    if (state.roundId) params.set("round", state.roundId);
+    history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params.toString() : ""));
+  }
+
+  function loadRuns() {
+    return Promise.all([api("/api/runs"), api("/api/operators")]).then(function (values) {
+      state.runs = values[0].runs || [];
+      state.operators = values[1].rows || [];
+      renderSidebar();
+      setConnection("已连接", "pill-ok");
+    }).catch(function (error) {
+      setConnection("连接失败", "pill-bad");
+      showError(error);
+      throw error;
+    });
+  }
+
+  function selectRun(runId) {
+    state.runId = runId;
+    state.roundId = null;
+    state.operatorView = null;
+    state.diff = null;
+    updateUrl();
+    loadRun();
+  }
+
+  function loadRun() {
+    if (!state.runId) return Promise.resolve();
+    state.loading = true;
+    return api("/api/state", { run: state.runId }).then(function (run) {
+      state.run = run;
+      var operator = run.run && run.run.operator;
+      var historyRequest = operator ? api("/api/history", { operator: operator }) : Promise.resolve(null);
+      return historyRequest.then(function (history) {
+        state.history = history;
+        var rounds = run.rounds || [];
+        if (state.roundId) {
+          var exists = rounds.some(function (round) { return round.id === state.roundId; });
+          if (!exists) state.roundId = null;
+        }
+        if (!state.roundId && rounds.length) state.roundId = rounds[rounds.length - 1].id;
+        updateUrl();
+        renderAll();
+      });
+    }).catch(function (error) {
+      showError(error);
+    }).then(function () {
+      state.loading = false;
+    });
+  }
+
+  function refresh() {
+    if (document.hidden || state.loading || !state.runId) return;
+    api("/api/state", { run: state.runId }).then(function (run) {
+      state.run = run;
+      var operator = run.run && run.run.operator;
+      var currentRound = state.roundId;
+      return api("/api/history", { operator: operator }).then(function (history) {
+        state.history = history;
+        if (currentRound) state.roundId = currentRound;
+        renderAll();
+      });
+    }).catch(function (error) {
+      setConnection("刷新失败", "pill-bad");
+      showError(error);
+    });
+  }
+
+  function showOperator(name) {
+    state.operatorView = { name: name, detail: null, history: null };
+    state.runId = null;
+    state.roundId = null;
+    state.diff = null;
+    updateUrl();
+    Promise.all([api("/api/operator", { operator: name }), api("/api/history", { operator: name })])
+      .then(function (values) {
+        state.operatorView.detail = values[0];
+        state.operatorView.history = values[1];
+        state.history = values[1];
+        renderAll();
+      }).catch(function (error) {
+        showError(error);
+      });
+  }
+
+  // ------------------------------------------------------------ 侧栏
+
+  function renderSidebar() {
+    var runFilter = (document.getElementById("run-filter").value || "").toLowerCase();
+    var operatorFilter = (document.getElementById("operator-filter").value || "").toLowerCase();
+
+    var runs = state.runs.filter(function (run) {
+      var text = (String(run.id) + " " + String(run.operator)).toLowerCase();
+      return !runFilter || text.indexOf(runFilter) >= 0;
+    });
+    var runList = document.getElementById("run-list");
+    clear(runList);
+    if (!runs.length) runList.appendChild(el("li", { class: "empty", text: "尚无运行。" }));
+    runs.forEach(function (run) {
+      var selected = run.id === state.runId;
+      runList.appendChild(el("li", null,
+        el("button", {
+          type: "button",
+          "aria-current": selected ? "true" : "false",
+          on: { click: function () { selectRun(run.id); } }
+        },
+          el("span", { class: "name", text: run.operator || run.id }),
+          el("span", { class: "meta" },
+            el("span", { text: run.id }),
+            el("span", { text: run.policy || "" })
+          )
+        )
+      ));
+    });
+
+    var operators = state.operators.filter(function (row) {
+      return !operatorFilter || String(row.operator).toLowerCase().indexOf(operatorFilter) >= 0;
+    });
+    var operatorList = document.getElementById("operator-list");
+    clear(operatorList);
+    if (!operators.length) operatorList.appendChild(el("li", { class: "empty", text: "尚无算子索引。" }));
+    operators.forEach(function (row) {
+      var focused = state.operatorView && state.operatorView.name === row.operator;
+      operatorList.appendChild(el("li", null,
+        el("button", {
+          type: "button",
+          "aria-current": focused ? "true" : "false",
+          title: row.status || "",
+          on: { click: function () { showOperator(row.operator); } }
+        },
+          el("span", { class: row.accepted ? "ok" : "", text: row.operator }),
+          el("span", { class: "score", text: row.cann_score === null || row.cann_score === undefined ? "—" : fmtScore(row.cann_score) })
+        )
+      ));
+    });
+  }
+
+  // ------------------------------------------------------------ 顶部与流程
+
+  function renderHeader() {
+    var box = document.getElementById("run-header");
+    clear(box);
+    if (state.operatorView) {
+      var detail = state.operatorView.detail || {};
+      var index = detail.index || {};
+      var manifest = detail.manifest || {};
+      var source = detail.source || {};
+      box.appendChild(el("div", { class: "title" },
+        el("div", { class: "operator", text: detail.operator }),
+        el("div", { class: "sub" },
+          el("span", { text: index.status || "未收录" }),
+          el("span", { text: "正式用例 " + (manifest.formal_cases || "—") }),
+          el("span", { text: "已登记运行 " + ((detail.runs || []).length) })
+        )
+      ));
+      box.appendChild(el("div", { class: "facts" },
+        fact("交付分数", index.cann_score === null || index.cann_score === undefined ? "—" : fmtScore(index.cann_score), "big"),
+        fact("源码 SHA", shortSha(source.sha256)),
+        fact("清单一致", source.matches_manifest ? "是" : "否")
+      ));
+      return;
+    }
+    if (!state.run) {
+      box.appendChild(el("div", { class: "title" },
+        el("div", { class: "operator", text: "选择运行或算子" }),
+        el("div", { class: "sub", text: "左侧列出已登记运行；算子视图展示交付起点与历史。" })
+      ));
+      return;
+    }
+    var run = state.run.run || {};
+    var status = state.run.status || {};
+    var summary = state.run.summary || {};
+    var best = summary.best || null;
+    var statusKlass = status.code === "target_met" ? "pill-ok" : (status.code === "requires_attention" ? "pill-bad" : "pill-warn");
+    box.appendChild(el("div", { class: "title" },
+      el("div", { class: "operator", text: run.operator || "运行" }),
+      el("div", { class: "sub" },
+        el("span", { text: run.id }),
+        el("span", { class: "pill " + statusKlass, text: status.label || status.code }),
+        el("span", { text: "阶段：" + (status.stage || "—") }),
+        el("span", { text: "策略：" + (run.policy || "—") })
+      )
+    ));
+    box.appendChild(el("div", { class: "facts" },
+      fact("最佳合格", best ? fmtScore(best.score) : "—", "big"),
+      fact("当前源码", shortSha(run.source_sha256)),
+      fact("轮次", String(summary.rounds || 0)),
+      fact("正式评测", String(summary.formals || 0))
+    ));
+  }
+
+  function fact(label, value, klass) {
+    return el("div", { class: "fact" },
+      el("span", { class: "label", text: label }),
+      el("span", { class: "value " + (klass || ""), text: value })
+    );
+  }
+
+  function renderPipeline() {
+    var box = document.getElementById("pipeline");
+    clear(box);
+    if (!state.run) { box.hidden = true; return; }
+    box.hidden = false;
+    (state.run.pipeline || []).forEach(function (stage) {
+      box.appendChild(el("div", {
+        class: "stage",
+        "data-status": stage.status,
+        title: stage.detail
+      },
+        el("div", { class: "stage-name", text: stage.label }),
+        el("div", { class: "stage-detail", text: stage.detail }),
+        el("div", { class: "stage-dot", text: stage.status })
+      ));
+    });
+  }
+
+  function renderSummary() {
+    var box = document.getElementById("summary");
+    clear(box);
+    var jobsBox = document.getElementById("jobs");
+    clear(jobsBox);
+    if (state.operatorView) {
+      var detail = state.operatorView.detail || {};
+      var history = state.operatorView.history || {};
+      addSummary(box, "交付分数", detail.index && detail.index.cann_score !== null ? fmtScore(detail.index.cann_score) : "—");
+      addSummary(box, "历史正式点", String(history.total_points || 0));
+      addSummary(box, "未计分尝试", String((history.attempts || []).length));
+      addSummary(box, "已登记运行", String((detail.runs || []).length));
+      addSummary(box, "合同正式用例", String((detail.manifest || {}).formal_cases || "—"));
+      addSummary(box, "参考类别", (detail.manifest || {}).reference_kind || "—");
+      jobsBox.appendChild(el("p", { class: "muted", text: "算子视图来自交付索引；选择具体运行可查看轮次与决策。" }));
+      return;
+    }
+    if (!state.run) return;
+    var run = state.run.run || {};
+    var summary = state.run.summary || {};
+    var status = state.run.status || {};
+    addSummary(box, "状态", (status.label || status.code) + " · " + (status.stage || "—"));
+    addSummary(box, "最佳合格", summary.best ? fmtScore(summary.best.score) : "—", summary.best ? "ok" : "");
+    addSummary(box, "已接受最佳", summary.accepted_best ? fmtScore(summary.accepted_best.score) : "—");
+    addSummary(box, "当前源码", shortSha(run.source_sha256));
+    addSummary(box, "正式用例", String(run.formal_cases || "—"));
+    addSummary(box, "阈值", run.threshold === null || run.threshold === undefined ? "—" : fmtScore(run.threshold));
+    addSummary(box, "轮次 / 评测", (summary.rounds || 0) + " / " + (summary.formals || 0));
+    addSummary(box, "创建时间", fmtTime(run.created_at));
+
+    var jobs = state.run.jobs || [];
+    if (jobs.length) {
+      jobsBox.appendChild(el("h3", { class: "muted", text: "无头作业" }));
+      jobs.forEach(function (job) {
+        jobsBox.appendChild(el("div", { class: "job" },
+          el("span", null, statusBadge(job.status), " ", el("span", { class: "mono", text: job.id })),
+          el("button", { type: "button", on: { click: function () { showJobLog(job.id); } }, text: "日志" })
+        ));
+      });
+    }
+  }
+
+  function addSummary(box, label, value, klass) {
+    box.appendChild(el("div", null,
+      el("dt", { text: label }),
+      el("dd", { class: klass || "", text: value })
+    ));
+  }
+
+  // ------------------------------------------------------------ 历史图
+
+  function renderHistory() {
+    var box = document.getElementById("history-chart");
+    var empty = document.getElementById("history-empty");
+    clear(box);
+    var history = state.history;
+    var points = (history && history.points) || [];
+    var baseline = history && history.baseline;
+    var rows = points.slice();
+    var caption = document.getElementById("history-caption");
+    if (baseline && baseline.score !== null && baseline.score !== undefined) {
+      caption.textContent = "正式评测相对同轮 CANN 参考的几何平均加速比 · 交付起点 " +
+        fmtScore(baseline.score) + "（独立参考，不连入曲线）";
+    } else {
+      caption.textContent = "正式评测相对同轮 CANN 参考的几何平均加速比";
+    }
+    if (!rows.length) {
+      empty.hidden = false;
+      box.hidden = true;
+      if (baseline && baseline.score !== null && baseline.score !== undefined) {
+        empty.textContent = "尚无正式评测点；交付起点分数 " + fmtScore(baseline.score) + "，参考不同，未连入曲线。";
+      } else {
+        empty.textContent = "尚无正式评测点。";
+      }
+      renderLegend();
+      return;
+    }
+    empty.hidden = true;
+    box.hidden = false;
+
+    var W = 900, H = 300;
+    var left = 54, right = 18, top = 20, bottom = 46;
+    var innerW = W - left - right, innerH = H - top - bottom;
+    var values = rows.map(function (row) { return Number(row.score); });
+    var min = Math.min.apply(null, values);
+    var max = Math.max.apply(null, values);
+    if (!isFinite(min) || !isFinite(max)) { min = 0; max = 1; }
+    if (max === min) { max += Math.abs(max || 1) * 0.2; min -= Math.abs(min || 1) * 0.2; }
+    var pad = (max - min) * 0.12;
+    min -= pad; max += pad;
+    if (min < 0) min = 0;
+
+    var x = function (index) { return rows.length === 1 ? left + innerW / 2 : left + (innerW * index) / (rows.length - 1); };
+    var y = function (value) { return top + innerH - ((Number(value) - min) / (max - min)) * innerH; };
+
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "优化历史曲线" });
+
+    for (var tick = 0; tick <= 4; tick++) {
+      var value = min + ((max - min) * tick) / 4;
+      var py = y(value);
+      svg.appendChild(svgEl("line", { x1: left, y1: py, x2: W - right, y2: py, class: "grid-line" }));
+      var label = svgEl("text", { x: left - 8, y: py + 3, "text-anchor": "end", class: "axis-label" });
+      label.textContent = fmtScore(value);
+      svg.appendChild(label);
+    }
+
+    // 最佳包络
+    var bestPath = "";
+    rows.forEach(function (row, index) {
+      var value = row.best_so_far;
+      if (value === null || value === undefined) value = row.score;
+      bestPath += (bestPath ? " L " : "M ") + x(index).toFixed(2) + " " + y(value).toFixed(2);
+    });
+    if (rows.length > 1) svg.appendChild(svgEl("path", { d: bestPath, class: "series-best" }));
+
+    // 正式评测线
+    var line = "";
+    rows.forEach(function (row, index) {
+      line += (line ? " L " : "M ") + x(index).toFixed(2) + " " + y(row.score).toFixed(2);
+    });
+    if (rows.length > 1) svg.appendChild(svgEl("path", { d: line, class: "series" }));
+
+    rows.forEach(function (row, index) {
+      var isBaseline = row.kind === "delivered" || row.kind === "baseline";
+      var group = svgEl("g", {
+        class: "point",
+        tabindex: "0",
+        role: "button",
+        "aria-label": (row.round || row.label || "点") + " 分数 " + fmtScore(row.score)
+      });
+      if (isBaseline) {
+        group.appendChild(svgEl("rect", {
+          x: x(index) - 4, y: y(row.score) - 4, width: 8, height: 8,
+          fill: "var(--baseline)", rx: 1
+        }));
+      } else {
+        group.appendChild(svgEl("circle", {
+          cx: x(index), cy: y(row.score), r: row.retained ? 5.5 : 4.2,
+          fill: row.full_passed === false ? "var(--bad)" : (row.accepted ? "var(--ok)" : "var(--info)")
+        }));
+      }
+      group.addEventListener("click", function () {
+        if (row.run_id) {
+          state.runId = row.run_id;
+          state.roundId = row.round || null;
+          state.operatorView = null;
+          state.diff = null;
+          updateUrl();
+          loadRun();
+        }
+      });
+      group.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); group.click(); }
+      });
+      group.addEventListener("mousemove", function (event) { showTip(event, row); });
+      group.addEventListener("mouseleave", hideTip);
+      svg.appendChild(group);
+    });
+
+    // X 轴：显示首尾和稀疏中间点
+    var step = Math.max(1, Math.ceil(rows.length / 8));
+    rows.forEach(function (row, index) {
+      if (index % step !== 0 && index !== rows.length - 1) return;
+      var text = svgEl("text", { x: x(index), y: H - 20, "text-anchor": "middle", class: "axis-label" });
+      text.textContent = row.round || row.label || String(index + 1);
+      svg.appendChild(text);
+    });
+
+    // 未计分尝试：底部红色刻度，便于看到失败与未提交轮次
+    var attempts = (history && history.attempts) || [];
+    attempts.slice(-24).forEach(function (attempt, index, list) {
+      var px = left + (innerW * index) / Math.max(1, list.length - 1);
+      var group = svgEl("g", { class: "point", tabindex: "0", role: "img" });
+      group.appendChild(svgEl("line", {
+        x1: px, y1: H - bottom + 6, x2: px, y2: H - bottom + 14,
+        stroke: "var(--bad)", "stroke-width": 2
+      }));
+      var title = svgEl("title");
+      title.textContent = (attempt.round || "尝试") + " · " + (attempt.reason || attempt.status || "未计分");
+      group.appendChild(title);
+      group.addEventListener("mousemove", function (event) { showTip(event, {
+        round: attempt.round, kind: "attempt", score: null,
+        method: attempt.method, run_id: attempt.run_id, reason: attempt.reason || attempt.status
+      }); });
+      group.addEventListener("mouseleave", hideTip);
+      svg.appendChild(group);
+    });
+
+    box.appendChild(svg);
+    renderLegend();
+  }
+
+  function renderLegend() {
+    var legend = document.getElementById("history-legend");
+    clear(legend);
+    legend.appendChild(el("span", null, el("i", { class: "swatch-ok" }), "正式评测"));
+    legend.appendChild(el("span", null, el("i", { class: "swatch-best" }), "最佳包络"));
+    legend.appendChild(el("span", null, el("span", { class: "dot swatch-baseline" }), "交付起点（独立）"));
+    legend.appendChild(el("span", null, el("i", { class: "swatch-bad" }), "未计分尝试"));
+  }
+
+  var tipNode = null;
+  function showTip(event, row) {
+    hideTip();
+    var tip = el("div", { class: "chart-tip" });
+    tip.appendChild(el("div", { class: "tip-title", text: (row.round || row.label || "点") + (row.kind === "attempt" ? " · 未计分" : "") }));
+    var lines = [];
+    if (row.score !== null && row.score !== undefined) lines.push("分数 " + fmtScore(row.score));
+    if (row.method) lines.push(row.method.replace(/\n/g, " · "));
+    if (row.hypothesis) lines.push(row.hypothesis.slice(0, 160));
+    if (row.source_sha256) lines.push("源码 " + shortSha(row.source_sha256));
+    if (row.run_id) lines.push("运行 " + row.run_id);
+    if (row.reason) lines.push("原因 " + row.reason);
+    lines.forEach(function (line) { tip.appendChild(el("div", { class: "tip-row", text: line })); });
+    document.body.appendChild(tip);
+    tipNode = tip;
+    var rect = tip.getBoundingClientRect();
+    var x = Math.min(event.clientX + 14, window.innerWidth - rect.width - 8);
+    var y = Math.min(event.clientY + 14, window.innerHeight - rect.height - 8);
+    tip.style.left = x + "px";
+    tip.style.top = y + "px";
+  }
+
+  function hideTip() {
+    if (tipNode) { tipNode.remove(); tipNode = null; }
+  }
+
+  // ------------------------------------------------------------ 轮次表
+
+  function renderRounds() {
+    var body = document.getElementById("rounds-body");
+    var empty = document.getElementById("rounds-empty");
+    clear(body);
+    var rounds = (state.run && state.run.rounds) || [];
+    empty.hidden = rounds.length > 0 || !!state.operatorView;
+    if (!rounds.length) return;
+    rounds.forEach(function (round) {
+      var selected = round.id === state.roundId;
+      var formal = round.formal;
+      var preflight = round.preflight;
+      var shared = !round.source_changed && (round.status === "raised" || round.status === "failed");
+      var preflightText = shared ? "同源码" : (preflight ? (preflight.status || "—") : (round.review && round.review.present ? "待预检" : "缺审查"));
+      var preflightKlass = shared ? "info" : (preflight && preflight.status === "passed" ? "ok" : (preflight && preflight.status === "failed" ? "bad" : "warn"));
+      var row = el("tr", {
+        "aria-selected": selected ? "true" : "false",
+        tabindex: "0",
+        on: {
+          click: function () { selectRound(round.id); },
+          keydown: function (event) { if (event.key === "Enter") selectRound(round.id); }
+        }
+      },
+        el("td", { class: "num", text: String(round.index) }),
+        el("td", { class: "mono", text: fmtTime(round.started_at) }),
+        el("td", null, statusBadge(round.status)),
+        el("td", { class: "method" },
+          el("div", { text: round.method || "—" }),
+          round.hypothesis ? el("div", { class: "hyp", text: round.hypothesis }) : null
+        ),
+        el("td", { class: "mono", text: shortSha(round.output_sha256) }),
+        el("td", null, el("span", { class: "badge " + preflightKlass, text: preflightText })),
+        el("td", { class: "num " + (formal ? (formal.full_passed ? "ok" : "bad") : "") },
+          formal ? fmtScore(formal.score) : "—"),
+        el("td", null, round.retained ? el("span", { class: "badge ok", text: "保留" }) : el("span", { class: "muted", text: "—" }))
+      );
+      body.appendChild(row);
+    });
+  }
+
+  function selectRound(roundId) {
+    state.roundId = roundId;
+    state.diff = null;
+    updateUrl();
+    renderRounds();
+    renderDetail();
+  }
+
+  // ------------------------------------------------------------ 轮次详情
+
+  function currentRound() {
+    var rounds = (state.run && state.run.rounds) || [];
+    return rounds.filter(function (round) { return round.id === state.roundId; })[0] || null;
+  }
+
+  function renderDetail() {
+    var box = document.getElementById("detail");
+    var title = document.getElementById("detail-title");
+    var actions = document.getElementById("detail-actions");
+    clear(box);
+    clear(actions);
+    if (state.operatorView) {
+      title.textContent = "算子交付";
+      var detail = state.operatorView.detail || {};
+      box.appendChild(el("div", { class: "kv" },
+        el("dt", { text: "状态" }), el("dd", { text: (detail.index || {}).status || "—" }),
+        el("dt", { text: "正式用例" }), el("dd", { text: String((detail.manifest || {}).formal_cases || "—") }),
+        el("dt", { text: "选中源码" }), el("dd", { class: "mono", text: (detail.source || {}).path || "—" }),
+        el("dt", { text: "源码 SHA" }), el("dd", { class: "mono", text: (detail.source || {}).sha256 || "—" })
+      ));
+      if (detail.readme) {
+        box.appendChild(el("h3", { text: "交付说明" }));
+        box.appendChild(el("pre", { class: "diff", text: detail.readme }));
+      }
+      return;
+    }
+    var round = currentRound();
+    if (!round) {
+      title.textContent = "轮次详情";
+      if (state.run) {
+        var run = state.run.run || {};
+        box.appendChild(el("div", { class: "kv" },
+          el("dt", { text: "当前源码" }), el("dd", { class: "mono", text: run.source_sha256 || "—" }),
+          el("dt", { text: "运行目录" }), el("dd", { class: "mono", text: run.directory || "—" })
+        ));
+        actions.appendChild(el("button", {
+          class: "button", type: "button", text: "查看当前源码",
+          on: { click: function () { showSource(null, "当前源码"); } }
+        }));
+      } else {
+        box.appendChild(el("p", { class: "empty", text: "选择上方轮次查看记录。" }));
+      }
+      return;
+    }
+    title.textContent = "第 " + round.index + " 轮 · " + round.id;
+    actions.appendChild(el("button", {
+      class: "button", type: "button", text: "输出源码",
+      on: { click: function () { showSource(round.output_sha256, "第 " + round.index + " 轮输出源码"); } }
+    }));
+    if (round.input_sha256 && round.input_sha256 !== round.output_sha256) {
+      actions.appendChild(el("button", {
+        class: "button", type: "button", text: "输入源码",
+        on: { click: function () { showSource(round.input_sha256, "第 " + round.index + " 轮输入源码"); } }
+      }));
+    }
+    actions.appendChild(el("button", {
+      class: "button", type: "button", text: state.diff && state.diff.round === round.id ? "收起 diff" : "查看 diff",
+      on: {
+        click: function () {
+          if (state.diff && state.diff.round === round.id) { state.diff = null; renderDetail(); }
+          else loadDiff(round.id);
+        }
+      }
+    }));
+
+    var sharedSource = !round.source_changed && (round.status === "raised" || round.status === "failed");
+    box.appendChild(el("div", { class: "kv" },
+      el("dt", { text: "状态" }), el("dd", null, statusBadge(round.status)),
+      el("dt", { text: "时间" }), el("dd", { text: fmtTime(round.started_at) }),
+      el("dt", { text: "输入源码" }), el("dd", { class: "mono", text: shortSha(round.input_sha256) }),
+      el("dt", { text: "输出源码" }), el("dd", { class: "mono", text: shortSha(round.output_sha256) + (round.source_changed ? " · 已修改" : " · 未修改") }),
+      el("dt", { text: "审查" }), el("dd", null, sharedSource ? el("span", { class: "badge", text: "同源码，未修改" }) : (round.review && round.review.present ? statusBadge("reviewed") : statusBadge("missing"))),
+      el("dt", { text: "预检" }), el("dd", null, sharedSource ? el("span", { class: "badge", text: "同源码，未修改" }) : (round.preflight
+        ? statusBadge(round.preflight.status || "unknown")
+        : el("span", { class: "muted", text: "尚无" })))
+    ));
+
+    if (round.method || round.hypothesis || round.expected || round.validation) {
+      box.appendChild(el("div", null,
+        el("h3", { text: "机制与预测" }),
+        el("div", { class: "kv" },
+          el("dt", { text: "改法" }), el("dd", { text: round.method || "—" }),
+          el("dt", { text: "假设" }), el("dd", { text: round.hypothesis || "—" }),
+          el("dt", { text: "预期" }), el("dd", { text: round.expected || "—" }),
+          el("dt", { text: "验证" }), el("dd", { text: round.validation || "—" })
+        )
+      ));
+    }
+
+    if ((round.evidence || []).length) {
+      box.appendChild(el("h3", { text: "修改前引用证据" }));
+      var list = el("div", { class: "evidence" });
+      round.evidence.forEach(function (item) {
+        list.appendChild(el("div", { class: "evidence-item" },
+          el("div", { class: "top" },
+            el("span", { class: "badge info", text: categoryLabel(item.category) }),
+            el("span", { class: "badge", text: item.role || "—" }),
+            item.original ? el("span", { class: "mono muted", text: item.original }) : null
+          ),
+          el("p", { text: item.finding || "无说明" })
+        ));
+      });
+      box.appendChild(list);
+    }
+
+    var preflight = sharedSource ? null : round.preflight;
+    if (preflight) {
+      var supplementary = preflight.supplementary || null;
+      box.appendChild(el("div", null,
+        el("h3", { text: "设备预检" }),
+        el("div", { class: "kv" },
+          el("dt", { text: "状态" }), el("dd", null, statusBadge(preflight.status || "unknown")),
+          el("dt", { text: "源码绑定" }), el("dd", { class: "mono", text: preflight.source_sha256 === round.output_sha256 ? "一致" : "不一致" }),
+          el("dt", { text: "补测" }), el("dd", { text: supplementary ? supplementary.passed + "/" + supplementary.total : "—" })
+        )
+      ));
+    }
+
+    var formal = round.formal;
+    if (formal) {
+      box.appendChild(el("div", null,
+        el("h3", { text: "正式评测" }),
+        el("div", { class: "kv" },
+          el("dt", { text: "geo_mean" }), el("dd", { class: "num " + (formal.full_passed ? "ok" : "bad"), text: fmtScore(formal.score) }),
+          el("dt", { text: "决策" }), el("dd", null, statusBadge(formal.decision || "unknown")),
+          el("dt", { text: "完整通过" }), el("dd", { text: formal.full_passed ? "是" : "否" }),
+          el("dt", { text: "正式用例" }), el("dd", { text: String(formal.formal_cases || formal.case_count || "—") })
+        )
+      ));
+      var checks = formal.checks || {};
+      var checkKeys = Object.keys(checks);
+      if (checkKeys.length) {
+        var checkTable = el("table", { class: "rounds" },
+          el("thead", null, el("tr", null,
+            el("th", { text: "补测" }), el("th", { text: "状态" }), el("th", { text: "通过/总数" })
+          )),
+          el("tbody", null, checkKeys.map(function (key) {
+            var check = checks[key] || {};
+            return el("tr", null,
+              el("td", { text: key }),
+              el("td", null, statusBadge(check.status || "unknown")),
+              el("td", { class: "num", text: (check.passed || 0) + "/" + (check.total || 0) })
+            );
+          }))
+        );
+        box.appendChild(checkTable);
+      }
+      if ((formal.cases || []).length) {
+        var cases = el("table", { class: "rounds" },
+          el("thead", null, el("tr", null,
+            el("th", { text: "代表用例" }), el("th", { text: "dtype" }), el("th", { text: "shape" }), el("th", { text: "加速比" })
+          )),
+          el("tbody", null, formal.cases.slice(0, 12).map(function (item) {
+            return el("tr", null,
+              el("td", { class: "mono", text: item.case || "—" }),
+              el("td", { text: item.dtype || "—" }),
+              el("td", { class: "mono", text: JSON.stringify(item.shape || []) }),
+              el("td", { class: "num " + (Number(item.speedup) >= 1 ? "ok" : "bad"), text: fmtScore(item.speedup) })
+            );
+          }))
+        );
+        box.appendChild(cases);
+      }
+    }
+
+    if (round.usage) {
+      var usage = round.usage;
+      box.appendChild(el("div", { class: "note" },
+        "模型调用：" + (usage.num_turns || "?") + " 轮 · duration " + (usage.duration_ms || "?") + " ms · cost " +
+        (usage.total_cost_usd === undefined ? "—" : fmtScore(usage.total_cost_usd)) + " USD"
+      ));
+    }
+
+    if (state.diff && state.diff.round === round.id) {
+      box.appendChild(el("h3", { text: "源码 diff" }));
+      box.appendChild(renderDiff(state.diff));
+    }
+  }
+
+  function categoryLabel(category) {
+    var labels = {
+      paired_profiling: "成对 profiling", simulator: "模拟器", source_ir: "源码/IR",
+      roofline: "Roofline", knowledge: "知识库", evaluation: "正式评测",
+      probe: "专项探针", other: "其他"
+    };
+    return labels[category] || category || "其他";
+  }
+
+  function renderDiff(diff) {
+    var pre = el("pre", { class: "diff" });
+    if (!diff) {
+      pre.textContent = "缺少 diff 数据。";
+      return pre;
+    }
+    if (diff.note) {
+      pre.textContent = diff.note;
+      return pre;
+    }
+    if (!diff.diff) {
+      pre.textContent = diff.before_sha256 && diff.before_sha256 === diff.after_sha256
+        ? "本轮未修改源码。"
+        : "diff 为空。";
+      return pre;
+    }
+    String(diff.diff).split("\n").forEach(function (line) {
+      var span = el("span", { text: line + "\n" });
+      if (line.indexOf("+++") === 0 || line.indexOf("---") === 0) span.className = "hunk";
+      else if (line.indexOf("+") === 0) span.className = "add";
+      else if (line.indexOf("-") === 0) span.className = "del";
+      else if (line.indexOf("@@") === 0) span.className = "hunk";
+      pre.appendChild(span);
+    });
+    if (diff.truncated) pre.appendChild(el("span", { text: "\n… diff 已截断" }));
+    return pre;
+  }
+
+  function loadDiff(roundId) {
+    api("/api/diff", { run: state.runId, round: roundId }).then(function (diff) {
+      state.diff = diff;
+      renderDetail();
+    }).catch(function (error) { showError(error); });
+  }
+
+  function showSource(sha, title) {
+    api("/api/source", { run: state.runId, sha: sha || "" }).then(function (source) {
+      openModal(title || "源码", source.text || "");
+    }).catch(function (error) { showError(error); });
+  }
+
+  // ------------------------------------------------------------ 事件与作业
+
+  function renderEvents() {
+    var list = document.getElementById("events");
+    var empty = document.getElementById("events-empty");
+    clear(list);
+    var events = (state.run && state.run.events) || [];
+    document.getElementById("events-count").textContent = events.length ? events.length + " 条" : "";
+    empty.hidden = events.length > 0;
+    events.slice().reverse().forEach(function (event) {
+      var klass = "";
+      if (event.status === "raised" || event.status === "failed") klass = "raised";
+      list.appendChild(el("li", null,
+        el("time", { text: fmtClock(event.recorded_at) }),
+        el("div", { class: "event-text " + klass },
+          el("div", { text: event.summary || event.kind || "—" }),
+          el("div", { class: "event-meta" },
+            event.round_id ? el("span", { text: event.round_id + " · " }) : null,
+            event.source_sha256 ? el("span", { class: "mono", text: shortSha(event.source_sha256) }) : null
+          )
+        )
+      ));
+    });
+  }
+
+  function showJobLog(jobId) {
+    api("/api/joblog", { run: state.runId, job: jobId }).then(function (payload) {
+      openModal("作业 " + jobId + " · " + ((payload.job || {}).status || ""), payload.log_tail || "尚无日志。");
+    }).catch(function (error) { showError(error); });
+  }
+
+  // ------------------------------------------------------------ 模态框
+
+  function openModal(title, text) {
+    document.getElementById("modal-title").textContent = title;
+    document.getElementById("modal-body").textContent = text;
+    document.getElementById("modal").hidden = false;
+    document.getElementById("modal-close").focus();
+  }
+
+  function closeModal() {
+    document.getElementById("modal").hidden = true;
+  }
+
+  // ------------------------------------------------------------ 渲染入口
+
+  function renderAll() {
+    renderHeader();
+    renderPipeline();
+    renderSummary();
+    renderHistory();
+    renderRounds();
+    renderDetail();
+    renderEvents();
+    renderSidebar();
+    showError(null);
+  }
+
+  function bind() {
+    document.getElementById("refresh").addEventListener("click", function () {
+      loadRuns().then(function () {
+        if (state.runId) loadRun();
+        else if (state.operatorView) showOperator(state.operatorView.name);
+      });
+    });
+    document.getElementById("open-dash").addEventListener("click", function () {
+      window.open(location.href, "_blank", "noopener");
+    });
+    document.getElementById("modal-close").addEventListener("click", closeModal);
+    document.getElementById("modal").addEventListener("click", function (event) {
+      if (event.target.id === "modal") closeModal();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") closeModal();
+    });
+    document.getElementById("run-filter").addEventListener("input", renderSidebar);
+    document.getElementById("operator-filter").addEventListener("input", renderSidebar);
+  }
+
+  function start() {
+    bind();
+    var requestedRun = qs("run");
+    state.roundId = qs("round") || null;
+    loadRuns().then(function () {
+      if (requestedRun) {
+        state.runId = requestedRun;
+      } else if (state.runs.length) {
+        state.runId = state.runs[0].id;
+      }
+      if (state.runId) loadRun();
+      else {
+        renderAll();
+        if (state.operators.length) showOperator(state.operators[0].operator);
+      }
+    }).catch(function (error) {
+      showError(error);
+    });
+    state.timer = setInterval(refresh, 3000);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();

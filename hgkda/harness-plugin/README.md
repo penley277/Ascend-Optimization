@@ -1,0 +1,295 @@
+# HG-KDA Kernel Design · harness 插件
+
+把 [HG-KDA](../..) 的算子诊断与严格 Triton 优化流程接入 DeepSeek harness（omp）。插件提供：
+
+- **kernel design 入口**：从交付清单准备运行、执行 `hgkda.runtime` 显式动作、登记修改前决策和逐路径审查、提交 KGS 完整评测。
+- **无头循环**：用 `omp -p` 在运行工作区启动子代理，共享同一运行目录和工具。
+- **前端**：本地只读 dashboard，展示流程阶段、轮次、决策证据、源码 diff、正式评测、事件时间线和优化历史。
+- **历史**：跨运行汇总交付起点、正式评测点、最佳包络与未计分尝试，保留源码与运行身份。
+
+候选源码仍由模型生成；插件不代写目标算子实现，也不把预检或静态筛查当作性能结论。
+
+## 结构
+
+```text
+hgkda/harness-plugin/
+├── .claude-plugin/plugin.json     插件清单
+├── .mcp.json                      stdio MCP server 声明
+├── skills/kernel-design/SKILL.md  编排与硬约束
+├── commands/kda.md                /hgkda-kernel-design:kda
+├── server/
+│   ├── kda_mcp.py                 MCP 工具与资源
+│   ├── kda_cli.py                 同一动作集的 CLI
+│   ├── kda_core.py                runtime 包装、trace 解析、历史
+│   ├── kda_dashboard.py           本地只读 HTTP 服务
+│   └── dashboard/                 前端（无构建依赖）
+└── tests/                         标准库单元测试
+```
+
+```mermaid
+flowchart LR
+  H[DeepSeek harness / omp] -->|MCP stdio| M[kda_mcp.py]
+  H -->|skill + command| S[kernel-design]
+  M --> C[kda_core.py]
+  C --> R[hgkda.runtime]
+  R --> D[(run directory<br/>trace / attempts / formal)]
+  C --> D
+  M --> W[kda_dashboard.py]
+  W --> U[浏览器 dashboard]
+  M -->|omp -p| H
+```
+
+## 设计取舍
+
+- **MCP 而不是进程内扩展**：runtime 动作、设备采集和 KGS 评测本来就是独立进程；MCP 提供稳定工具 schema、结构化结果和长调用超时，插件不把设备依赖加载进 harness 进程。
+- **只读前端**：dashboard 仅绑定 `127.0.0.1`，API 需要随机 token；没有修改接口。运行数据仍以 hgkda 的 trace/正式评测原件为准。
+- **标准库实现**：服务端不使用第三方依赖，便于在设备控制端和离线环境安装；前端无构建步骤，静态文件直接由同一服务提供。
+- **身份优先**：决策绑定修改前源码 SHA，审查绑定当前候选 SHA，评测按源码 SHA 归档；前端展示 SHA、运行与轮次，不以曲线平滑替代证据。
+- **显式动作**：工具一次执行一个 runtime 动作；`kda_launch` 只是启动另一个受约束的 harness 会话，不内嵌自动重试、静默提交或伪造评测。
+
+## 安装
+
+在仓库根目录添加本地 marketplace，再安装插件：
+
+```text
+/marketplace add ./Ascend-Optimization
+/marketplace install hgkda-kernel-design@ascend-optimization
+```
+
+也可以直接用插件目录启动一次会话：
+
+```bash
+omp --plugin-dir ./Ascend-Optimization/hgkda/harness-plugin
+```
+
+安装后可用：
+
+- `/hgkda-kernel-design:kda`
+- skill `kernel-design`
+- MCP 工具 `mcp__hgkda__kda_*`
+
+## 配置
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `HGKDA_DISTRIBUTION` | 插件根 `../..`，或从 cwd 向上查找 | 含 `hgkda/` 与 `operators/` 的分发根 |
+| `HGKDA_ENVIRONMENT` | 分发根 `environment.json` 或 `KDA_HOME/environment.json` | 设备环境 JSON；必须含 `container`、`device`、`device_python`、`sdk`、`lock`、`kgs_server` |
+| `HGKDA_PYTHON` | MCP server 的 `sys.executable` | 执行 `hgkda.runtime` 的解释器；插件会把分发根的 `hgkda/src` 加入 `PYTHONPATH` |
+| `KDA_HOME` | `~/.local/share/hgkda-kernel-design` | 运行登记、作业、dashboard 状态、插件日志 |
+| `KDA_DASHBOARD_PORT` | `0`（随机） | dashboard 端口；默认只绑定 `127.0.0.1` |
+| `KDA_DASHBOARD_TOKEN` | 随机 | 覆盖 dashboard token；不建议固定 |
+| `KDA_HARNESS_BIN` | `omp` | `kda_launch` 启动的无头 harness |
+| `KDA_RUNS_ROOT` | `KDA_HOME/runs` | 允许直接引用的额外运行根 |
+| `KDA_ALLOW_ANY_RUN` | 未设置 | 设为 `1` 才允许按任意本地目录打开运行；仅用于受信任环境 |
+
+设备环境对象可通过 `kda_start` 的 `environment_json` 传入；插件写入 `KDA_HOME/environments/`，不写入仓库。
+
+## 工具
+
+| 工具 | 作用 | 读/写 |
+| --- | --- | --- |
+| `kda_doctor` | 检查分发根、hgkda 导入、operators、dashboard、harness、环境文件 | 只读 |
+| `kda_operators` | 列出算子索引或读取单个交付详情 | 只读 |
+| `kda_start` | `hgkda.runtime prepare`，登记新运行 | 写运行目录与登记表 |
+| `kda_status` | 阶段、轮次、正式评测、决策、事件、作业；`all=true` 列出运行 | 只读 |
+| `kda_advance` | 执行 `context`、`pair`、`simulate`、`preflight`、`evaluate` 等单个动作 | 写运行目录 |
+| `kda_record` | `kind=decision` 登记修改前决策；`kind=review` 静态筛查并保存审查 | 写 trace / 审查文件 |
+| `kda_launch` | 用 `omp -p --mode json` 启动后台 kernel design 循环 | 启动作业 |
+| `kda_job` | 查询、列出或停止作业，返回日志尾部 | 控制作业 |
+| `kda_history` | 算子优化历史 | 只读 |
+| `kda_dashboard` | 启动、查询、停止或打开 dashboard | 本地服务 |
+
+长动作（模拟器、预检、KGS 评测）使用 MCP `timeout: 3600000`，并各自带子进程超时；超时保留现场，自动重试不在插件内发生。
+
+## 标准流程
+
+1. `kda_doctor` 与 `kda_operators` 确认安装、交付、源码 SHA 和设备环境。
+2. `kda_start` 从交付中已选用源码建立运行。
+3. `kda_advance(context/pair/simulate)` 收集当前源码绑定证据。
+4. `kda_record(decision)` 在修改前登记证据、假设、改法、预期与验证。
+5. 模型修改 `workspace/candidate.py`。
+6. `kda_record(review)` 完成逐路径审查并通过静态筛查。
+7. `kda_advance(preflight)` 采集实际编译产物与补充正确性。
+8. `kda_advance(evaluate)` 提交 KGS 完整评测；只有绑定当前源码的完整结果作为性能结论。
+9. 依据逐 case 损失继续优化或保留最佳；`performance_first` 不设默认轮数、耗时或成本上限。
+
+细节在 `skills/kernel-design/SKILL.md`；运行目录内的 `skills/hgkda/` 提供 HG-KDA 原始接口说明。
+
+## 前端
+
+`kda_start` 与 `kda_dashboard` 会启动本地 dashboard。页面包含：
+
+- **流程阶段**：准备、证据上下文、基线采集、候选设计、源码审查、设备预检、完整评测、性能反馈。
+- **优化历史**：交付起点、正式评测点、最佳包络、未计分尝试；点击点跳转对应运行和轮次。
+- **优化轮次**：状态、方法、源码 SHA、预检、正式分数、是否保留。
+- **轮次详情**：决策证据与 finding、预期、预检补测、正式评测 checks 与逐 case 加速比、源码 diff。
+- **流程事件**：trace 事件时间线。
+- **无头作业**：状态与日志尾部。
+
+前端只读，所有 API 需要 token，服务只绑定 `127.0.0.1`，CSP 禁止外部脚本与内联脚本引用。
+
+历史语义：
+
+- 正式点来自 `formal-*/performance-feedback.json` 的 `geo_mean`，并保留源码 SHA、运行与轮次。
+- 交付起点来自 `operators/index.json` 的 `cann_score` 与选中源码 SHA。
+- `best_so_far` 是运行顺序上的最佳合格分数；`retained` 标记当时刷新最佳的轮次。
+- 不同参考、合同或环境不自动可比；图不会补造缺失点，也不会把失败尝试填成 0 分。
+
+## 安全边界
+
+- MCP server 只执行显式动作；不提供任意 shell、文件读取或候选生成。
+- 写操作限制在已登记运行目录、`KDA_HOME` 和源码审查/决策文件；`kda_start` 拒绝已存在目录。
+- `kda_record(review)` 要求 `all_branches_reviewed`、`dependencies_reviewed`、审查人和说明，并先运行 HG-KDA 静态筛查。
+- dashboard 只读、loopback、随机 token、无内联脚本、无外部资源。
+- 无头 harness 继承当前模型凭据，在运行工作区以 `yolo` 审批模式启动；只在受信任的运行目录使用。用 `--max-time` 约束墙钟，作业可停止。设备锁与单项防挂死超时仍由 HG-KDA 维护。
+
+## 发布与跨机器安装
+
+插件没有编译步骤：服务端只使用 Python 3.10+ 标准库，前端是静态 HTML/CSS/JS。发布就是提交 Git 仓库并更新 marketplace 目录中的版本。
+
+### 版本与发布
+
+同时更新以下三处版本，保持一致：
+
+- `.claude-plugin/plugin.json`
+- `package.json`
+- `.omp-plugin/marketplace.json` 与 `.claude-plugin/marketplace.json` 的插件条目 `version`
+
+marketplace 条目的 `version` 用于升级检测。发布流程：
+
+```bash
+cd Ascend-Optimization
+python3 -m unittest discover -s hgkda/harness-plugin/tests -v
+
+git add hgkda/harness-plugin .omp-plugin .claude-plugin README.md hgkda/README.md
+git commit -m "harness-plugin: release v0.2.0"
+git tag v0.2.0
+git push origin main --tags
+```
+
+当前仓库本身就是 marketplace：catalog 在仓库根 `.omp-plugin/marketplace.json`，插件源为 `./hgkda/harness-plugin`。其他机器可以直接添加该仓库。
+
+### 其他机器安装
+
+前置条件：
+
+- omp 19 或更高版本（`omp --version`）
+- Python 3.10+（MCP server 与 hgkda runtime 入口）
+- 一份包含 `hgkda/` 与 `operators/` 的分发目录
+- 可用的设备、KGS 服务与设备环境 JSON
+
+步骤：
+
+```bash
+# 1. 获取分发与算子交付
+git clone <repo-url> /opt/Ascend-Optimization
+cd /opt/Ascend-Optimization
+git lfs pull          # 示例合同、二进制等 LFS 原件
+
+# 2. 安装插件
+omp plugin marketplace add <owner>/<repo>
+omp plugin install hgkda-kernel-design@ascend-optimization
+
+# 3. 指定分发根（不在分发根工作时必须设置）
+export HGKDA_DISTRIBUTION=/opt/Ascend-Optimization
+
+# 4. 提供设备环境
+export HGKDA_ENVIRONMENT=/opt/envs/ascend-910b.json
+
+# 5. 检查
+python3 /opt/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py doctor --pretty
+```
+
+然后在新会话中使用 `/hgkda-kernel-design:kda` 或 `kda_start`。
+
+不需要 `pip install hgkda`：插件会把 `<HGKDA_DISTRIBUTION>/hgkda/src` 加入 `PYTHONPATH`。若目标机已安装 hgkda，仍以分发目录中的源码和 `operators/` 为准；插件缓存本身不包含算子交付。
+
+升级：
+
+```text
+/marketplace update ascend-optimization
+/marketplace upgrade hgkda-kernel-design@ascend-optimization
+```
+
+### 本地开发
+
+```bash
+cd /opt/Ascend-Optimization
+omp plugin link ./hgkda/harness-plugin
+# 或一次性加载：
+omp --plugin-dir ./hgkda/harness-plugin
+```
+
+`omp plugin link` 建立指向工作区目录的符号链接，修改 skill、command 或前端静态文件后 `/reload-plugins` 即可生效；修改 MCP server 代码或 `.mcp.json` 后重启会话。
+
+### 独立插件仓库
+
+如果只想发布插件、不发布整个算子仓库：
+
+1. 新建仓库，把 `hgkda/harness-plugin/` 内容放到根目录。
+2. 在根目录放 `.omp-plugin/marketplace.json`，插件源写 `"./"`：
+
+```json
+{
+  "name": "hgkda-plugins",
+  "owner": { "name": "HG-KDA" },
+  "plugins": [
+    {
+      "name": "hgkda-kernel-design",
+      "version": "0.2.0",
+      "source": "./"
+    }
+  ]
+}
+```
+
+3. 保留根目录的 `.claude-plugin/plugin.json`、`package.json`、`.mcp.json`、`skills/`、`commands/`、`server/`。
+4. 其他机器仍需另外获取 `HGKDA_DISTRIBUTION`；独立插件仓库不携带 `operators/` 与设备依赖。
+
+也可以在单独的 marketplace 仓库中使用 `git-subdir` 指向主仓库：
+
+```json
+{
+  "name": "hgkda-kernel-design",
+  "source": {
+    "source": "git-subdir",
+    "url": "https://github.com/<owner>/Ascend-Optimization.git",
+    "path": "hgkda/harness-plugin",
+    "ref": "v0.2.0"
+  }
+}
+```
+
+### 内网 / 离线
+
+- 用 `rsync`/压缩包复制整个 `Ascend-Optimization` 到目标机。
+- `omp plugin marketplace add /opt/Ascend-Optimization` 使用本地目录源。
+- 插件运行不需要 npm、PyPI 或外网；Python 标准库即可。
+- 设备采集、KGS 与模型凭据仍是外部依赖。
+- `KDA_HOME` 默认在 `~/.local/share/hgkda-kernel-design`，可在每台机器独立配置。
+
+### 发布检查清单
+
+- `python3 -m unittest discover -s hgkda/harness-plugin/tests -v` 通过。
+- 在隔离 profile 中完成 `marketplace add`、`install`、`uninstall`。
+- `kda_cli.py doctor --pretty` 返回 `ready`。
+- dashboard 能打开并显示流程、轮次与历史。
+- 版本号、tag 和 catalog 条目一致。
+- 不在仓库内创建运行目录或设备状态。
+
+## 开发与测试
+
+```bash
+cd hgkda/harness-plugin
+python3 -m unittest discover -s tests -v
+python3 server/kda_cli.py doctor --pretty
+```
+
+测试使用临时运行目录和合成 trace，不连接设备、不调用 KGS，也不安装第三方依赖。
+
+## 限制
+
+- 设备采集、KGS 服务和模型凭据由外部提供；插件不自动启动、重启或修复这些服务。
+- 当前正式评测边界沿用 HG-KDA：单文件自包含候选、固定合同、完整用例覆盖。
+- 历史图按运行登记顺序展示；跨批次参考切换需要结合运行详情阅读。
+- 无头子代理仍受模型上下文与单次输出容量限制；分段续接是宿主技术边界，不是搜索预算。
