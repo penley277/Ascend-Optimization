@@ -1,6 +1,0 @@
-{
-  "selu_": {"donor": "log10_", "document": "3866c5eb59260ae3cd8bd0873ee35227560fc4e4a39b98db3bbccf1ab068903e", "label": "迁移启动框架与分块"},
-  "log2_": {"donor": "log10_", "document": "4ac0d9845386debed9a8ae98ab8a51da2c384edc090a152b681b18eccd5db84a", "label": "迁移分块并更换对数公式"},
-  "hardswish_out": {"donor": "hardswish", "document": "396f3790833af87cad23b18c4dd3ee1b10cc232d0f269a54c0c95cbcd14ac6d1", "earlier_donor_sha256": "7d33bf4ffdce3fb6981b0f3c02233848611c1f6460fac9ecddcff9c588b4edc3", "earlier_target_sha256": "b645c662743556fa63b8bac351baf9b1f890965528c9d303b4f72d222eda3b10", "label": "迁移流式核并适配 out"},
-  "special_round_out": {"donor": "round_out", "document": "a9a1bfa901257b8dae76c40144cc30b981a3de052c4f96611cd8f93910b5967c", "continuation_document": "5168cc355c15b1c6a768f0b1012564b69b9790c754d10c359b622402660d5c2d", "label": "迁移舍入核并修复输出接口"}
-}

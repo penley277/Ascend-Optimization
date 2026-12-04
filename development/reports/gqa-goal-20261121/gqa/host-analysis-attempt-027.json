@@ -1,4 +1,0 @@
-{
-  "source_sha256": "9ab93d440c2cb22141b5c11aa84ac34fb46633fa7808f65735084f3fbd47652c",
-  "analysis": "Flat V conversion preserves BSND storage but final PV addresses it as BNSD with v_base=(b*NKV+kvh)*(SKV*D) and rowstrideD. For original contiguous V the same (b,kvh,n,d) element instead has sequence strideNKV*D. This changes the mathematical input V. No device evaluation has started. Preserve flat contiguous V conversion and its BSND ordering. Fix only final PV V16 address interpretation and matching comments to read original BSND strideNKV*D. Keep allthree stage mechanics, originalFP16 fallback and scratch ownership. No new tests."
-}

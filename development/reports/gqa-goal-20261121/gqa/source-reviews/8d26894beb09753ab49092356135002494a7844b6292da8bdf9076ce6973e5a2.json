@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "8d26894beb09753ab49092356135002494a7844b6292da8bdf9076ce6973e5a2",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only Scores scratch dtypeFP32toFP16, explicit QK resulttruncation atstore and FP16loadtoFP32 before scale. All grids, ownership, freshallocations, three stages, V16BSND addresses, P dtype/math, originalfused/persistent fallback and finalPVAST match027. Every allocation/launch remains timed. No external compute or case-value dispatch.",
-  "numerical_risk": "NewFP16 raw-score rounding added before FP32scale/softmax. Original[-1,1] D128 has scoresbounded128; representable range established, outputprecision still needs unchangedofficialfourchecker. NormalFP16relative round bound does not cover subnormals. No equivalenceclaim.",
-  "evidence_scope": "Pre-edit modelBCMLIR reads cover stage1 plus stage2 first80lines. ActualTTIRprefixread also logged, but genericreadextractor omits echo/head chains. RelevantBCMLIR accepted for this dtype mechanism. Currentprofiling includes finalPV; auxiliarywholekernel QK83.581673 and Vector132.382645 are hostobservations. TaskDuration79.381584 is wholePVkernel, not perprogram. Historical019 simulator knowledge stays separate."
-}

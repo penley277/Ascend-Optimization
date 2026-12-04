@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "2b208ae4c2c4394549f03fc466768c1f280011516f34878ab49998d23825b6fd",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex read-only historical source verification",
-  "review_note": "Exact original bytes, not new generation. All data arithmetic in three Triton kernels, metadata allocation/compile/stream on host. Maskless path n divisible by block; stride path uses logical indices. Cache holds callable/current keyed address, not output data; current pointer and dtype/contiguity checked. Single-device fixed contract only: device omitted from address cache key is an unresolved multi-device limitation. Full special-value and numerical checks required. No claim of new performance optimization."
-}

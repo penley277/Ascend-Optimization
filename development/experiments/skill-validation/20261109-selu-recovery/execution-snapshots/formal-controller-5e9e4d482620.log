@@ -1,3 +1,0 @@
-{"evidence_verified": true, "expected": 1, "verified": 1, "accepted": 1, "errors": []}
-{"status": "completed", "expected": 1, "completed": 1, "accepted": 1}
-{"status": "completed", "output": "/data/hanle/ascend-optimization/runs/selu-skill-recovery-20261109-v2/formal-5e9e4d482620/performance-feedback.json"}

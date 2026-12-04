@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "82b6bb25be7bcf49dc67abd9fe53d12c4e1a7427abc93d1b69c4c520058bfe98",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only persistent postPV normalization changes from acc/l_safe broadcastdivision to rowFP32reciprocal plus multiply. Original unnormalizedFP16PV, position, zero-rowguard, output addresses/masks, HG2/KV reuse retained. Mainkernel/fallback and host AST identical.",
-  "numerical_risk": "FP32reciprocal and multiply can alter output rounding; originalfour checker required. l_safe replaces nonpositive denominators only; finitecontract softmaxsum is at least1. No general nearzero denominator assertion accepted."
-}

@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "81e71eae459c9bad4f27c1dc07299185358753c5e8d9ddccab7c87a9bbd4f811",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "逐字节比较43ee版本：仅把设备函数引用的模块级数值常量内联为相同字面量，负Inf位模式加负数等价改写为减8388608；未变更多项式系数、地址、布局、宿主缓存、stream或启动ABI。所有计算仍为Triton，未修改编译环境开关以放宽限制。NaN/Inf/零的覆盖逻辑同前，位归约常量值一致。预检负责核验精度、特殊值、UB和补测，不将编译修复当作性能已达标。"
-}

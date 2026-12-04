@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "8a2f6c6c604d87379a166f2c34d91e23a163ff3f8cc335be7e8165039b07c74c",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Reviewed complete candidate. Kernel AST unchanged from accepted parent. Host chooses BM128/BN256 only for noncausal BF16 with BD<=128; causal64/64, other noncausal128/128 and largerD fallbacks retain prior settings. Existing SKV%BN/D==BD exact-tile checks keep loads and stores safe; grid and output row ownership unchanged. Original two-term probability expression retained. Host only metadata/allocation/launch; all imports/dependencies/branches reviewed.",
-  "kernel_ast_unchanged": true,
-  "prediction_corrections": "WiderN changes dot reduction grouping, max/exp2 normalization and loop count. Official checker and compiler decide precision/resource feasibility. Per-program six-to-three matmul executions and384-to256KiB L0C are target predictions; profiling alone leaves whole-call dominance provisional."
-}

@@ -1,4 +1,0 @@
-interface:
-  display_name: "HG-KDA 算子诊断"
-  short_description: "分析昇腾性能证据，生成可验证的严格 Triton 优化方案"
-  default_prompt: "使用 $hgkda 核对候选与参考的性能证据，定位待验证机制并提出严格 Triton 优化实验。"

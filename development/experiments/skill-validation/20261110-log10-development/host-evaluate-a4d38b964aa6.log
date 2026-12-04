@@ -1,4 +1,0 @@
-  File "/data/hanle/ascend-optimization/runs/log10-method-transfer-20261110-development-v2/host-evaluate-a4d38b964aa6.py", line 13
-    (run/'host-evaluate-a4d38b964aa6-completed.json').write_text(json.dumps(dict(status="completed",source_sha256=digest))+"
-                                                                                                                           ^
-SyntaxError: unterminated string literal (detected at line 13)

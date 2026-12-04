@@ -1,3 +1,0 @@
-binary: /usr/local/Ascend/cann-9.0.0/tools/bishengir/bin/bishengir-opt
-['hivm.hir.vrec']
-

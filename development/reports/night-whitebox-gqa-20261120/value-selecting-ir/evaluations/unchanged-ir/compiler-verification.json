@@ -1,7 +1,0 @@
-{
-  "status": "verified",
-  "source_sha256": "aaf74e7b4c22ef3941480023b67c16a52ec81f9b5071151832cc492d985d532e",
-  "expected_specializations": 1,
-  "observed_overrides": 1,
-  "receipts": 49
-}

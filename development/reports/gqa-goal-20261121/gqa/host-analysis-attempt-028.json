@@ -1,6 +1,0 @@
-{
-  "source_sha256": "fcde9630ecbc238b76066bd6421d1aec8b9bc73d3e73ba9475f58aa4375b643b",
-  "author": "Codex",
-  "analysis": "027原四项通过，目标328.4792us，三阶段当前高于019262.27775us。已知QK83.581673us、PV79.381584us，两者均纯Cube；softmax采集继续。中间scores64MiB FP32的额外写读是profiling与源码已支持的可操作成本；本次先检验把scores scratch缩为FP16，并在softmax读取后显式转回FP32再乘scale。QK的FP32累加与softmax的FP32计算保持，只在全局score存取处新增FP16舍入。原[-1,1]、D128时未缩放QK在[-128,128]，范围可表示，仍有FP16舍入和次正规误差；原checker阈值判定最终精度。此轮无需新增前置模拟器来提出该流量假设，宿主保留已有模拟器交接知识，后续模拟器继续复采。",
-  "requested_mechanism": "从027明确合格负结果分支继续，保持三阶段、全部grid、V16 BSND、每次新分配、完整计时与原FP16 fallback。仅把raw QK Scores scratch改为FP16，在Vector阶段先将tl.load(scores)显式转换FP32再乘scale，全部max/exp2/sum/reciprocal和P保持原表达。模型实施实际候选；记录额外score舍入风险与FP32全局流量64MiB->32MiB，原四项验收，无新增算子测试。读取本轮实际profiling和相关实际TTIR/BCMLIR后登记。新增文字使用正向具体表述，禁用短语按不+是、不+等于、不能+证明拼接。"
-}

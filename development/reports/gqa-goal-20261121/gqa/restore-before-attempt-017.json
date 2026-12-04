@@ -1,6 +1,0 @@
-{
-  "previous_workspace_source_sha256": "edf701a86432e001154d47585164de59f1e862bf07030228fcc2975289fa338d",
-  "restored_source_sha256": "aec8e907f907a8d647f70a343ba0fd38d3d848636a586276f96084e30930895d",
-  "source": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/agent-calls/attempt-006/output-source.py",
-  "reason": "Independent persistentKVhead source hypothesis starts from best006;016 observation and015 IR repair preserve separate parents."
-}

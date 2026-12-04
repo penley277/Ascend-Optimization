@@ -1,2 +1,0 @@
-loc("/data/hanle/ascend-optimization/runs/night-whitebox-20261120/value-selecting-hypothesis/agent-calls/ir-001/output-ir/ir/893449211de307c7344961e7520d98aa287afd9d2ccaf2b6a671214aad91f6de/_vsrb_inner1_kernel.ttir":36:54): error: expected operation name in quotes
-{"status": "lowering_review_failed", "rows": 2, "npu_initialized": false}

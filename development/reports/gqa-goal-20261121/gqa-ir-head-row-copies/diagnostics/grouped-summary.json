@@ -1,9 +1,0 @@
-{
-  "raw": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-head-row-copies/diagnostics/raw/grouped/stderr.txt",
-  "raw_sha256": "006cfeaac1a305cc76e119b83cd1a78331fd4e95c07cc41d4051750492672bb0",
-  "extracted": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-head-row-copies/diagnostics/grouped-plan-memory.txt",
-  "extracted_sha256": "19167f78e91f64a00adabc52ee34e9c9ba512726a6f7ca61f6cfe483d346dfbb",
-  "status": "compiler_memory_failure_observed_process_gone",
-  "exit_code": null,
-  "scope": "Both diagnostic processes ended after the observer45s timeout. Fullstderr endsatPlanMemoryFailed withsameUBerrors aspriorCPUchecks; no restart ordeviceevaluation."
-}

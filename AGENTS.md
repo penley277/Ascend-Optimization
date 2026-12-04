@@ -8,10 +8,9 @@ and runtime text. Documentation may be English or bilingual English/Chinese.
 Use UTF-8 and stable English identifiers. This supersedes the former Chinese-only
 writing rule. See [language policy](development/docs/language-policy.md).
 
-The exact previous instructions and chronological research log are preserved in
-[the historical snapshot](development/reports/engineering-cleanup-20261124/originals/AGENTS.md).
-Past optimization goals are completed historical records, not instructions to
-restart device jobs during cleanup.
+The previous instructions and chronological research log remain in the repository
+history on `main`. Past optimization goals are completed historical records, not
+instructions to restart device jobs during cleanup.
 
 ## Architecture
 
@@ -19,8 +18,8 @@ restart device jobs during cleanup.
   knowledge, curated examples, and user documentation.
 - `operators/`: delivered candidates, selected versions, contracts, references,
   supplementary checks, and bound acceptance evidence.
-- `development/`: software tests, reusable engineering tools, research records,
-  frozen experiments, reports, and pinned upstream snapshots.
+- `development/`: software tests, reusable engineering tools, maintenance manifests,
+  and pinned upstream snapshots.
 
 The public package and deliveries must work in an isolated distribution without
 `development/`. Historical source paths are provenance, never runtime dependencies.
@@ -82,19 +81,14 @@ pipeline times or present simulator instruction time as a real-device critical p
 Preserve pre-change decisions, model/tool logs, actual source/IR, result bindings,
 and negative results. Historical missing decisions remain missing.
 
-Reports center on HG-KDA overview and GQA. Keep figures simple: necessary title,
-axes, result, legend, and short method labels; no dense footnotes or defensive
-statements. Inspect rendered figures. Complete traces omit method annotations;
-compact traces retain original indices and use short arrows. Color denotes guidance
-(blue paired profiling, orange simulator, purple knowledge/code reasoning); shape
-denotes changed object (square Host, circle Triton, triangle IR, diamond Mixed).
-Keep original attribution and joint contributions in data, never rewrite evidence
-to fit the narrative. Historical presentation layout remains frozen unless requested.
+Keep original attribution and joint contributions in data; never rewrite evidence
+to fit the narrative. When results are reintroduced, keep figures simple: necessary
+title, axes, result, legend, and short method labels.
 
 ## Maintenance and validation
 
 Root README navigates the three roots. Package README documents installation and
-stable interfaces. Developer README documents engineering entry points and status;
-put chronological logs in reports. Keep maintained references current after moves.
+stable interfaces. Developer README documents engineering entry points and status.
+Keep maintained references current after moves.
 Validate package tests, isolated distribution, source identity, layout, and language.
 Do not introduce tests that only mirror trivial wording; retain substantive checks.

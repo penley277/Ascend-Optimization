@@ -1,1 +1,0 @@
-{"reason": "PowerShell stdin encoded the non-ASCII prompt as question marks", "action": "Stopped only this exact Claude child before any candidate changes; original output and usage retained", "candidate_changed": false}

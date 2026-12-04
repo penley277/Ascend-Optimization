@@ -1,7 +1,0 @@
-{
-  "upstream": "/data/hanle/ascend-optimization/Ascend-Optimization/third_party/FlagGems/src/flag_gems/ops/selu_.py",
-  "upstream_sha256": "8c61a96160e558e75e52212dea952c0e71b1c7371d7d050152bb266c3a0a66fe",
-  "starter_sha256": "44cb4396f25f79e6e392cb3fc73935739e392b4039ef4dec6e9c9e69e1a14b84",
-  "operation": "仅追加run(A)接口；原计算与非连续回退保持原样",
-  "prior_best_source_provided": false
-}

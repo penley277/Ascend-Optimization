@@ -1,6 +1,0 @@
-{
-  "status": "awaiting_source_review",
-  "source_sha256": "28dc6386fd019bb1c946d06b23c485805344af43cd8a16f1de8d59332bc3b335",
-  "source": "/data/hanle/ascend-optimization/runs/native-upsample-contrast-20261118/no-simulator/workspace/candidate.py",
-  "reason": "设备操作前等待外部只读路径与地址边界审查；保持当前候选不变并返回"
-}

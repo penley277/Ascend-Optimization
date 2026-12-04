@@ -1,3 +1,0 @@
-[2026-11-10-20:34:26.384] [INFO] [AscendProfiler_CANNExportParser:97] Profiler logger initialized at: /data/hanle/ascend-optimization/runs/overnight-regions-20261110-v1/log10-regions/paired-after-25e8-timing3/export_only_prof_dir/bm-ctyun-wq-zone1-d-910b4-64g-0-8_202367_20261110203425742_ascend_pt/logs/profiler_20261110203426_202914_CANNExportParser.log
-[2026-11-10-20:34:26.384] [INFO] [AscendProfiler_CANNExportParser:51] CANNExportParser start.
-[2026-11-10-20:34:28.427] [INFO] [AscendProfiler_CANNExportParser:79] CANNExportParser finish.

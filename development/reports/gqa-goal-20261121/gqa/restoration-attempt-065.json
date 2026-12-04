@@ -1,7 +1,0 @@
-{
-  "status": "restoration_only",
-  "source_sha256": "ce52d390b5b791b288d6efcf191ac67ff1fcf37bbb047099b450ea3cb1a3b9cd",
-  "equivalent_retained_source_sha256": "19f7fb238946cb9006286d4d222425d07c4ea9fc38a7d4ff85c71c72c49c584a",
-  "repeated_benchmark": false,
-  "parent_invocation": "attempt-064"
-}

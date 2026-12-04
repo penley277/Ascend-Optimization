@@ -1,5 +1,0 @@
-{
-  "result": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-qk-receive-prefetch/validation-ir-003/results.json",
-  "result_sha256": "96ebbce1d3e98b55b3c4efa4816ed4b43ade9be390773ad8634d4ea7fe91833a",
-  "cache": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-qk-receive-prefetch/validation-ir-003/cache"
-}

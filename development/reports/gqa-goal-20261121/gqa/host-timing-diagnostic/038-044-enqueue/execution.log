@@ -1,6 +1,0 @@
-{'case_id': 4, 'label': 'native', 'medians': {'enqueue_us_per_call': 75.15105, 'final_drain_us_per_call': 51.25705000000001, 'total_us_per_call': 126.58009999999999}}
-{'case_id': 4, 'label': 'attempt-038', 'medians': {'enqueue_us_per_call': 166.86665, 'final_drain_us_per_call': 14.706999999999999, 'total_us_per_call': 181.57365}}
-{'case_id': 4, 'label': 'attempt-044', 'medians': {'enqueue_us_per_call': 184.79665, 'final_drain_us_per_call': 9.0165, 'total_us_per_call': 193.91665}}
-{'case_id': 1, 'label': 'native', 'medians': {'enqueue_us_per_call': 85.86805000000001, 'final_drain_us_per_call': 3.0949999999999998, 'total_us_per_call': 89.36755000000001}}
-{'case_id': 1, 'label': 'attempt-038', 'medians': {'enqueue_us_per_call': 194.94514999999998, 'final_drain_us_per_call': 5.149, 'total_us_per_call': 200.09414999999998}}
-{'case_id': 1, 'label': 'attempt-044', 'medians': {'enqueue_us_per_call': 191.26665, 'final_drain_us_per_call': 4.629, 'total_us_per_call': 195.89565}}

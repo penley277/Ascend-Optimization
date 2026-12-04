@@ -1,6 +1,0 @@
-{
-  "status": "skipped_no_target_gain",
-  "invocation": "ir-001",
-  "policy": "ABBA only for concrete timing concern",
-  "reason": "Candidate is slower in complete formal evaluation;retain accepted parent"
-}

@@ -1,7 +1,0 @@
-{
-  "source_sha256": "247091f353b9877d40603d725176b8b1d2418e828d4129da85c413e7f533f524",
-  "scope": "Existing immutable source-bound four-case benchmark and paired/simulator observations reused; new candidates, evaluations and traces use a separate run. No repeated baseline capture.",
-  "parent_observation": "/data/hanle/ascend-optimization/runs/night-whitebox-20261120/gqa/iterations/attempt-002",
-  "result_sha256": "ecbe0de0f1fc1e259dba5711fb2229d1b9819c5811f055e6c3c4268efb0576ec",
-  "contract_sha256": "30323415a3ca3a313a4c31947b60d302fc9fc7251201ce18a32c17104a4cf858"
-}

@@ -1,5 +1,0 @@
-{
-  "reason": "Host-derived local diff used Windows CRLF.Remote authoritative diff has identical text with LF;preserve local draft under distinct identity before archive import.",
-  "local_preserved": "actual-ir.local-crlf.diff",
-  "sha256": "94b5f289e797e90e8efbf8530cc4cdf5e23f498834056ded0fd240be44d0be60"
-}

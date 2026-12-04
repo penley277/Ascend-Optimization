@@ -1,9 +1,0 @@
-{
-  "status": "process_gone_compiler_memory_failure_observed",
-  "raw": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-head-row-copies/diagnostics/raw/split-reduce-ir005/stderr.txt",
-  "raw_sha256": "3373b46790246c6dfb892ce3cad44261c7065d4dea4feae597a41dc37f21f7ee",
-  "extracted": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-head-row-copies/diagnostics/ir005-plan-memory.txt",
-  "extracted_sha256": "4a21afd5cef86d102f5e2a411d46f11d2bd1f5801f4d134bebad5b4362cb1bd9",
-  "actual": "Two64row reduce inputs are zerocopy subviews, but each temp_buffer remains16384xf32=65536B, not8192xf32. Both are64KiB, invalidating proportional scratch prediction. CurrentPlanMemory requires262656B. Do not infer acomplete livenesspeak from summed buffers.",
-  "exit_code": null
-}

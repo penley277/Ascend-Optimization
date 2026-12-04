@@ -1,4 +1,0 @@
-{
-  "source_sha256": "247091f353b9877d40603d725176b8b1d2418e828d4129da85c413e7f533f524",
-  "reason": "Three complete candidates slower on target; restore frozen best for compile-time geometry hypothesis."
-}

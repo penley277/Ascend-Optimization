@@ -1,2 +1,0 @@
-loc("/data/hanle/ascend-optimization/runs/midday-whitebox-20261120/batchnorm/agent-calls/ir-001/output-ir/ir/5c1607c0fdfd9696b32e07f7ff6f3af343bbf4b3d7c0346acbc068234ec75508/batch_norm_with_update_kernel.ttir":204:9): error: operation defines 2 results but was provided 1 to bind
-{"status": "lowering_review_failed", "rows": 2, "npu_initialized": false}

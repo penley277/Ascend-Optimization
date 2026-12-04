@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "cd8f08006da549fb1edfdcbc669a9824a1603c27edd147a2f2954493f6cf5833",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only persistent weight normalization changes from matrix division to rowwise FP32reciprocal plus broadcast multiply. Original softmax reductions, positive-denominator/zero-row guards, FP16weights/PV, directoutput, HG2 mapping, masks and compileroptions retained. Mainkernel and host AST identical; no external compute/cache/scratch.",
-  "numerical_risk": "FP32reciprocal plus multiplication may differ by a few ulps from direct division and can change finalFP16 rounding boundaries. Originalfour officialchecker remains the judge.",
-  "prediction_corrections": "32768->128 describes logical FP32division elements in highlevelIR. Real instruction counts and pipeline overlap depend on lowering; profiler times alone do not isolate a critical path. No tighter errorbound or positiveperformance assertion accepted."
-}

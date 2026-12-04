@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "5e7b92e8438da2bd7912daf98d9ec11fdd2c025629ae15bff8b120669de2ceb6",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Requested isolated M256 experiment implemented. Complete kernel AST unchanged from accepted004; only host BM128->256 for noncausal BF16 value dtype, D<=128 and S>=256. BN128, other shapes/dtypes/causal branches, original masks, cdiv grid, all row/address/stride formulas and output allocations retained. Metadata-based selection with no input-value dispatch. Tail masks handle nonmultiple256 rows. All dependencies/branches reviewed. Successful preedit compound command has read-only SHA/echo prefixes and final cat candidate.py; exact event retained.",
-  "kernel_ast_unchanged": true,
-  "prediction_corrections": "Resource feasibility remains actual compiler question. Target logical programs512->256 and stable total L0C volume are predictions. M layout can affect hardware rounding; original four checks retained."
-}

@@ -1,8 +1,0 @@
-{
-  "process_clean_exit": false,
-  "kernel_completed": true,
-  "completion_manifest_sha256": "673e5151f671dedb8f9c462f840fe15183c151d136659693256c4f421b824921",
-  "basis": "独立空目录的IR清单在候选调用和torch.npu.synchronize成功返回后写入；当前驱动源码规定该顺序",
-  "driver_sha256": "23e430506eda7060235fb57af37ee0679e08d9d01d0341cb8838904bbfc5161f",
-  "limitation": "目标kernel已同步完成，但应用随后以139退出；保留退出异常，不表述为干净进程运行"
-}

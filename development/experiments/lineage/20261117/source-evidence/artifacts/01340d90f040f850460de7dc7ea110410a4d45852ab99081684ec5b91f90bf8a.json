@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "b64e7d8351df6e382830de252becb36d373e912757e42f27659427a04f7c43fb",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "只读比较已审查b2a及d519：设备路径仍为Triton；pairs=floor(blocks/(2*grid))保证所有program成对满块均在bulk内，后续按stride补齐剩余满块，pid0掩码尾块与满块不重叠；新ABI规格保留pairs和constexpr槽位。未改变宿主计划、当前设备/指针/stream、非连续路径或数学。模型调用达到40轮上限，源码成功Edit及快照保留；不以模型调用错误否定已生成字节，交由实际预检/正式评测判断。源码关于搬运重叠和每program至多一个残块的文字不是证明，实际尾循环可覆盖两个残块，正确性据覆盖计算及补测核验。"
-}

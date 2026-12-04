@@ -1,7 +1,0 @@
-{
-  "upstream": "/data/hanle/ascend-optimization/Ascend-Optimization/third_party/FlagGems/src/flag_gems/experimental_ops/log10_.py",
-  "upstream_sha256": "2a003996c392a257aedf65788ec8e2eb1485e3273be8b1f28f66661df17fbc99",
-  "starter_sha256": "2a003996c392a257aedf65788ec8e2eb1485e3273be8b1f28f66661df17fbc99",
-  "operation": "原字节复制；未添加入口或候选补丁，全部适配由生成模型完成",
-  "prior_best_source_provided": false
-}

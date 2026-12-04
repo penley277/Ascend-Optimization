@@ -1,2 +1,0 @@
-Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
-_gqa_fwd_kernel_mix_aic,mix,185.263702,20,40,7,3436196,1650,1650,

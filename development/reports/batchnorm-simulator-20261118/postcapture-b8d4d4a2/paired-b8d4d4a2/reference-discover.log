@@ -1,8 +1,0 @@
-[W1118 22:13:42.426216950 TensorFactories.cpp:340] Warning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (function operator())
-[2026-11-18 22:13:42] [WARNING] [2556979] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-18 22:13:42] [WARNING] [2556979] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-18 22:13:42] [WARNING] [2556979] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
-[2026-11-18 22:13:43] [INFO] [2557205] profiler.py: Start parsing profiling data in sync mode at: /data/hanle/ascend-optimization/runs/batchnorm-simulator-20261118/paired-b8d4d4a2/export_only_prof_dir/bm-ctyun-wq-zone1-d-910b4-64g-0-8_2556979_20261118221342629_ascend_pt
-|/-[2026-11-18 22:13:45] [INFO] [2557217] profiler.py: CANN profiling data parsed in a total time of 0:00:02.040398
-[2026-11-18 22:13:45] [INFO] [2557205] profiler.py: All profiling data parsed in a total time of 0:00:02.628925
-{"side": "reference", "kernels": ["MEMCPY_ASYNC", "aclnnAdds_AddAiCore_Add", "aclnnBatchNorm_BatchNormV3_BatchNormV3", "aclnnRsqrt_RsqrtAiCore_Rsqrt"]}

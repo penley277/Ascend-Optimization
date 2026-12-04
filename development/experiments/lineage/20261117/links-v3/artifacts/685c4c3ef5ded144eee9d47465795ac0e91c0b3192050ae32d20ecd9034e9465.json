@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "a4d38b964aa64e0964ad85aabcaa3aa25fa82ec89d7a4931f7036b08974dadb8",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "已阅读全文及三个Triton核：计算与写回仅tl；torch仅类型和元数据切片。合并维保留内侧stride，unit-stride重排同时重排shape/stride；平坦及等距分段按段长掩码，行式按真实stride寻址；空张量提前返回，高秩按真实第0维递归。未缓存地址、结果或stream；当前合同非重叠正stride输入的布局路径已审查，实际数值和性能待冻结补测与正式KGS确认。"
-}

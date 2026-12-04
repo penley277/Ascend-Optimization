@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "25e8b11f2c2f8e40e2637b0fdd981c1f18b813d04b9d9f1f7d8cddec63cc05fe",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex read-only path and address review",
-  "review_note": "Only CC-generated changes reviewed. New contiguous streaming path requires N == grid*BLOCK*ITERS, ITERS even and >=2; each program owns a disjoint contiguous range and pair offsets remain within it. Ineligible lengths retain masked flat path. Subblock UB budget scales by element size. Fast-launch tuple now stores actual grid/BLOCK/ITERS or EVEN and retains dynamic pointer/current-stream and hook guards. Noncontiguous and high-dimensional paths unchanged. All device computation/movement remains Triton; no CANN/PyTorch fallback. Pipeline overlap is a hypothesis requiring measured validation, not a source-level guarantee."
-}

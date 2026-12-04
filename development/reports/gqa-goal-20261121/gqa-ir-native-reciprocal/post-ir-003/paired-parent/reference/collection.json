@@ -1,7 +1,0 @@
-{
-  "status": "completed",
-  "side": "reference",
-  "spec_sha256": "b482edd48ab6cb32762426d5588ad2529bb2d357fc185a07ab3b42fcd667284e",
-  "expected_kernel": "FusedInferAttentionScore_3b093497fc536d61a77a7a3293a524da_103000000010022221_mix_aic",
-  "groups": "Roofline"
-}

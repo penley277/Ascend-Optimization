@@ -1,7 +1,0 @@
-[2026-11-18 12:37:04] [WARNING] [1306113] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-18 12:37:04] [WARNING] [1306113] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-18 12:37:04] [WARNING] [1306113] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
-[2026-11-18 12:37:04] [INFO] [1306988] profiler.py: Start parsing profiling data in sync mode at: /data/hanle/ascend-optimization/runs/native-upsample-contrast-20261118/with-simulator/paired-7e467ac9/export_only_prof_dir/bm-ctyun-wq-zone1-d-910b4-64g-0-8_1306113_20261118123704038_ascend_pt
-|/-[2026-11-18 12:37:06] [INFO] [1307000] profiler.py: CANN profiling data parsed in a total time of 0:00:02.040171
-[2026-11-18 12:37:07] [INFO] [1306988] profiler.py: All profiling data parsed in a total time of 0:00:02.619033
-{"side": "candidate", "kernels": ["upsample_bilinear2d_2x_kernel"]}

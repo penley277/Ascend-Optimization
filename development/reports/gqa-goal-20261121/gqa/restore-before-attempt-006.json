@@ -1,6 +1,0 @@
-{
-  "source_sha256": "fb1233ed36410fed5adc7c210b0a4247f9ebc4ed54461feeffd450ec679003a6",
-  "from_source_sha256": "8a2f6c6c604d87379a166f2c34d91e23a163ff3f8cc335be7e8165039b07c74c",
-  "origin": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/agent-calls/attempt-004/output-source.py",
-  "reason": "Continue accepted single-FP16-PV400.21285us; independent widerN candidate005 already frozen for evaluation."
-}

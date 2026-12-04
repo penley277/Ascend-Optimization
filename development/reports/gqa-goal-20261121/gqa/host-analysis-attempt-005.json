@@ -1,6 +1,0 @@
-{
-  "source_sha256": "23d7322958578d08372dfd9f830f7dc251c4235aa34e7bacf8a3cacdcee90afc",
-  "author": "Codex",
-  "evidence_mode": "profiling-source-ir",
-  "analysis": "本轮从已验收23d73229、472.46045μs独立出发。003按共享头排列Q遇到资源／布局和FP16边界问题；004单FP16 PV正在独立不可变目录评测。本轮仅实测更宽KV分块，当前已验收的两项概率分解与kernel表达式全部保留。具体要求：对非因果BF16且BLOCK_D<=128的metadata路径，BLOCK_M保持128，BLOCK_N由128提高至256；其他路径保持原样。目标SKV256将两轮在线softmax缩成一轮，QK输出总元素数保持，PV的输出次数减半，初始零acc与alpha=0的计算还有机会被编译器删除。原先模型用单个逻辑tile的尺寸相加推断该几何无法编译，尚缺这一版的实际编译结果；双Vector分工、生命周期、单迭代折叠都可能改变实际缓冲峰值，故本轮让真实编译给出资源结论。此前BM32/BN256编译通过但程序数增加而目标1042.364μs，该负结果针对M32；本轮M128程序数仍512。精度归约分组和max/exp2重缩放次数变化须由原固定四项checker验收。预测L0C→GM从384降为约256KiB/program（QK128KiB+两次PV各64KiB），每program matmul执行次数6降为3，整体程序数保持；Cube/Vector的分块资源代价实际测量。仅改metadata分块选择，保持kernel计算AST以及原精度结构；若超UB，交接真实失败，后续再结合004释放的缓冲研究，禁止只按估算取消尝试或恢复原分块冒充新机制。profiling和实际IR已足以提出该假设，本轮无需新增模拟器输入；宿主保留历史模拟器知识，完整候选继续后profiling与模拟器重放。"
-}

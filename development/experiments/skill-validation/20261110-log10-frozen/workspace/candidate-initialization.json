@@ -1,7 +1,0 @@
-{
-  "kind": "upstream_bytes_copy",
-  "source_sha256": "2a003996c392a257aedf65788ec8e2eb1485e3273be8b1f28f66661df17fbc99",
-  "candidate_sha256": "2a003996c392a257aedf65788ec8e2eb1485e3273be8b1f28f66661df17fbc99",
-  "implementation_changed": false,
-  "operation": "仅原字节复制固定起点，未适配入口或改变实现"
-}

@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "603f17a2afcc9d7bd688eb3c2d3d31289a3585037254547c1749f1dae5293c6a",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Isolated BM256/BN256 candidate from accepted006. Kernel AST including SINGLE_KV unchanged; only hostM becomes256 for noncausal BF16value dtype,S>=256 within existingBD<=128 guard. RemainingM,N selection, exact-tile/tail masks, grid, address/row ownership, dtype flags and all computation/dependencies retained. Original host only allocation/metadata/launch. Target256 programs and all outputs uniquely covered.",
-  "kernel_ast_unchanged": true,
-  "prediction_corrections": "Actual resource is pending; logical tile size is not physical per-vector allocation. Model K/V reload count within one program remains one for this single-KV path; whole-kernel reload count halves because program count halves. Total L0C and improved timing require actual compilation/measurement."
-}

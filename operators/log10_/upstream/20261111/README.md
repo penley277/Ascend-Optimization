@@ -27,4 +27,4 @@ CC／DeepSeek 完成后端导出、run／log10_ 同一函数对象绑定与 prof
 
 全仓库调度器被无关 FP8 测试收集错误阻断。本轮运行未修改的 tests/test_log10.py 与 benchmark/test_log10.py，并核对正确性用例集合一致；不声明全调度器、全仓库 CI 或 PR 已通过。
 
-历史选用版本及分数保留，本轮不增加交付算子数量。详细过程见 [开发报告](../../../../development/reports/flaggems-upstream-log10-20261111.md)；公开运行不依赖开发档案。
+历史选用版本及分数保留，本轮不增加交付算子数量。详细过程保留在 `main` 分支历史中；公开运行不依赖开发档案。

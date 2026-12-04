@@ -1,6 +1,0 @@
-{
-  "source_sha256": "23d7322958578d08372dfd9f830f7dc251c4235aa34e7bacf8a3cacdcee90afc",
-  "from_source_sha256": "4e11d03a59619e820148a0e6ce4774d0daf2c6f5fdaca9f7ada288cacf252abe",
-  "origin": "/data/hanle/ascend-optimization/runs/gqa-continuation-20261121/gqa/agent-calls/attempt-005/output-source.py",
-  "reason": "New hypothesis starts from accepted best after model restoration-only handoff; no new measurement."
-}

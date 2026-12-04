@@ -1,9 +1,0 @@
-{
-  "source_sha256": "a27f40a227126c5ffbe4e6bc1fd6e93cbb7c06d9a417091e1351785b90f0429e",
-  "origin": "/data/hanle/ascend-optimization/runs/scatter-simulator-20261118/formal-a27f40a22712/candidate.py",
-  "display_round": 3,
-  "target_latency_ms": 1.2823373771929827,
-  "target_speedup": 2.6799875956907595,
-  "geo_mean": 2.2352798810455363,
-  "validation": "/data/hanle/ascend-optimization/runs/scatter-simulator-20261118/formal-a27f40a22712"
-}

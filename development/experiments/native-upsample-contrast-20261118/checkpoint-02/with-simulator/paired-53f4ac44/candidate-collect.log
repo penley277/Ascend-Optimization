@@ -1,6 +1,0 @@
-2026-11-18 11:36:21 [WARN]  The option "--application" will be deprecated in future version. It is recommended to specify <app> [arguments] instead.
-2026-11-18 11:36:21 [WARN]  Currently, the root permission is used, which is unrecommended. Please ensure the security of the execution environment and programs.
-2026-11-18 11:36:21 [INFO]  Op profiling analysis start.
-2026-11-18 11:36:21 [INFO]  Running device task: DeviceProf
-[INFO] <ProfData> Start profiling on device 7, kernel: upsample_bilinear2d_2x_kernel
-[INFO] <WarmUp> Warm Up enabled. times:5

@@ -1,3 +1,0 @@
-{"pair": 0, "simulator": 1, "summary": 0}
-[{"core": "core0.veccore0", "pipelines": [{"pipeline": "MTE2", "productive_ratio": 0.7759397570736778, "wait_only_ratio": 0.10960905205776542, "idle_ratio": 0.1144511908685568}, {"pipeline": "SCALAR", "productive_ratio": 0.055270993593728474, "wait_only_ratio": 0.0, "idle_ratio": 0.9447290064062716}, {"pipeline": "SCALARLDST", "productive_ratio": 0.2400401248221756, "wait_only_ratio": 0.0, "idle_ratio": 0.7599598751778245}, {"pipeline": "VECTOR", "productive_ratio": 0.6410413737370144, "wait_only_ratio": 0.25585115779763157, "idle_ratio": 0.10310746846535404}]}]
-{"status": "postchange_evidence_ready", "source_sha256": "b8d4d4a2c07dabfc308e94412d0b5c219eb56ee4c7dc5358016e0eb2782b2f56"}

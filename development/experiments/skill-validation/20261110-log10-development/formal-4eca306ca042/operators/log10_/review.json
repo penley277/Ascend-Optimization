@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "4eca306ca0421347bfaf7f8de79da7d76cb37e0e3a9459c4de806319dc8f3e36",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "已阅读全文及相对e059的完整差异：三个TL核、布局与有限网格覆盖保持；设备计算、读写均Triton。启动缓存仅保存编译句柄与metadata，键包含当前设备、dtype、分块、整除、指针对齐及整数特化类别；当前stream和指针每次读取。冷缓存新字典按空集合识别且只接纳唯一新增产物，triton.knobs位置与本机事实一致。直发保留完整constexpr参数槽位，匹配当前驱动format_of和args_format；设备运行异常不在所捕获的宿主类型错误范围内重发。审查范围为当前冻结合同、设备及运行模式，数值、stream与指针对齐安全和缓存实际性能待固定补测及正式评测。"
-}

@@ -1,7 +1,0 @@
-{
-  "reason": "Target three trials398.933/400.213/401.214us are separated from accepted471.903/472.461/472.699us; same-round target CANN131.842us versus133.378us. Independent hardware kernel394.988us versus467.709us confirms15.55% reduction and L0C192->128MiB. No target measurement conflict or device anomaly observed. Non-target timings and whole-four-case geomean remain separate, including regressions.",
-  "abba": "not_run_no_target_measurement_concern",
-  "source_identity": "automatic_binding",
-  "tests": "unchanged official cases1/2/4/7",
-  "target_threshold_changed": false
-}

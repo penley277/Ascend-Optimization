@@ -1,5 +1,0 @@
-{
-  "result": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-lookahead-reciprocal/validation-ir-002/results.json",
-  "result_sha256": "20d5464fae98ea50dc430fac34ce9b65bd029bd0777ab4f737b1dfae5cba6fa3",
-  "cache": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-lookahead-reciprocal/validation-ir-002/cache"
-}

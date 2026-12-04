@@ -1,7 +1,0 @@
-{
-  "source_sha256": "0631c7953544e4c5dab66f441ce2d1382288235bd6c03625ab57405b0126ce86",
-  "author": "Codex",
-  "evidence_mode": "profiling-source-ir",
-  "analysis": "021原四项通过、291.8388μs，慢于当前保留019262.27775μs；后重放继续，作为合格探索父版本。实际BCMLIR在128×256张量上做arith.divf，然后PV结果直接truncf/store。profiling已经实现部分目标：L0C→GM 96→80MiB、GM→UB每Vector总量52→36MiB、UB→GM28→20MiB，说明PV输出路径发生实质变化；但kernel257.645→283.745667μs、Vector每program12.635757→14.055152μs、Cube跨核等待31.411662→36.244119μs。各指标存在重叠，仍按完整调用检验。新假设是全矩阵除法代价抵消输出融合收益；改为128个分母各求一次FP32倒数，再广播乘到128×256概率，显式减少除法重复。FP32倒数再乘与直接除法存在舍入差异，由原四项checker验收。当前工具足以定位表达式与分段代价，无需新增修改前模拟器输入；宿主保留历史模拟器知识，021后重放与新生成并行，22仍继续后双分析。",
-  "requested_mechanism": "From qualifiednegative021 (291.8388us), test exactly one source arithmetic mechanism while comparator remains accepted019262.27775us. In persistent helper keep p/max/sum/guard, headgroups2, directPVoutput and allfallbacks. Replace matrix FP32 p/l_safe[:,None] by one perrowFP32 reciprocal inv_l=1.0/l_safe then p*inv_l[:,None], retaining zero-rowwhere beforeFP16cast/PV. Do not add approximate specialintrinsics, outputlayoutchanges, tiling/compileroptions/scratch. Record separate FP32rounding of reciprocal and multiplication; original4 checker/precision/fullcall unchanged. ActualTTIR/BCMLIR should show rank1 division then broadcast/multiply instead of rank2division; compiler may refactor, so verify actualIR. Profile reductions in transfer already occurred in021 but fullcall regressed, make nopositiveclaim. Read currentprofiling and actualIR beforedecision; preflight/handoff."
-}

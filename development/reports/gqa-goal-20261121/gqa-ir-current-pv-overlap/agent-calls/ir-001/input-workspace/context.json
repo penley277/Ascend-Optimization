@@ -1,9 +1,0 @@
-{
-  "source_sha256": "98c755709dd428d0955bfc11a666b679f5afdc412ecb441e1c094568a3805661",
-  "evidence_mode": "performance",
-  "editable_ir_stage": "hivm",
-  "parent_invocation": "attempt-059",
-  "observation_source_sha256": "98c755709dd428d0955bfc11a666b679f5afdc412ecb441e1c094568a3805661",
-  "input_status": "accepted_current_best_original_hivm",
-  "scope": "Fixed059 source, original four cases and current source-bound simulator. Previous038 experiments are history, not claimed gains."
-}

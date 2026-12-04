@@ -1,6 +1,0 @@
-MTT S4000 产品规格书 本页总览 产品规格书 
- MTT S4000 是基于摩尔线程曲院 GPU 架构打造的全功能元计算卡，为千亿规模大语言模型的训练、微调和推理进行了定制优化，结合先进的图形渲染能力、视频编解码能力和超高清 8K HDR 显示能力，助力人工智能、图形渲染、多媒体、科学计算与物理仿真等复合应用场景的计算加速。 
- MTT S4000 全面支持大语言模型的预训练、微调和推理服务，MUSA 软件栈专门针对大规模集群的分布式计算性能进行了优化，适配主流分布式计算加速框架， 包括 DeepSpeed， Colossal AI，Megatron 等，支持千亿参数大语言模型的稳定预训练。 
- 产品规格表 ​ 
- 规格类别 规格项 MTT S4000 产品名称 市场名称 MTT S4000 芯片 图形芯片 QY102AA-800 核心频率 频率 1.5 GHz 显存规格 显存速率 16 Gbps 显存容量 48 GB 显存类型 GDDR6 显存位宽 384 bits 显存带宽 768 GB/s 算力（向量） FP32/FP16 25 TFLOPS 算力（张量） TF32 50 TFLOPS FP16/BF16 100 TFLOPS INT8 200 TOPS 渲染 Texture Rate 768 GTexels/s Pixel Rate 768 GPixels/s 多媒体 编码 48 路 1080p30 解码 96 路 1080p30 数据接口 PCIe 总线接口 PCIe 5.0 x16 MTLink x8 Serdes in the gold finger Speed: up to 56Gbps PAM4 PCIe 信息 Vendor ID 1ed5 Device ID 0323 显示接口 显示接口 4 x DisplayPort 功耗 整卡功耗 450 W 外接电源 External Power Connector CPU 8-pin * 1 散热规格 散热方式 被动散热 Slowdown 温度 85 ℃ Shutdown 温度 96 ℃ 环境规格 工作温度 0-45 ℃ 存储温度 -40 ℃ ～ 75 ℃ 存储湿度 5%～ 95% 重量 净重 1.34 kg 外观 长 x 高（不含挡片） 268 mm x 110 mm 宽 双槽 
- 产品尺寸信息

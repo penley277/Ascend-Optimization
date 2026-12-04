@@ -1,9 +1,0 @@
-{
-  "source_sha256": "a0e1e0d687176b904af29fbac46b505a7ccd8fe76fc0ea6add1ccad350ab1110",
-  "origin": "/data/hanle/ascend-optimization/runs/upsample-performance-20261118/formal-a0e1e0d68717/candidate.py",
-  "display_round": 4,
-  "target_latency_ms": 0.16574441534713777,
-  "target_speedup": 1.4803148701671969,
-  "geo_mean": 1.0599966195404182,
-  "validation": "/data/hanle/ascend-optimization/runs/upsample-performance-20261118/formal-a0e1e0d68717"
-}

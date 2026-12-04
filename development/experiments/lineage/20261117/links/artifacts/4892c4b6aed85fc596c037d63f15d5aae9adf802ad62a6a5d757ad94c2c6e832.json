@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "e62c6d63609707f081adecb46bc144877ffce63b087cf275c11bc136e271110d",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "只读对比4c184cdc：仅平坦Triton核的相邻循环轮次合为双块预读，步长2*loop_stride、第二块边界掩码；各pid覆盖互斥且完整，空输入和尾块路径保持。宿主缓存、当前device/stream和非连续路径未变，全部设备计算为Triton。IR中的顺序结构本身不证明内存延迟主导或实际并行预读，收益与UB编译占用仍待完整实测。"
-}

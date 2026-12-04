@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "14fc8b9ac30aa8c3effbd850e5e28d964a15a4eb0069e0438a2c3bc09015c620",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only PART_TILES exponent affine and compile-time metadata plumbing; generic branches inherited unchanged. Host uses shape/stride/attributes, pure allocation, installed tl.math.fma feature query. No tensor computation on host.",
-  "numerical_scope": "Algebraic identity in real arithmetic; changed floating-point rounding requires originalfour checker. Inherited common-offset underflow limitation remains even for adversarial bounded input. Model VFMA lowering prediction awaits actual compiled IR."
-}

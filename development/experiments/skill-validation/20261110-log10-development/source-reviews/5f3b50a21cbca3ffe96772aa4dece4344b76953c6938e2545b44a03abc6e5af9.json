@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "5f3b50a21cbca3ffe96772aa4dece4344b76953c6938e2545b44a03abc6e5af9",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "相对b64只读审查：全部目标计算仍为Triton；新位分解和9次多项式仅作用于已load的向量，无新地址路径。正有限数按浮点指数位归约，负值/负Inf覆盖为NaN，正Inf/NaN传播，正负零覆盖为负Inf；次正规数缩放及舍入精度须由固定补测核验。宿主动态地址/stream、布局、完整ABI和b64已审查的满块/尾块覆盖均未改变。模型耗尽40轮但成功Edit字节和初始方法身份保存；数学标量化与带宽归因仅是模型假设，当前无硬件因果证明，不将注释作为性能结论。UB占用与实际精度交由预检判断。"
-}

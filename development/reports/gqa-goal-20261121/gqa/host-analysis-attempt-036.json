@@ -1,6 +1,0 @@
-{
-  "source_sha256": "e7fad4d8519526ea1731371e47d7ddb1417300145d28d14f4dca49bffbabee9b",
-  "author": "Codex",
-  "analysis": "当前031模拟器同Vector0逐指令链显示公共偏移softmax的exp2被下降成额外转换：VMULS(rawQK*qk_scale)128.735001→128.912001us，VADDS减公共偏移128.912003→129.080003，另一VMULS(exp2转自然指数)129.080994→129.257994，VEXP129.257996→129.584996。第二tile顺序相同。数学上exp2(rawQK*qk_scale-SM_OFFSET)=exp(rawQK*(qk_scale*ln2)-SM_OFFSET*ln2)，两个scale和bias均编译期常数。当前模拟器比profiling增加的判断是三遍独立Vector变换实际串在VEXP之前，可检验是否通过自然指数和一次fma缩短前处理。不能将BAR CSV累计入队时间相加，实际trace单次BAR约0.001us，已保留。改变FP32舍入顺序和fma收缩会改变P量化边界，原四项checker不改。QK仍FP32，保持当前common offset适用范围；与033原QK舍入独立。目标先验证自然指数仿射融合是否把三遍Vector变换减为一遍或两遍，再按全调用决定。",
-  "requested_mechanism": "从031独立，只在PART_TILES把p的exp2预处理改为自然指数仿射：保留rawQK的BF16输入/FP32dot，编译期计算等价自然指数scale=qk_scale*ln(2)与bias=-SM_OFFSET*ln(2)，用合法Triton fma(rawQK,scale,bias)再tl.exp，优先单遍融合；若安装语言无法fma则明确交接，不虚构API。MASK_KV分支需在自然指数域保留原负无穷屏蔽；其他sum/PV/归一化/guard、host入口、20worker、KV复用、输出布局/fallback保持。只由你Edit，先登记模拟器三遍VMULS/VADDS实际顺序、代数关系和浮点风险。禁止改变输入Q/K精度、公共偏移范围、分块或引入额外launch。原四项验收，后实际IR及模拟器检查VMULS/VADDS/VFMA计数/顺序；所有无融合或无收益结果保存。"
-}

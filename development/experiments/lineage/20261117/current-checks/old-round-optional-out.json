@@ -1,9 +1,0 @@
-{
-  "source_sha256": "e67b73611626207b7e8c25247173d2d98f7be0ed0f1b68fe328653f3e2ca1819",
-  "status": "failed",
-  "passed": 0,
-  "total": 1,
-  "case": "nonempty_input_out_omitted",
-  "error": "'NoneType' object has no attribute 'is_contiguous'",
-  "scope": "Exact archived run/_slow AST, metadata-only synthetic input; fails before any device operation. Public out=None default must allocate independent output."
-}

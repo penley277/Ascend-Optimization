@@ -18,8 +18,7 @@ Do not translate frozen candidates, raw captures, contracts, model conversations
 formal results, or pinned upstream source in place. Their hashes and source mappings
 must continue to resolve. This covers:
 
-- `development/experiments/` and `development/dependencies/`;
-- captured/generated artifacts and original evidence in `development/reports/`;
+- `development/dependencies/`;
 - hash-bound versions, contracts, acceptance resources, and evidence in `operators/`;
 - raw source/capture examples in `hgkda/examples/`;
 - explicitly archived historical source and documents.

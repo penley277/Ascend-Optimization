@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "2f90b792572123361d223e3035e80b3f92857c399904afb79198207289979a4c",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "已审阅4eca完整源码及2f90全部差异：仅宿主缓存获取与钩子判断修改；三TL核、真实stride布局与40program覆盖保持。按HookChain.calls实际列表判断回调，非空与未知状态走普通Triton；未绕过真实回调。按本次JIT返回的CompiledKernel登记，首次原地计算只执行一次，不缓存输入、结果、地址或旧stream；设备及编译模式键和完整ABI槽位保持。当前device与stream动态读取，所有目标计算和搬运为Triton，实际冷热命中待诊断工具核验，数值及性能待固定测试确认。"
-}

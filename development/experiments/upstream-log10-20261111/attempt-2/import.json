@@ -1,9 +1,0 @@
-{
-  "package": "/data/hanle/ascend-optimization/runs/flaggems-upstream-log10-20261111/FlagGems-filtered/src/flag_gems/__init__.py",
-  "operator": "log10_",
-  "module": "_ascend.ops.log10",
-  "source": "src/flag_gems/runtime/backend/_ascend/ops/log10.py",
-  "source_sha256": "b4668c67379eed4cecb4eeeea926cc0d9719a8e9d206722e8ec518d288e5d5a4",
-  "vendor": "ascend",
-  "device": "npu"
-}

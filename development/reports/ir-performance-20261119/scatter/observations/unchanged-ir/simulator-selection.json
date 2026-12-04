@@ -1,9 +1,0 @@
-{
-  "kernel": "_scatter_add_sort_out_kernel",
-  "observed_task_duration_us": {
-    "_scatter_add_sort_key_kernel": 783.3155,
-    "_scatter_add_sort_out_kernel": 504.57
-  },
-  "selection": "explicit host choice after paired-stage recovery",
-  "resume": "/data/hanle/ascend-optimization/runs/ir-performance-20261119/scatter/observations/unchanged-ir/resumes/mixed-aiv-v3"
-}

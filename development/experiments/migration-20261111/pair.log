@@ -1,3 +1,0 @@
-{"status": "completed", "output": "/data/hanle/ascend-optimization/runtime/repository-migration-20261111/validation-log10-final/paired-migration/comparison.json"}
-{"status": "completed", "output": "/data/hanle/ascend-optimization/runtime/repository-migration-20261111/validation-log10-final/paired-migration/context.json"}
-{"status": "completed", "source_sha256": "d5ba772425b156c2f9377b8c07ceb338c5045024f81169042d76690645c5f049", "case": "log10_-timing-3", "context": "/data/hanle/ascend-optimization/runtime/repository-migration-20261111/validation-log10-final/paired-migration/context.json"}

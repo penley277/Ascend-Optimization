@@ -1,7 +1,0 @@
-[2026-11-10 20:57:57] [WARNING] [229711] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-10 20:57:57] [WARNING] [229711] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-10 20:57:58] [WARNING] [229711] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
-[2026-11-10 20:57:58] [INFO] [230346] profiler.py: Start parsing profiling data in sync mode at: /data/hanle/ascend-optimization/runs/overnight-regions-20261110-v1/log10-regions/paired-after-cbb3-timing3/export_only_prof_dir/bm-ctyun-wq-zone1-d-910b4-64g-0-8_229711_20261110205757951_ascend_pt
-|/-[2026-11-10 20:58:00] [INFO] [230358] profiler.py: CANN profiling data parsed in a total time of 0:00:02.040285
-[2026-11-10 20:58:01] [INFO] [230346] profiler.py: All profiling data parsed in a total time of 0:00:02.628621
-{"side": "candidate", "kernels": ["_log10_stream"]}

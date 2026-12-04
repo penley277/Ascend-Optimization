@@ -1,9 +1,0 @@
-flowchart LR
-    IN[当前算子] --> P[成对profiling]
-    IN --> S[模拟器分析]
-    IN --> K[知识库 / 代码推理]
-    P --> A["Analyst Agent<br/>Coder Agent"]
-    S --> A
-    K --> A
-    A --> V[编译与验证] --> OUT[优化后算子]
-    V -. 反馈迭代 .-> IN

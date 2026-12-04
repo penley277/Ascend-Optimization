@@ -1,2 +1,0 @@
-Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
-selu_kernel_,vector,728.754578,16384,NA,7,3182971,1650,1650,

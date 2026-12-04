@@ -1,2 +1,0 @@
-loc("/tmp/tmp26hqzh7k/kernel.mlir":50:8): error: expected '=' after SSA name
-[ERROR] Failed to parse input file:  /tmp/tmp26hqzh7k/kernel.mlir

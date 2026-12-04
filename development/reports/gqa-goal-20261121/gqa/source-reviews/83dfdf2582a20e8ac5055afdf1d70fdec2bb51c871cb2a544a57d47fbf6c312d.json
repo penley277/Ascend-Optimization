@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "83dfdf2582a20e8ac5055afdf1d70fdec2bb51c871cb2a544a57d47fbf6c312d",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only PART_TILES removeVBF16->FP16conversion, castp toBF16, PVBF16xBF16. Restoringthese3statements makesentirenormalizedmoduleAST identicalto051. Probabilityrounding changesFP16toBF16, lower significandprecision; no bit-equivalence claimed. Original BF16V remains exact instead ofFP16conversion. FP32exp/sum/division andrawQKFP16 remain. Sameoriginalfour/golden/checker/thresholds decide; no value-dependentfallback orreferencechanges."
-}

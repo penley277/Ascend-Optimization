@@ -1,9 +1,0 @@
-{
-  "source_sha256": "0af5d533afea8f4be88e1fd6e0fc4a6ba76fae9a8b1478f7c4b93247fe7ec070",
-  "origin": "/data/hanle/ascend-optimization/runs/qkv-simulator-20261118/formal-0af5d533afea/candidate.py",
-  "display_round": 4,
-  "target_latency_ms": 0.06283720284647813,
-  "target_speedup": 1.4568382988365616,
-  "geo_mean": 1.6794089774644918,
-  "validation": "/data/hanle/ascend-optimization/runs/qkv-simulator-20261118/formal-0af5d533afea"
-}

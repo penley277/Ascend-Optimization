@@ -1,6 +1,0 @@
-{
-  "status": "awaiting_source_review",
-  "source_sha256": "f8e9efce09653a20f7eff8419a2e62defc93c5a6a06b113c73935883490f615a",
-  "source": "/data/hanle/ascend-optimization/runs/night-whitebox-20261120/gqa/workspace/candidate.py",
-  "reason": "设备操作前等待外部只读路径与地址边界审查；保持当前候选不变并返回"
-}

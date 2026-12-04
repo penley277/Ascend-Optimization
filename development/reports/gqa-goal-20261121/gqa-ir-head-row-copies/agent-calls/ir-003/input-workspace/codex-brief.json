@@ -1,6 +1,0 @@
-{
-  "source_sha256": "fd25f875c334f929efa8d0fab381344dfcdb901989c12b113e6ede30e537eda3",
-  "author": "Codex",
-  "requested_mechanism": "Only mark groupedoutputloop hivm.parallel_loop inbothBCMLIR specializations, matching existinginputloop annotation. Keep ExtractedLoadOrStore andallbodybytes unchanged. Prove outputiterations have disjointaddresses andno crossiterationdata dependence first; ifcannotjustifyannotation, no-change. No manualsubblockid logic, noHIVMedits, nosourcechanges, nomathchanges.",
-  "analysis": "Read memory-partition-findings.json andactualread-only finalHIVM diagnostics. Currentgroupinglegalizes butbothcasesrequire262144B. Vectorworkstilluseswhole128rows, storeguardedsubblock0; outputloopmissingparallel marker suggestsautobind maynot inferrowparallelism. Existinginputcopyloophasmarker; outputrowgroup iterations aremathematicallyparallel (readindependentPVrowsanddenominatorrows, writeuniqueBSNDaddresses). Test addingparallelannotation ONLY, allowingexistingcompiler tochooselegal subblockpartition. Thisisnew concreteIRcontrolhypothesis fromactualgeneration, notanassertion thatmarkerforces64-rowPbuffers. Ifnochangeoroverflowrecordit. Preserve originalBP128 tileanddtype; actualresult mustshowwhetherAIVworksplitandUBreduces. No ad-hoc physicalbufferaliases orunsafe synchronization."
-}

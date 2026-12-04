@@ -1,5 +1,0 @@
-Traceback (most recent call last):
-  File "/data/hanle/ascend-optimization/runs/log10-method-transfer-20261110-development-v2/host-evaluate-81e71eae459c.py", line 8, in <module>
-    assert json.loads(preflight.read_bytes())["status"]=="passed"
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError

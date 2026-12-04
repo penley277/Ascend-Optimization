@@ -1,6 +1,0 @@
-{
-  "source_sha256": "e7fad4d8519526ea1731371e47d7ddb1417300145d28d14f4dca49bffbabee9b",
-  "author": "Codex",
-  "analysis": "当前03120worker嵌套KV组与querytile循环。源绑定模拟器每tile仍表现QK结果交接→Vector概率准备→PV交接串行；Cube productive9.89%、FLOWCTRLwait94.07%，同核trace中的重复链在父版本内已实际观测。031删除逐行max后Vector累计1587.885→1201.784μs，live range/缓冲图已变；当前num_stages=1按backend语义关闭enable-auto-multi-buffer。旧018在017的32program固定16tile循环上num_stages2目标270.57075us负结果，其原始结果保留；当前20worker嵌套循环、公共偏移和缓冲图不同。另025动态CV开关执行代码未变，故本轮只检验auto multibuffer，不重复dynamicCV。已读本地triton-ascend backendcompiler：num_stages==1时enable-auto-multi-buffer=False，其他>=2时True；该信息需按安装版本与实际编译记录再次核对。假设自动双缓冲能减少跨querytile的同buffer复用等待，代价UB/L1增长及额外搬运；只有实际执行产物改变且原四项及后双分析带来改善才保留。工具触发来自当前模拟器的重复交接链与实际buffer候选，修改层为编译选项，保持与手工IR分别记录。",
-  "requested_mechanism": "从031独立，仅把PART_TILES路径的launch num_stages从1设为2（非PART_TILES保持1）；禁止修改任何kernel AST、数值、stride、grid、worker分区或增加其他编译选项。保留031公共偏移原四项数值范围。先读取当前双分析/TTIR/BCMLIR和宿主记录，登记与旧018负结果的上下文区别，明确这是auto-multibuffer编译选项实验，手工IR修改数量为0。由你Edit实现metadata选择，交宿主原四项评测；实际UB超限/执行产物未变/无收益均如实记录，后重放检查跨tile复用等待与缓冲代价。"
-}

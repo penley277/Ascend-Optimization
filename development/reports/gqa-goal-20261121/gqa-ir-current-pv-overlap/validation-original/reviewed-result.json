@@ -1,8 +1,0 @@
-{
-  "status": "original_four_passed",
-  "source_sha256": "98c755709dd428d0955bfc11a666b679f5afdc412ecb441e1c094568a3805661",
-  "ir_sha256": "3505ee5ca32e1c8359f9f504a2a42d951a3103784f6153e10894027b68f664ee",
-  "target_us": 155.81665,
-  "baseline": true,
-  "post_status": "original_binary_evidence_reused"
-}

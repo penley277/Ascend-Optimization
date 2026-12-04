@@ -1,3 +1,0 @@
-[2026-11-18-11:28:23.752] [INFO] [AscendProfiler_TracePreParser:97] Profiler logger initialized at: /data/hanle/ascend-optimization/runs/native-upsample-contrast-20261118/profile_results_1794972495186/bm-ctyun-wq-zone1-d-910b4-64g-0-8_1172936_20261118112822268_ascend_pt/logs/profiler_20261118112823_1176448_TracePreParser.log
-[2026-11-18-11:28:23.752] [INFO] [AscendProfiler_TracePreParser:36] TracePreParser start.
-[2026-11-18-11:28:23.753] [INFO] [AscendProfiler_TracePreParser:50] TracePreParser finish.

@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "f8e9efce09653a20f7eff8419a2e62defc93c5a6a06b113c73935883490f615a",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Kernel AST unchanged; only launch BLOCK_N for D<=128 changes64→128. Host work remains metadata/allocation/launch; strides, masks, head mapping and two-term precision path retained."
-}

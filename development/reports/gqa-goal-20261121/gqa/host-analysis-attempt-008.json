@@ -1,7 +1,0 @@
-{
-  "source_sha256": "aec8e907f907a8d647f70a343ba0fd38d3d848636a586276f96084e30930895d",
-  "author": "Codex",
-  "evidence_mode": "profiling-source-ir",
-  "requested_mechanism": "Start from accepted006 aec8e907,328.4468us. Only change host BLOCK_M from128 to256 for noncausal BF16 with D<=128 and S>=256. Preserve BLOCK_N selection from006 (targetBN256) and preserve the complete kernel computational AST including SINGLE_KV. Keep shortS, FP16 and causal M unchanged. This is the isolated BM256/BN256 compilation experiment with the single-KV live-accumulator removal. Do not substitute another mechanism, and submit this geometry for real external compilation. If compilation fails, keep the exact failure for the next resource investigation.",
-  "analysis": "006单次FP16 PV＋整块KV／SINGLE_KV已验收：目标328.4468μs，同轮CANN126.1381μs、0.384044×，相对004下降17.93%、相对本轮起点下降30.48%；完整四项通过，四项候选耗时几何平均相对本轮起点下降5.18%。后profiling硬件kernel329.446594μs，L0C→GM192KiB/program、总96MiB；GM→L1 224KiB/program、总112MiB；Cube1.293333、Scalar6.099509、ScalarWaitID1 7.709638、Vector3.424242μs/program。后模拟器三核时钟21/21、23/23、23/23及目标三阶段二进制绑定通过。007从004实测BM256／BN128，三个其他case通过，目标UB249344>196608字节，失败完整保存。当前006在单KV路径已显式删除旧acc/l跨轮保留和初始alpha重缩放，M256的真实分配需要按这一实现重新检查。具体本轮只提高目标M128→256、N256与kernel表达式保持，目标program512→256，L0C总96MiB预计保持；K/V重复读取与标量初始化总次数可减半，GM→L1按简单模型224→320KiB/program、全kernel112→80MiB。QK/softmax的N256活跃张量也更大，SINGLE_KV释放的acc能否抵消由实际编译判定。若仍超UB，后续重点研究实际IR的分配生命周期及把重复V转换移到独立Triton预处理，当前调用仅进行指定几何实测。所有精度与计时合同保持，原四项完整反馈，完整候选继续后profiling和模拟器重放。"
-}

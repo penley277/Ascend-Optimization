@@ -1,9 +1,0 @@
-{
-  "decision": "repair_correctness_or_runtime",
-  "accepted": false,
-  "selected_cases": [],
-  "formal_status": "PARTIAL_PASS",
-  "reason": "完整正式评测未通过，先修复执行或语义",
-  "source_sha256": "e46260c2c74a1b1f852f938eb39e2a9b85693c24e8fb393f2ecf8e8a3a2e70c5",
-  "operator": "upsample_bilinear2d"
-}

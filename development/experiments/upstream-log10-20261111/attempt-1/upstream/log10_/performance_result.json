@@ -1,7 +1,0 @@
-{
-  "log10_": {
-    "result": "failed",
-    "test_case": "benchmark/test_log10.py::test_log10_inplace",
-    "reason": "Failed: 'int' object has no attribute 'size'"
-  }
-}

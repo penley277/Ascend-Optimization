@@ -1,6 +1,0 @@
-{
-  "source_sha256": "fb1233ed36410fed5adc7c210b0a4247f9ebc4ed54461feeffd450ec679003a6",
-  "from_source_sha256": "aec8e907f907a8d647f70a343ba0fd38d3d848636a586276f96084e30930895d",
-  "origin": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/agent-calls/attempt-004/output-source.py",
-  "reason": "Requested isolated M256 experiment from accepted400.21285us. Candidate006 widerN/SINGLE_KV is separate and immutable."
-}

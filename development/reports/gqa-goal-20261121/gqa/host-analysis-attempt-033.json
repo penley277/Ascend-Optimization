@@ -1,6 +1,0 @@
-{
-  "source_sha256": "e7fad4d8519526ea1731371e47d7ddb1417300145d28d14f4dca49bffbabee9b",
-  "author": "Codex",
-  "analysis": "031已正式保留205.28415μs，CANN129.6956μs、约0.632。最新模拟器Cube FIXP productive47.41%，CUBE productive9.89%，FLOWCTRLwait94.07%。热点FIX_L0C_TO_DST位于QK dot：83.489998μs/19次；PV dot搬出29.219999μs/18次，事件与SET_FLAG重叠，分别解释。旧总L0C96MiB分解为QK64MiB和PV32MiB，与当前实际BCMLIR rawQK128×256xf32一致。模拟器新增判断把大搬出成本定位到QK→softmax边界，优先检验该边界传输dtype；pipeline比例为当前核部分窗口，不作整kernel加法模型。Vector短指令CSV0.17-0.19μs与trace相差0.01μs，已保存初次失败并用>=1μs长指令独立校准，Cube22/22、Vector22/22和21/21全匹配。原binary绑定通过。历史028三阶段raw scores FP16全调用326.85μs负结果属于额外全局阶段架构，当前保持单kernel持久复用，不复用三阶段实现。该试验会增加rawQK舍入，是显式数值组织实验，原四项checker和阈值保持。原[-1,1]域raw dot绝对值<=128，FP16有限范围覆盖，softmax仍FP32；小值相消的数值影响由原checker判断。",
-  "requested_mechanism": "从031当前最佳独立，只在PART_TILES的QK→Vector交接处尝试FP16 rawQK：保持Q/K为原BF16，dot内部FP32累加意图明确，先把rawQK舍入至FP16，再显式转回FP32后执行原qk_scale、公共偏移、exp2/sum/PV及归一化。选择合法Triton表达（优先dot后cast再扩展），不得把输入Q/K改为其他精度或增scratch/launch。保持worker20、KV复用、BM128BN256、原output布局和全部fallback。目标是后端将FP32→FP16搬出融合至FIXP以减少QK交接字节，源码只表达舍入，实际是否融合由后BCMLIR/二进制/profiling判定；若cast仅在UB发生，保留真实无减少结果并交接固定源码IR改法。明确有符号rawQK舍入与概率误差风险，原四项验收不增测试。先读取当前031双分析与实际IR、登记该源绑定FIXP热点再由你Edit。该主假设由模拟器区分QK与PV搬出位置，profiling总字节及IR作为支持。"
-}

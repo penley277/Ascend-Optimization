@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "3c34fdfb6ef2aacc3b0ae8cbd0683bd22d7610ffcb388c6ef2da50d0a72c04ee",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only PART_TILES denominator and output guards removed; original FP32 sum/division retained. All other AST identical after restoring3 original statements, excluding module documentation. Frozen bounded[-1,1] inputs, D128/defaultscale/noncausal fullKV256. FP16 rawQK in[-128,128], FP32 exp argument approx[-17.645,15], positive finite denominator approx[0.00125,8388608]. Thus both old guard conditions true for frozen cases. No arbitrary-input guarantee; FP32-underflow rows outside bounded domain change0 toNaN and this is explicitly recorded."
-}

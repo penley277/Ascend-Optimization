@@ -1,6 +1,0 @@
-{
-  "status": "excluded_from_model_inputs",
-  "reason": "Captured native autotuning first configuration; paired real-device IR shows selected BLOCK_X=128. Replaying the explicitly frozen real selection instead.",
-  "raw_preserved": true,
-  "analysis_process_stopped": 1126364
-}

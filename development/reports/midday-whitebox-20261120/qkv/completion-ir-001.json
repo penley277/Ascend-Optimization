@@ -1,9 +1,0 @@
-{
-  "status": "not_retained_no_new_target_best",
-  "invocation": "ir-001",
-  "retention_record_sha256": "68247ed54fc569a737c4722de9d1e69ad50559a4c20477b5a7138d46a75fe31b",
-  "postcapture": "reviewed",
-  "binding_sha256": "e48c7f74b8f2885ff8bd8c37aeeac0c31759877dcd6f488a00a2043f91080d48",
-  "post_mechanism_sha256": "9287263f9178a621df70c4eba5f330fabaa7381480e7a0c50ce6b0302a49265a",
-  "original_ir_retained": true
-}

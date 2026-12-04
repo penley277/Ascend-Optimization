@@ -1,8 +1,0 @@
-{
-  "status": "verified",
-  "files": 381,
-  "archive_sha256": "6bef100173740c3646981c119323c3d9dc960285e8ad5cbb90b9ac6ae182da7a",
-  "existing_different_paths_preserved": [],
-  "stability_roots": [],
-  "scope": "Every archived entry hashed; immutable snapshot archive retained, differing index paths preserved"
-}

@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "a73e15786d685eb73322e512340d98c43636222634d0a3f8a4a54222c505812b",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "已阅读全文：本轮仅改变平坦连续路径为至多40个program、4096元素分块及步进为grid乘BLOCK的tl.range循环。各program覆盖互不重叠，EVEN仅在n可整除BLOCK时无掩码，尾块有掩码。其他真实stride、维度合并、元数据递归、空输入和原地别名路径保持；无非Triton计算、复制、结果或stream缓存。源码注释中的调度归因仍为待验证假设；UB、特殊值及性能由固定测试确认。"
-}

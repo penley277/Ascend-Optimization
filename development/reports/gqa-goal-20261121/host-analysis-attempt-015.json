@@ -1,6 +1,0 @@
-{
-  "source_sha256": "e0ddb970a886b85eac255e826b9ed2c515af92734c5a75e578ffa469c76b41b1",
-  "author": "Codex",
-  "requested_mechanism": "Repair only the source-review predicate in014: SPLIT_QK requires actualD==128 as well as the existing metadata conditions. BLOCK_D==128 alone admits actualD65..127, while split-QK K loads are unmasked and assume exactly128 valid channels. Preserve014 kernel AST, ordered QK concat, guards, all arithmetic, scratch handling and launch geometry for the original fourD128 cases. No other mechanism change. Explicitly record source-review failure, no device result for014, and current best006328.4468us. All candidate edits remain yours.",
-  "analysis": "014完整源码审查发现地址范围缺口：SPLIT_QK仅用BLOCK_D==128，实际D为65..127时填充宽度也为128，满足其他几何条件后进入两条无通道mask的K load，可能读到D维边界之外；MASK_KV也会为真，而kv_mask仅在普通QK分支定义。当前四项D均为128，候选尚未执行设备评测，此处记录为源代码审查修复。请把实际D==128加入同一SPLIT_QK元数据判据，并同步EXACT_UNGUARDED对应范围的说明。这样新分支实际D==BLOCK_D==128，SKV==BLOCK_N==256，S%M==0，使MASK_KV/MASK_MD均为假，所有无掩码载入和guard移除证明完整。当前算术组织、拼接列顺序、主kernel AST和其他分支保持；无需新增算子测试样例，继续原四项完整checker及计时，再取实际IR和后双分析。"
-}

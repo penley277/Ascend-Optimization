@@ -1,5 +1,0 @@
-{
-  "returncode": 0,
-  "stdout": "{\"device_health\": \"passed\", \"roundtrip\": [1.0, 2.0, 3.0]}\n",
-  "stderr": ""
-}

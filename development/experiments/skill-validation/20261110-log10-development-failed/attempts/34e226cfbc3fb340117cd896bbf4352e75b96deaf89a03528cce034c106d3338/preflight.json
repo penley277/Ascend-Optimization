@@ -1,9 +1,0 @@
-{
-  "status": "failed",
-  "source_sha256": "34e226cfbc3fb340117cd896bbf4352e75b96deaf89a03528cce034c106d3338",
-  "frozen_source": "/data/hanle/ascend-optimization/runs/log10-method-transfer-20261110-development-v1/attempts/34e226cfbc3fb340117cd896bbf4352e75b96deaf89a03528cce034c106d3338/candidate.py",
-  "supplementary": null,
-  "failed_cases": [],
-  "log_tail": "Traceback (most recent call last):\n  File \"/data/hanle/ascend-optimization/Ascend-Optimization/tools/regression/capture_compiled.py\", line 98, in <module>\n    main()\n  File \"/data/hanle/ascend-optimization/Ascend-Optimization/tools/regression/capture_compiled.py\", line 85, in main\n    torch.npu.synchronize()\n  File \"/usr/local/python3.11.15/lib/python3.11/site-packages/torch_npu/npu/utils.py\", line 72, in synchronize\n    return torch_npu._C._npu_synchronize()\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: The Inner error is reported as above. The process exits for this inner error, and the current working operator name is _probe_kernel.\nSince the operator is called asynchronously, the stacktrace may be inaccurate. If you want to get the accurate stacktrace, please set the environment variable ASCEND_LAUNCH_BLOCKING=1.\nNote: ASCEND_LAUNCH_BLOCKING=1 will force ops to run in synchronous mode, resulting in performance degradation. Please unset ASCEND_LAUNCH_BLOCKING in time after debugging.\n[ERROR] 2026-11-10-10:43:03 (PID:3849154, Device:0, RankID:-1) ERR00100 PTA call acl api failed.\n[PID: 3849154] 2026-11-10-10:43:03.253.779 Invalid_Argument(EE1003): KernelLaunch failed because value 0 for parameter coreDim is invalid. Expected value: not equal to 0.\n        Solution: 1.Check the input parameter range of the function. 2.Check the function invocation relationship.\n        TraceBack (most recent call last):\n        The argument is invalid.Reason: rtKernelLaunch execution failed.\n\n",
-  "formal_evaluation": "待宿主模型完成逐路径源码审查后执行一次KGS完整评测"
-}

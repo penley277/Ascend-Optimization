@@ -1,7 +1,0 @@
-{
-  "source_sha256": "53f4ac44d82f015fd3b7b3d036b3850f67cfa2edf6ee29759cdd4a25e401653e",
-  "kind": "read_only_tool_boundary_review",
-  "finding": "Observed aten.zero_ originates in Triton autotuner do_bench -> runtime.driver.active.clear_cache(cache), not target upsample computation. Dynamic preflight did not complete. Preserve failure as harness/runtime compatibility, not confirmed target-backend substitution.",
-  "additional_interface_fact": "KGS requires no conflicting public symbol; distinct upsample_bilinear2d and run functions previously triggered BuildError in the other arm. This protocol fact is shared equally, no other-arm optimization strategy provided.",
-  "action": "Use actual errors to make the candidate compatible; do not weaken the checker or claim a performance score."
-}

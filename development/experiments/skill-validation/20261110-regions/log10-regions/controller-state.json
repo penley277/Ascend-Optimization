@@ -1,9 +1,0 @@
-{
-  "status": "completed",
-  "goal": "instruction regions and observable idle diagnosis",
-  "resumed_at": "2026-11-10T12:44:23.345661+00:00",
-  "returncode": 0,
-  "outcome": "accepted",
-  "completed_at": "2026-11-10T13:13:00.301541+00:00",
-  "summary": "summary.json"
-}

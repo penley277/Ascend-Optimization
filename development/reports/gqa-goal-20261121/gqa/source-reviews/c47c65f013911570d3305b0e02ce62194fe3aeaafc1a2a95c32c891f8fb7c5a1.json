@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "c47c65f013911570d3305b0e02ce62194fe3aeaafc1a2a95c32c891f8fb7c5a1",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Local constexpr LN2, X_SCALE and X_OFF replace scaled rawQK with natural exponent affine input; exp2(qk-offset) becomes exp(rawFP16*X_SCALE-X_OFF). RawFP16 round-trip, masks, p16/PV/sum/output, all other module AST unchanged. Real-equivalent exponent rescaling. Rounded constants and elementary-operation grouping differ; original fixed four-case checker decides. No claim bit equivalence or rigorous backend error bound. Existing input-range limitations remain."
-}

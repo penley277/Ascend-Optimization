@@ -1,9 +1,0 @@
-{
-  "retained_parent": "original IR62.860936us",
-  "history": {
-    "ir001": "Unroll two64x64 tiles with frontloaded six loads; full passed63.029us, no gain.",
-    "ir003": "Four32x64 tiles with original num_stages2; full+supplements passed63.516us, no gain.",
-    "ir006": "Adjacent heads32x128 input, affine32x2x64 output; full21/21 but94.184us. Supplements/post-capture still running; no retention."
-  },
-  "required": "Read full ir006 formal feedback and actual candidate lowering. Work from the restored retained original. A real improvement must beat62.860936us plus historical62.837203us."
-}

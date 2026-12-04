@@ -1,4 +1,0 @@
-{
-  "status": "requires_attention",
-  "error": "RuntimeError: candidate-qualification 返回 1"
-}

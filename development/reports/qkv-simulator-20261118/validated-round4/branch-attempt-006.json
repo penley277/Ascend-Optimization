@@ -1,5 +1,0 @@
-{
-  "starting_source_sha256": "28d7c8a2e19dadcd5412fda0175221f71d4a33f9e69d5b1574211b6cb7ca0785",
-  "reason": "Repair the failed exploration using current-source feedback; preserve the qualified best.",
-  "kept_best": "c133a5a391deb3491b0ee14071e87dcfa1e6335a438d538155e778b7595980d0"
-}

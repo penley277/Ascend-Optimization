@@ -1,8 +1,0 @@
-{
-  "bundle_id": "sha256:b9ad07a957b817ef5728a43eb12a8f6bfa29046d42a387ab14eac296c5220e1f",
-  "sha256": "b9ad07a957b817ef5728a43eb12a8f6bfa29046d42a387ab14eac296c5220e1f",
-  "definition": "native_group_norm",
-  "archive_format": "kernelgen.operator-bundle/v1",
-  "size_bytes": 20480,
-  "created_at": "2026-10-29T10:19:14.509964+00:00"
-}

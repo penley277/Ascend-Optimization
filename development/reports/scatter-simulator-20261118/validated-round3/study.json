@@ -1,7 +1,0 @@
-{
-  "operator": "scatter_add",
-  "source_sha256": "72c4d40d831f72028f60e079ac9aae9cf921c33f32b515c2c042c43cc795d97e",
-  "target_case": "scatter_add-timing-8",
-  "origin": "/data/hanle/ascend-optimization/Ascend-Optimization/operators/scatter_add",
-  "service_ownership": "borrowed campaign service; do not terminate from this run"
-}

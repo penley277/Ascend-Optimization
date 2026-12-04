@@ -1,9 +1,0 @@
-{
-  "status": "ir_evidence_collected",
-  "source_sha256": "a27f40a227126c5ffbe4e6bc1fd6e93cbb7c06d9a417091e1351785b90f0429e",
-  "ir_manifest_sha256": "2635706742ae9f80fd6decd2e24fce2f593363d454d347706915f7c3d92acbc1",
-  "reports": 1,
-  "simulator_returncode": 1,
-  "isolated_replay": "/data/hanle/ascend-optimization/runs/midday-whitebox-20261120/scatter-continuation/observations/ir-001/isolated-replays/post-formal-target",
-  "scope": "Real preceding-stage tensors; selected launch only in simulator; complete-call measurements separate"
-}
