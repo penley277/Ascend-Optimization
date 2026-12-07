@@ -1,8 +1,0 @@
-Device_id,Level,API Name,Time(us),Count,Avg(us),Min(us),Max(us),Variance
-host,acl,aclnnInplaceSelu,103.92,3,34.64,7.67,85.47,1293.456
-host,acl,aclnnInplaceSeluGetWorkspaceSize,21.42,3,7.14,2.2,15.59,36.042
-host,acl,aclrtGetResInCurrentThread,5.4,6,0.9,0.2,3.39,1.297
-host,acl,aclrtGetStreamAttribute,2.21,3,0.737,0.3,1.39,0.221
-host,acl,aclrtLaunchKernelWithHostArgs,87.79,3,29.263,5.31,75.11,1051.666
-host,acl,aclrtSynchronizeDeviceWithTimeout,83.39,2,41.695,9.31,74.08,1048.788
-host,node,launch,94.31,3,31.437,6.22,79.32,1147.491

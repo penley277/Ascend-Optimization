@@ -1,3 +1,0 @@
-[2026-11-09-18:08:29.812] [INFO] [AscendProfiler_TraceViewParser:97] Profiler logger initialized at: /data/hanle/ascend-optimization/runs/selu-skill-recovery-20261109-v2/export_only_prof_dir/bm-ctyun-wq-zone1-d-910b4-64g-0-8_3262396_20261109180827674_ascend_pt/logs/profiler_20261109180829_3263930_TraceViewParser.log
-[2026-11-09-18:08:29.813] [INFO] [AscendProfiler_TraceViewParser:53] TraceViewParser start.
-[2026-11-09-18:08:29.820] [INFO] [AscendProfiler_TraceViewParser:68] TraceViewParser finish.

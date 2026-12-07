@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "40cfe1a8334335ae9e06633be10f9b661e9e1c23806f5753c625cd977b5d1eb0",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "已逐路径检查平坦、有限网格满块与尾块、统一步长、四维地址映射及高维元数据切片；维度合并保留内侧stride，grid覆盖互斥；高维递归沿原始非单位轴缩小。设备计算仅Triton，torch仅Tensor类型、dtype及无搬运元数据视图；未采用原生库或CPU目标计算。数学保持输入dtype，数值与UB仍由固定预检验证。未修改候选。"
-}

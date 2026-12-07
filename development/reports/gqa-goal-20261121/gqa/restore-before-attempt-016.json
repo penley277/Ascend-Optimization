@@ -1,6 +1,0 @@
-{
-  "previous_workspace_source_sha256": "e643746721391d655d976c1b1f19cbb7cde254ff7a7864aa08aaa03edb3286cc",
-  "restored_source_sha256": "aec8e907f907a8d647f70a343ba0fd38d3d848636a586276f96084e30930895d",
-  "source": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/agent-calls/attempt-006/output-source.py",
-  "reason": "Independent V preparation betweenQK andsoftmax hypothesis starts from retained006.015 splitQK branch remains immutable."
-}

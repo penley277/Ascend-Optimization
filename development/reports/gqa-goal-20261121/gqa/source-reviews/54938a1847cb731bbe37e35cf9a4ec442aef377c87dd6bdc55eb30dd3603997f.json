@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "54938a1847cb731bbe37e35cf9a4ec442aef377c87dd6bdc55eb30dd3603997f",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Reviewed full diff and inherited011 all branches. Existing attention and strided auxiliary ASTs identical. New flat auxiliary reads and writes identical flattened index iff originalV is_contiguous(), with N=allocated scratch numel and unique offsets pid*16384+arange. N boundary mask prevents all invalid reads/writes. Same BF16->FP32->FP16 cast. Source and scratch share logicalBSND order only on this proven contiguous path; original strided fallback remains. Host metadata predicate/numel, allocation and launch only; all device data operations Triton. Main geometry, precision, arguments and output ownership preserved.",
-  "prediction_corrections": "Target must beat frozen006328.4468us after full four checks and post observations; recovering011784.4731us alone is insufficient. Parent011 post replay runs independently on immutable source while this profiling/IR-only hypothesis is generated. Model actual IR reads determine source evidence, host has prior simulator knowledge. Contiguous DMA lowering and end-to-end benefit remain predictions; main casts and all compile identities are checked after evaluation. Hardware011 auxiliary448.008972us became available after012 host hypothesis was recorded; recorded as later corroboration, not preedit model evidence."
-}

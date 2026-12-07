@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "a27f40a227126c5ffbe4e6bc1fd6e93cbb7c06d9a417091e1351785b90f0429e",
-  "reviewer": "Codex read-only review",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Full retained source and complete delta reviewed. Actual code retains min(mid,B-1), avoiding out-of-range gather after lower_bound converges toB; removing active/hi guards preserves converged states with that clamp. src_lane bitmask stays inside B-element loaded vector, masked sentinels reset tozero. FP32 equality exact for integer target range<=4096. EVEN requires ncols==B and preserves masked tail path. Accumulation order and all generic/dense/atomic paths unchanged. Host allocates and dispatches only. Special segment-independence checks remain mandatory.",
-  "findings": []
-}

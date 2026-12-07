@@ -29,13 +29,7 @@ collects auxiliary profiling before snapshot/replay. Formal full calls include e
 stage and allocation.
 
 Direct paired-driver scripts load sibling helpers explicitly. Preserve failed captures,
-old packages, and snapshots. Internal coordination: `development/tools/research/ir_isolate_collection.py`,
-`ir_retry_simulator.py`, and `ir_collect.py`. Scatter uses
+old packages, and snapshots. Scatter uses
 `--kernel-name _scatter_add_sort_out_kernel --isolate-target` after paired profiling.
-Verify observation-package support before creating output. Historical successful
-package: `runs/ir-performance-20261119/observation-method/hgkda-v5`; older ir_collect_v3.py
-retains historical identity.
-
-[Verified scatter example](../reports/ir-performance-20261119/scatter-collection-recovery.md)
-records binary identity and 152/152 PC clock matches for a partial sort_out window.
-Capture validation and later candidate performance acceptance remain distinct.
+Verify observation-package support before creating output. Capture validation and later
+candidate performance acceptance remain distinct.

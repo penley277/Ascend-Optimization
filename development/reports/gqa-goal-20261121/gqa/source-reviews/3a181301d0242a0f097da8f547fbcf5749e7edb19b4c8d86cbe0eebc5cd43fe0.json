@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "3a181301d0242a0f097da8f547fbcf5749e7edb19b4c8d86cbe0eebc5cd43fe0",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Onlyhost num_stages2ifPART_TILESelse1 on061physicalBNSDoutput. AllotherASTincludingkernels/cache/allocations identical; PART_TILES inkey determinescompiledstage. 061 isqualifiedunretainedresearchparent; currentbest059 retained. 061conditionalagainst059 now1.1937%slower, preservedasnegative.062 testscomposition, outputnoncontiguousconsumerboundaryfrom061 preserved. Noadditionalnumericalchanges."
-}

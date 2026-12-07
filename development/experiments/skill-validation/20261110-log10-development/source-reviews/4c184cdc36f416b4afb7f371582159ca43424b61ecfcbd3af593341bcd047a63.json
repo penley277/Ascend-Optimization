@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "4c184cdc36f416b4afb7f371582159ca43424b61ecfcbd3af593341bcd047a63",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "只读对比0fefe838：三条Triton核、布局规格、冷启动恰好一次、完整ABI与当前device/stream查询保持原样；删除逐次环境变量模式指纹。依据当前NPULauncher源码，compile_only、tensor注册与metadata属于已构建产物，创建时排除非普通产物；活动HookChain仍逐次检查并真实走普通JIT。未引入其他计算或回退后端。"
-}

@@ -1,7 +1,0 @@
-{
-  "started_at": "2026-11-19T11:55:36.155224+00:00",
-  "previous_capture": "/data/hanle/ascend-optimization/runs/ir-performance-20261119/batchnorm/observations/ir-001/simulator-history/target-alias-rejection",
-  "reason": "Simulator and hardware target names differ; binary hashes matched",
-  "runtime_sha256": "c3cf3cff8822deb189531841be39f98d57bdbb54baea674d862fa7a0a64d5414",
-  "package_manifest_sha256": "e273d0a90e6357c23ac40b311b59dc4d3274adf1c24f248e792ce8ce4fd60388"
-}

@@ -1,5 +1,0 @@
-{
-  "returncode": 0,
-  "stdout": "{\"/usr/local/Ascend/cann-9.0.0/aarch64-linux/lib64\": [\"libplatform.so\", \"libtiling_api.a\"], \"soc_spec.h\": [\"/usr/local/Ascend/cann-9.0.0/aarch64-linux/include/platform/soc_spec.h\"], \"libplatform.so\": [\"/usr/local/Ascend/cann-9.0.0/aarch64-linux/devlib/libplatform.so\", \"/usr/local/Ascend/cann-9.0.0/aarch64-linux/devlib/linux/aarch64/libplatform.so\", \"/usr/local/Ascend/cann-9.0.0/aarch64-linux/devlib/linux/x86_64/libplatform.so\", \"/usr/local/Ascend/cann-9.0.0/aarch64-linux/lib64/libplatform.so\"], \"/usr/local/Ascend/cann-9.0.0/aarch64-linux/devlib/libplatform.so symbols\": [], \"/usr/local/Ascend/cann-9.0.0/aarch64-linux/devlib/linux/aarch64/libplatform.so symbols\": [], \"libascendc_platform.so\": [], \"libtiling_api.so\": []}\n",
-  "stderr": ""
-}

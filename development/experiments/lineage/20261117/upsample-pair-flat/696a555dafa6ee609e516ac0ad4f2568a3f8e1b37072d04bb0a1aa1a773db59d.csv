@@ -1,2 +1,0 @@
-Device_id,kernel_name,kernel_type,stream_id,task_id,task_time(us),task_start(us),task_stop(us)
-7,_blk2x_kernel_0,KERNEL_AIVEC,32,5,223.364,1794898670374183.516	,1794898670374406.880	

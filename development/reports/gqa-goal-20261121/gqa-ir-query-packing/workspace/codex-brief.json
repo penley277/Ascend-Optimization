@@ -1,5 +1,0 @@
-{
-  "source_sha256": "2a98e3e0c1b1bf631f88c0d613b98d4532bb6273fccf4441291dda87fe749113",
-  "author": "Codex",
-  "analysis": "上一份中文brief在Windows管道传输中编码丢失，原件已保存，本次重新提供完整分析。IR004的tensor.collapse_shape把16x1024变为同rank的128x128，reassociation[[0,1]]违反合法rank约束，expand反向同样非法；请依据实际CPU解析错误修复。IR002三维非单例batch折叠已被后端拒绝，IR003的L1/cbuf本地reinterpret在InferHIVMDataLayout重写中崩溃。保持该分支原件及失败证据，请研究真正受支持的显式元素行重排，例如linalg.generic用(i,j)->(i floordiv 8,(i mod 8)*128+j)读取16x1024、以identity写128x128，逆向映射输出；这是计算索引建议，由你决定具体合法IR。此类映射可能被后端支持，也可能产生额外UB/gather开销，必须先编译后检查，不能预填成功。不要再提交同rank collapse/expand，也避免以不同名称重复已经失败的三维折叠或L1别名方案。若当前通路缺少支持，可明确交接实际表达缺口。固定019源码、ABI、grid128、loop4、逐行浮点计算和所有权保持；原始同源码262.27775us比较起点冻结。你负责实际IR修改，宿主负责CPU编译及原四项设备验收。"
-}

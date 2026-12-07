@@ -1,7 +1,0 @@
-[2026-11-18 22:13:07] [WARNING] [2555135] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-18 22:13:07] [WARNING] [2555135] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-18 22:13:07] [WARNING] [2555135] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
-[2026-11-18 22:13:07] [INFO] [2556195] profiler.py: Start parsing profiling data in sync mode at: /data/hanle/ascend-optimization/runs/batchnorm-simulator-20261118/paired-b8d4d4a2/export_only_prof_dir/bm-ctyun-wq-zone1-d-910b4-64g-0-8_2555135_20261118221307218_ascend_pt
-|/-[2026-11-18 22:13:09] [INFO] [2556207] profiler.py: CANN profiling data parsed in a total time of 0:00:02.040873
-[2026-11-18 22:13:10] [INFO] [2556195] profiler.py: All profiling data parsed in a total time of 0:00:02.618857
-{"side": "candidate", "kernels": ["batch_norm_with_update_kernel"]}

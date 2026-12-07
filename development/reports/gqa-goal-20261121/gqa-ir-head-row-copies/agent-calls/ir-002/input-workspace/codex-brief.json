@@ -1,6 +1,0 @@
-{
-  "source_sha256": "fd25f875c334f929efa8d0fab381344dfcdb901989c12b113e6ede30e537eda3",
-  "author": "Codex",
-  "requested_mechanism": "Only replace the unsupported outputlinalg.generic in bothspecializations with existing named/tensor operations: broadcastG-rowFP32denominator toGx128 usinglinalg.broadcast dimensions[1], arith.divf tensorGx128, arith.truncf tensorGx128toBF16. Keep groupedQcopies, groupedoutputaddresses, shapes,steps, math andallotherIR unchanged. No source edits, aliases,3Dreshape orothermechanism.",
-  "analysis": "CPUoriginalcase4 andcase7 both reproduceUB197120>196608B withreference047backendoptions. BothIR001modified modules parse but fail tolegalize linalg.generic explicitlyillegal; therefore no evidence yetthatgroupingfitsUB. The scalarinsidegeneric was intended to avoidintermediatetensor buffers, butthisinstalledbackend doesnotacceptit. ExistingoriginalIR usesarith.divf/truncf tensoroperations andsupportedlinalg.broadcast appears in retained047actualBCMLIR. Repairusingthoseexistingops, acceptpossiblelargerGx128FP32broadcast/divtemp costs andletCPUcompilermeasure. PreserveIR001grouping, sameperrowFP32divisionandBF16cast. No actual049 hardwarecount exists; plannedlooptripcount16/32isnot astaticinstructioncount. If namedopsstilloverflowretainfulllogallresources ratherthanclaim512Bissolecause."
-}

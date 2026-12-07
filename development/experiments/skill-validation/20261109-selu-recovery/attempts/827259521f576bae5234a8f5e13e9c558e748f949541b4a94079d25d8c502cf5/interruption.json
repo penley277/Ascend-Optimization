@@ -1,6 +1,0 @@
-{
-  "status": "interrupted",
-  "source_sha256": "827259521f576bae5234a8f5e13e9c558e748f949541b4a94079d25d8c502cf5",
-  "reason": "宿主终止recovery-2以纠正ABI；未形成完整预检，不作为通过或性能样本",
-  "project_processes_remaining": []
-}

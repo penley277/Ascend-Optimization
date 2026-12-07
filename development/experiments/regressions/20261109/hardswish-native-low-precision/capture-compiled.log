@@ -1,3 +1,0 @@
-/data/hanle/ascend-optimization/runs/hardswish-out-half-tiles-20261109-v7/operators/hardswish_out/supplementary-catalog/oracle.py:56: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
-  return dict(x=x, **(dict(out=torch.empty_like(x)) if op.endswith('_out') else {}))
-{"status": "verified", "cases": 21, "kernels": ["_hardswish_stream", "_strict_copy_kernel"]}

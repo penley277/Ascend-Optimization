@@ -1,7 +1,0 @@
-{
-  "kernel": "upsample_bilinear2d_2x_kernel",
-  "observed_task_duration_us": {
-    "upsample_bilinear2d_2x_kernel": 156.203
-  },
-  "selection": "largest accumulated AI-core task duration"
-}

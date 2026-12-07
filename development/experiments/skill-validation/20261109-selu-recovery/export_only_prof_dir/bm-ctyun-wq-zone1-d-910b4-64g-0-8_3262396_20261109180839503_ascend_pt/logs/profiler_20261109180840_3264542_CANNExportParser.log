@@ -1,3 +1,0 @@
-[2026-11-09-18:08:40.200] [INFO] [AscendProfiler_CANNExportParser:97] Profiler logger initialized at: /data/hanle/ascend-optimization/runs/selu-skill-recovery-20261109-v2/export_only_prof_dir/bm-ctyun-wq-zone1-d-910b4-64g-0-8_3262396_20261109180839503_ascend_pt/logs/profiler_20261109180840_3264542_CANNExportParser.log
-[2026-11-09-18:08:40.200] [INFO] [AscendProfiler_CANNExportParser:51] CANNExportParser start.
-[2026-11-09-18:08:42.241] [INFO] [AscendProfiler_CANNExportParser:79] CANNExportParser finish.

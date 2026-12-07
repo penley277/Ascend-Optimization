@@ -1,9 +1,0 @@
-{
-  "source_sha256": "2cdcf5ca87132ca5c196860365f7ebff7f4107020a97cdd6af6b1ccd2ec5db6a",
-  "status": "correctness_revision_requested",
-  "reviewer": "Codex",
-  "issue": "Tensor指针已经包含storage_offset；顶层再次加storage_offset造成重复偏移。递归base只表示当前视图内的相对位移。",
-  "supplementary_passed": 42,
-  "supplementary_total": 42,
-  "scope": "增加带偏移视图与周边存储保护检查，不改变冻结KGS合同"
-}

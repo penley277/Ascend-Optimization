@@ -1,8 +1,0 @@
-Traceback (most recent call last):
-  File "/data/hanle/ascend-optimization/Ascend-Optimization/tools/regression/verify_unary_host.py", line 109, in <module>
-    main()
-  File "/data/hanle/ascend-optimization/Ascend-Optimization/tools/regression/verify_unary_host.py", line 97, in main
-    assert symbols == {'_negative_nomask', '_negative_masked', '_negative_streaming', '_negative_strided'}, symbols
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: {'_negative_masked', '_negative_strided', '_negative_nomask'}
-[ERROR] 2026-11-09-14:18:44 (PID:3091321, Device:0, RankID:-1) ERR99999 UNKNOWN applicaiton exception

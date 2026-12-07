@@ -1,5 +1,0 @@
-{
-  "result": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-loop-unroll/validation-ir001/results.json",
-  "result_sha256": "41b35e13b9ec24cfb5cefb040bed87d923a7c93a5618973a8c8bc63065c3cd69",
-  "cache": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-loop-unroll/validation-ir001/cache"
-}

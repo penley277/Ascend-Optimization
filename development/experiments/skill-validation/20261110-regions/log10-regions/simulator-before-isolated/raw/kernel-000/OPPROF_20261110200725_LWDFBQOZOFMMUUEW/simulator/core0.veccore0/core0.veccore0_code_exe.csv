@@ -1,6 +1,0 @@
-code,call_count,cycles,running_time(us)
-/data/hanle/ascend-optimization/runs/overnight-regions-20261110-v1/log10-regions/paired-45c7380a8062-log10_-timing-3/candidate-source.py:33,407,154905,31.799999
-/data/hanle/ascend-optimization/runs/overnight-regions-20261110-v1/log10-regions/paired-45c7380a8062-log10_-timing-3/internal:0,572,62549,32.080002
-/data/hanle/ascend-optimization/runs/overnight-regions-20261110-v1/log10-regions/paired-45c7380a8062-log10_-timing-3/candidate-source.py:28,88,52220,31.650000
-/data/hanle/ascend-optimization/runs/overnight-regions-20261110-v1/log10-regions/paired-45c7380a8062-log10_-timing-3/candidate-source.py:32,242,35541,9.680000
-/data/hanle/ascend-optimization/runs/overnight-regions-20261110-v1/log10-regions/paired-45c7380a8062-log10_-timing-3/candidate-source.py:30,132,561,0.310000

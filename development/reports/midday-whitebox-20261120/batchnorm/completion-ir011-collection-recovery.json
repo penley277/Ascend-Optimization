@@ -1,9 +1,0 @@
-{
-  "status": "retrying_correct_package",
-  "started_at": "2026-11-20T10:01:28.578253+00:00",
-  "reason": "Host invocation passed a nonexistent observation package under the midday root;Python fell back to installed older collect_pair without --ir-manifest. Preserve the failed argument-parser attempt and reuse the exact previously successful IR package.",
-  "failed_attempt": "/data/hanle/ascend-optimization/runs/midday-whitebox-20261120/batchnorm/observations/ir-011-collection-history/initial-missing-package",
-  "package": "/data/hanle/ascend-optimization/runs/ir-performance-20261119/observation-method/hgkda-v2",
-  "formal_evaluation_preserved": true,
-  "pid": 1628237
-}

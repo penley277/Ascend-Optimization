@@ -1,6 +1,0 @@
-{
-  "previous_workspace_source_sha256": "47f5d136799ab88e82d19536a807ccebe489c471e7a683e2206c55b59490457f",
-  "restored_source_sha256": "54938a1847cb731bbe37e35cf9a4ec442aef377c87dd6bdc55eb30dd3603997f",
-  "source": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/agent-calls/attempt-012/output-source.py",
-  "reason": "Independent M256 split-QK resource branch from qualified012;013 layout evaluation remains immutable; best006 frozen."
-}

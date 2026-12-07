@@ -1,7 +1,0 @@
-{
-  "source_sha256": "2a98e3e0c1b1bf631f88c0d613b98d4532bb6273fccf4441291dda87fe749113",
-  "author": "Codex",
-  "evidence_mode": "profiling-source-ir",
-  "analysis": "从保留019单独检验PV后归一化除法。实际IR保留128×128 FP32除法，其分母由128行量广播；profiling每program Vector12.635757μs。021把归一化前移后输出流量下降却增加关键交接前向量代价，目标291.8388μs；022在该探索分支把128×256矩阵除法改行倒数乘，目标280.5148μs、kernel283.745667→272.345459μs，但仍低于019保留性能。这两项只作已观测机制背景。本轮保留019的原PV前表达式与PV后归一化位置，只将acc/l_safe广播矩阵除法改为行倒数再乘，检验能否保留原交叠次序并减少除法成本。该源层改法由当前IR和profiling即可提出；模型读取当前19材料，保留宿主历史模拟器知识，完整候选仍后重放。FP32两次舍入和输出FP16/BF16临界值由原四项checker验收。023输出布局与IR行打包分别保持独立父链。",
-  "requested_mechanism": "Independent experiment from accepted019262.27775us. Only in original persistent helper, keep unnormalizedweights FP16PV and normalization AFTERPV exactly at original position. Replace out=acc/l_safe[:,None] by inv_l=1.0/l_safe (FP32rowvector) and out=acc*inv_l[:,None], retaining original l_newzero-rowwhere and outputstore masks/addresses. Allnonpersistentfallbacks, HG2, K/Vreuse, M128/N256, hostallocation/returncontiguousBSND, compileroptions and allotherarithmetic unchanged. No prenormalization/outputlayout/tiling combination. Record FP32reciprocal+multiply rounding, originalfour officialchecker/fullcall unchanged. Verify rank1division/rank2multiply in actualIR and postprofile/sim; no positivegainprediction treatedasresult."
-}

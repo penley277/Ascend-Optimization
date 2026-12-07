@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "f8b9e6d4edadc02a7f9640e463ff272cf1f653cddfa455353ba32a9e7535a93b",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Kernel AST identical to qualified009. Reviewed host diff and inherited full source. Existing BF16 dtype predicate moved earlier with unchanged value; only noncausal BLOCK_D<=128, BN256, BF16, S divisible by256 selectsM256. Exact grid/masks and original stride formulas preserve output ownership; case1/2/7 retain original launch geometry. Strict Triton dependencies and all branches inherited reviewed009; host remains allocation,metadata,launch.",
-  "prediction_corrections": "A resource experiment on qualified negative009, compared against frozen best006328.4468us. Predicted gains remain conditional on both UB and CC compilation. Model claim that largerM is the only performance lever is unsupported; V preconversion, tiling/pipeline organization and specific lowering fixes remain alternatives. Model validation text contains incorrect non-target parent numbers; actual parent/full-case JSON determines all comparisons. CSV wait sums and partial trace windows stay distinct. Actual model preedit reads include readonly compound cat and grep-to-head commands verified from successful tool outputs."
-}

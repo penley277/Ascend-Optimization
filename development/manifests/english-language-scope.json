@@ -15,52 +15,46 @@
     "development/data/README.md",
     "development/docs/architecture.md",
     "development/docs/language-policy.md",
-    "development/presentation_archive/README.md",
-    "operators/README.md",
-    "development/tools/archive/README.md"
+    "operators/README.md"
   ],
   "excluded_roots": [
     "hgkda/examples",
     "hgkda/build",
-    "hgkda/dist",
-    "development/tools/archive"
+    "hgkda/dist"
   ],
   "immutable_record_roots": [
     "operators",
-    "development/experiments",
-    "development/dependencies",
-    "development/reports",
-    "development/presentation_archive"
+    "development/dependencies"
   ],
   "provenance_identifiers": [
     {
       "id": "pointwise-signed-zero",
-      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/\u7b97\u5b50\u7c7b\u578b/\u9010\u5143\u7d20\u4e0e\u539f\u5730.md",
+      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/算子类型/逐元素与原地.md",
       "source_sha256": "63881dea0fd3354eff97b1afc51b6a0c58ddf041157aef2f6d93f5b981a496ed"
     },
     {
       "id": "expm1-precision-buffer",
-      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/\u6027\u80fd\u6307\u6807/expm1\u7cbe\u5ea6\u4e0e\u6d41\u5f0f\u5206\u5757.md",
+      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/性能指标/expm1精度与流式分块.md",
       "source_sha256": "370f1784885e383ab400e6aeed1c94ba1912c7eca1ece347864295cfc4672214"
     },
     {
       "id": "gemm-reuse-direction",
-      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/\u6027\u80fd\u6307\u6807/\u6210\u5bf9\u8bc1\u636e\u5230\u4f18\u5316\u52a8\u4f5c\u7684\u95ed\u73af.md",
+      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/性能指标/成对证据到优化动作的闭环.md",
       "source_sha256": "63a1eca1a23edb2f184e4bed2f7c6e3c2035d4b8c3e4fae3fb66f643a0fc868e"
     },
     {
       "id": "scatter-scalarized-lowering",
-      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/\u7b97\u5b50\u7c7b\u578b/\u7d22\u5f15\u4e0e\u91c7\u6837.md",
+      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/算子类型/索引与采样.md",
       "source_sha256": "4ad9c5ae6b3306ab3d2673d016c95fb680b36e7f07b8e1688f933d2fd880e8b7"
     },
     {
       "id": "qkv-layout-precision",
-      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/\u7b97\u5b50\u7c7b\u578b/\u878d\u5408\u4e0e\u6267\u884c\u8def\u5f84.md",
+      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/算子类型/融合与执行路径.md",
       "source_sha256": "d7f3cb7051eed4a0511d01782418c1447abf641874e8268a4f6d586146be9e26"
     },
     {
       "id": "reference-stability",
-      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/\u6027\u80fd\u6307\u6807/\u53c2\u8003\u53ef\u4fe1\u6027\u4e0eNPU\u5206\u89e3.md",
+      "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/性能指标/参考可信性与NPU分解.md",
       "source_sha256": "100fd8a3ccf13c73bc24b7fcaba08f0feda48e5b96910110cd9820f3ee0d0d0c"
     }
   ]

@@ -1,7 +1,0 @@
-{
-  "source_sha256": "2ffb6f6125d0b2ea3a06593661b9bba034a3df04040ec4610de4b0a982aaab9f",
-  "author": "Codex",
-  "priority": "User highest priority: specific simulator observation guides new source/IR change and measured improvement",
-  "analysis": "当前最佳029232.23705μs。修改前已读取其三核模拟器：Vector0头部MOV_SRC_TO_DST_ALIGN(UB→OUT)57.720001μs/16calls，source_stack定位tl.store(o_ptrs,out.to(...))；同位置SET_FLAG57.709999μs与之重叠，分别保存。Vector0 MTE3 productive39.39%、wait7.60%，Vector productive21.78%、FLOWCTRLwait73.34%，各核部分窗口，绝对指令和不能求和。当前BCMLIR输出reinterpret_cast为128×128、strides[8192,1]：每行输出256B、相邻行间隔16KiB。profiling仅看到每Vector路总UB→GM25.5MiB和较低带宽，模拟器把可操作热点定位到输出store而非PV准备的另一次写入，并给出该store的重复等待位置。选择029持久worker循环中的输出存储布局实验。023曾在019的128短program上尝试BNSD物理输出，262.70425μs负结果；其硬件252.865051μs、全调用负结果与当前02920worker每程序25/26tile的串行长链环境分开保存。新实验检验该固定store热点在新调度中的影响，无预设收益，不将事后重放补成修改前归因。031公共偏移独立支线正在设备评测，数值范围限制及全部负结果继续保存。",
-  "requested_mechanism": "从029独立开始，只改变PART_TILES输出的物理stride：逻辑shape/dtype仍BSND，物理按BNSD连续分配，使每queryhead的S×D连续，当前内核按Out.stride元数据原样访问；其余fallback保留原torch.empty与原逻辑输出。只用torch.empty_strided或等价纯分配元数据，设备计算全部保持当前029逐位表达式、20worker、tile所有权、K/V复用、BM/BN、launch数与分区。禁止增加transpose计算、复制阶段或输出缓存。先登记模拟器UB→OUT热点与当前低层stride证据、历史023负结果及新旧调度区别，再由你Edit实现。数值不变预期由完整原四项checker验证，输出非连续性质明确记录。修改后profiling检查kernel与MTE3，模拟器回看同store及等待；若store改善但全调用无收益继续保留真实负结果。该实验模拟器新增信息是把两类UB→GM写入中的热点定位到源码输出store，profiling总字节量和旧经验为辅助依据。"
-}

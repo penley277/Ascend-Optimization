@@ -1,5 +1,0 @@
-{
-  "source_sha256": "f6de167c4402867362f0d2561d290767511da8e7ffeb7764d07ae479d4325a94",
-  "analysis": "Parent061fullfour/postcomplete; formal164.6126us,kernel152.983063us. Currentbest059154.8871us,num_stages2withBSNDoutput; conditional061vs059pending. Combineindependentlyqualifiedsourcepath061physicalBNSDoutputwith059automaticbuffering. Current061simulator/IRwillshowcontiguousoutputandremaininghandoffwait; do notassumecompositionwins. Prior041outputlayoutnegative and018/035bufferingnegative retained;059 hasactualfullcall1.7134%confirmedgain. Noaddedprecisionchanges.",
-  "requested_mechanism": "Onlyhostlaunch num_stages=2ifPART_TILESelse1 on061source, exactlythe059option. Keep061empty_stridedoutputlayoutandallJITkernelAST/mathematics/workergrid andhostcache unchanged. Bothoptions derivefromPART_TILES alreadyincachekey. Readcurrent061actualIR/profiling/simulatorbeforedecision, explaincombinationandunknowns. Fullfourcompletecall pluspostreplayandcomparisonagainstcurrentbest059 decide; reportoutputnoncontiguitycost. Nootherparameters orIR edits."
-}

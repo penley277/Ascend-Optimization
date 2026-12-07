@@ -1,9 +1,0 @@
-{
-  "source_sha256": "bb15ccd36053972716aedcffe5438e3e86931e384dd1646fc16da6c2840e8b31",
-  "current_result": "previous-result.json",
-  "actual_ir": [],
-  "current_profiling": null,
-  "current_simulator": null,
-  "historical_evidence": "current-profiling.json and simulator-evidence.json belong to the original source; retain as historical context only.",
-  "phase": "repair within prior performance hypothesis; preserve changed tiling and indexing"
-}

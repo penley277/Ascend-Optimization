@@ -1,1 +1,0 @@
-{"status": "verified", "cases": 27, "kernels": ["_selu_flat_masked", "_selu_flat_nomask", "_selu_strided"]}

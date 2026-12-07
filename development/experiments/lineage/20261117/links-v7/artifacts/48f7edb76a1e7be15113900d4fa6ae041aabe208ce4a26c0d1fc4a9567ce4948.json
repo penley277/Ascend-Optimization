@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "cbb329b76639ded0038bf542cfa46a9e240c33dd0df2f1c7c227f394741f05fc",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex read-only review",
-  "review_note": "Compared complete CC-generated source to reviewed parent25e8: only streaming loop/comment changes. Every program range remains disjoint and N=grid*BLOCK*ITERS. The prologue loads block0; iterations1..ITERS-1 load the next valid block and store the previous block; the epilogue stores the last block exactly once. ITERS>=2 from existing plan. No unmasked tail or cross-program access. Math dtype/formula and all host/stride/stream/cache branches unchanged. Loop-carried buffer rotation is an unverified compiler hypothesis, not an assumed overlap guarantee. All device paths strictly Triton."
-}

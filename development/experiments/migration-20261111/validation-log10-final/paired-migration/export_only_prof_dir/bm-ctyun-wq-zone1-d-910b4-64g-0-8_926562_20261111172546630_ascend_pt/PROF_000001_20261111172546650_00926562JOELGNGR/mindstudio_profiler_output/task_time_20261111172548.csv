@@ -1,2 +1,0 @@
-Device_id,kernel_name,kernel_type,stream_id,task_id,task_time(us),task_start(us),task_stop(us)
-7,_log10_streaming_0,KERNEL_AIVEC,16,17,46.861,1794389146706000.343	,1794389146706047.204	

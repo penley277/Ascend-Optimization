@@ -1,5 +1,0 @@
-{
-  "source_sha256": "e643746721391d655d976c1b1f19cbb7cde254ff7a7864aa08aaa03edb3286cc",
-  "author": "Codex",
-  "analysis": "源分块QK的每条dot输出128KiB，但三维join、transpose、reshape实际使UB需求达到3146016B。已查当前language.semantic.cat，实际断言can_reorder为真且仅支持rank1；当前PV要求key列顺序保持。请在同一BCMLIR中研究有序二维拼接：直接构造最终256×256分数张量，将两个256×128结果分别放在前后128列，消除三维交错和转置。保持每个FP32值、顺序、两次QK、softmax、PV、全部ABI与属性。由你选择并实际编辑IR，宿主先审查等价性与CPU编译，再集成完整原四项验收。UB与L0C仍以真实编译结果为准；该分支尚无目标真机成绩，当前最佳006328.4468μs独立冻结。原profiling与模拟器均为006历史背景，当前触发证据为015完整编译错误和源绑定实际IR。"
-}

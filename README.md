@@ -19,9 +19,9 @@ The public package and selected deliveries work without `development/`.
 Keep credentials, environments, caches, logs, and active runs outside the repository.
 
 The main delivery index records **26 accepted operators out of 30**, plus nine
-earlier historical operators. Later GQA results and source/IR provenance are indexed
-separately in the [developer guide](development/README.md). Engineering cleanup does
-not change scores, contracts, or candidate identities.
+earlier historical operators. Engineering cleanup does not change scores, contracts,
+or candidate identities. Research reports and frozen experiments are intentionally
+absent from this branch; their bytes remain in repository history.
 
 See [architecture](development/docs/architecture.md),
 [language policy](development/docs/language-policy.md), and [maintenance rules](AGENTS.md).

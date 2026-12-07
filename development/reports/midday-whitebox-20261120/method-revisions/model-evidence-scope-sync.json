@@ -1,9 +1,0 @@
-{
-  "status": "synced",
-  "tool": "/data/hanle/ascend-optimization/runs/midday-whitebox-20261120/tools/ir_model.py",
-  "previous_sha256": "8921af9e4e185c5bc42beee9f2483048a866002c48bc31e6c5129fda44362a28",
-  "sha256": "7aec090daf3f1657c751a165b382859745b7735db4acd9465970a4fadd3bf1ab",
-  "backup": "/data/hanle/ascend-optimization/runs/midday-whitebox-20261120/tools/ir_model.before-evidence-scope-20261120.py",
-  "updated_at": "2026-11-20T05:56:54.585789",
-  "scope": "Generic model instructions clarify evidence range, independent layer choice and post-replay prediction review; operator candidates unchanged"
-}

@@ -1,9 +1,0 @@
-{
-  "command": [
-    "/data/hanle/ascend-optimization/runtime/hgkda-release-venv/bin/python",
-    "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/controller-tools/gqa_continue_observe.py",
-    "--run",
-    "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/iterations/attempt-018"
-  ],
-  "returncode": 0
-}

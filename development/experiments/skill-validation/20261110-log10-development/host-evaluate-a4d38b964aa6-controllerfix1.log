@@ -1,3 +1,0 @@
-{"evidence_verified": true, "expected": 1, "verified": 1, "accepted": 0, "errors": []}
-{"status": "completed", "expected": 1, "completed": 1, "accepted": 0}
-{"status": "completed", "output": "/data/hanle/ascend-optimization/runs/log10-method-transfer-20261110-development-v2/formal-a4d38b964aa6/performance-feedback.json"}

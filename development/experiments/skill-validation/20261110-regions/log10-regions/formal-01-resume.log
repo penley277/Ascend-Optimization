@@ -1,5 +1,0 @@
-START log10_
-DONE log10_ 0.7507830094447191 accepted=False
-{"evidence_verified": true, "expected": 1, "verified": 1, "accepted": 0, "errors": []}
-{"status": "completed", "expected": 1, "completed": 1, "accepted": 0}
-{"status": "completed", "output": "/data/hanle/ascend-optimization/runs/overnight-regions-20261110-v1/log10-regions/formal-25e8b11f2c2f/performance-feedback.json"}

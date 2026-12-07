@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "f6de167c4402867362f0d2561d290767511da8e7ffeb7764d07ae479d4325a94",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "OnlyPART_TILES logicalBSNDoutput getsphysicalBNSDstrides. Removingnew/oldalloc leavesfullmoduleASTidentical. Addressb*NQ*S*D+h*S*D+s*D+d bijectivelycoversB*S*NQ*D elements. Noalias/outofbounds. Allocationbeforey.data_ptr/stridecapture. ExistingfkeyPART_TILES determinesoutputstrides;freshoutputeverycall;tailfromnewtensorstrides. Nooutputvaluesreuse. Logicalshape/dtype/math preserved; physicaloutputnoncontiguous, permittedbyoriginalchecker. Consumercontiguouscopycostnotincludedinbenchmark. Actualbackend roundingcheckedoriginalfour."
-}

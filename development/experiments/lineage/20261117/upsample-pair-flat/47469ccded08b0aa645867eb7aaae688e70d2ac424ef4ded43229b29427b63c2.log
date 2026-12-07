@@ -1,3 +1,0 @@
-[2026-11-17-14:57:51.077] [INFO] [AscendProfiler_TracePreParser:97] Profiler logger initialized at: /data/hanle/ascend-optimization/runs/midday-recovery-walltime-20261117/upsample-followup/paired-35cdbafb26c2-upsample_bilinear2d-timing-1/export_only_prof_dir/bm-ctyun-wq-zone1-d-910b4-64g-0-8_49547_20261117145750293_ascend_pt/logs/profiler_20261117145751_50299_TracePreParser.log
-[2026-11-17-14:57:51.078] [INFO] [AscendProfiler_TracePreParser:36] TracePreParser start.
-[2026-11-17-14:57:51.080] [INFO] [AscendProfiler_TracePreParser:50] TracePreParser finish.

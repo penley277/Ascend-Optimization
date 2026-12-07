@@ -1,7 +1,0 @@
-{
-  "source_sha256": "6e7fed2de3d73b4174300829abb9f07e46b7f3372fb0904a6e79a1e52a7f32c3",
-  "source": "/data/hanle/ascend-optimization/runs/native-upsample-contrast-20261118/with-simulator/agent-calls/round-06/output-source.py",
-  "original_result": "/data/hanle/ascend-optimization/runs/native-upsample-contrast-20261118/with-simulator/formal-6e7fed2de3d7/evaluation/result.json",
-  "reason": "Final paired comparison: small-case CANN reference drift up to 10%, larger than intermediate aggregate arm gap; one unchanged-source full replay per arm",
-  "scope": "Post-search validation; no new generation session or candidate edit"
-}

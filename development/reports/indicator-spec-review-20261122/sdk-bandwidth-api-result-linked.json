@@ -1,5 +1,0 @@
-{
-  "returncode": 0,
-  "stdout": "{\"kind\": \"CPU-only SDK query, explicit SoC configuration\", \"compile\": {\"command\": [\"g++\", \"-std=c++17\", \"-D_GLIBCXX_USE_CXX11_ABI=0\", \"/tmp/hgkda-spec-query-20261122-za8db9c1/query.cpp\", \"-I/usr/local/Ascend/cann-9.0.0/aarch64-linux/asc/include\", \"-I/usr/local/Ascend/cann-9.0.0/aarch64-linux/include\", \"-L/usr/local/Ascend/cann-9.0.0/aarch64-linux/lib64\", \"-Wl,-rpath,/usr/local/Ascend/cann-9.0.0/aarch64-linux/lib64\", \"-ltiling_api\", \"-lplatform\", \"-ldl\", \"-pthread\", \"-lunified_dlog\", \"-o\", \"/tmp/hgkda-spec-query-20261122-za8db9c1/query\"], \"returncode\": 0, \"stdout\": \"\", \"stderr\": \"\"}, \"query\": {\"returncode\": 0, \"stdout\": \"4 bw=110 size=176160768\\n6 bw=32 size=34359738368\\n\", \"stderr\": \"\"}}\n",
-  "stderr": ""
-}

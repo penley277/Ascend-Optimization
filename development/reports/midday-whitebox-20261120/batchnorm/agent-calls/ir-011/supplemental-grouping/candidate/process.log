@@ -1,3 +1,0 @@
-
-Overriding kernel with file /data/hanle/ascend-optimization/runs/midday-whitebox-20261120/batchnorm/agent-calls/ir-011/supplemental-grouping/candidate/cache/a224abfb82395133ef27907731db51df2ede8492da07419522b97cb2b33088aa/overrides/LQLAPQH57WLJNMZOA73763Z26NB3X5FT27ADI2WLYBUCGTWHKUEA/batch_norm_with_update_kernel.ttir
-{"variant": "candidate", "passed": 23, "total": 25}

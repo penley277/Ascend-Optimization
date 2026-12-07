@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "0261f02aee725d0866a9342f5e6d8ce62d5e7ab02f2b75ce3f824b679b898d3b",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "在前一源码全部布局与边界审查基础上核对新增连续快路径：缓存键含当前设备、dtype、N和实际16字节对齐；仅普通flat编译产物登记，冷调用不重发；动态读取当前地址及raw stream；活动HookChain回到JIT；compile-only、张量注册和debug隐藏ABI产物不登记。launch实参保留BLOCK和EVEN占位，与本环境ABI一致。未改设备数学或布局，torch_npu调用仅获取stream。源码关于唯一瓶颈的注释属于模型假设，不作为已证因果。Codex未修改候选。"
-}

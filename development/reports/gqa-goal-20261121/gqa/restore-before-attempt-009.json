@@ -1,6 +1,0 @@
-{
-  "source_sha256": "aec8e907f907a8d647f70a343ba0fd38d3d848636a586276f96084e30930895d",
-  "from_source_sha256": "603f17a2afcc9d7bd688eb3c2d3d31289a3585037254547c1749f1dae5293c6a",
-  "origin": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/agent-calls/attempt-006/output-source.py",
-  "reason": "Independent simulator-guided V prefetch/source scheduling from accepted328.4468us while M256/N256 candidate008 is evaluated."
-}

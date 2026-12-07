@@ -1,8 +1,0 @@
-{
-  "status": "ir_evidence_collected",
-  "source_sha256": "a27f40a227126c5ffbe4e6bc1fd6e93cbb7c06d9a417091e1351785b90f0429e",
-  "ir_manifest_sha256": "a63af37c95bc13fba9d36309610ae97c82f80e586b0954de8bf855754cdf8d78",
-  "reports": 1,
-  "simulator_returncode": 1,
-  "recovery": "/data/hanle/ascend-optimization/runs/ir-performance-20261119/scatter/observations/unchanged-ir/simulator-retries/direct-driver-import-v5"
-}

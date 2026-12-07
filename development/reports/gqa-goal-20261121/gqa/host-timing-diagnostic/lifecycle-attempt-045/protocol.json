@@ -1,8 +1,0 @@
-{
-  "source": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/agent-calls/attempt-045/output-source.py",
-  "source_sha256": "4e592db9f797c33f5db435852b3285b08361553b2baf91931d95d1a694666c6a",
-  "contract": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/contract.json",
-  "contract_sha256": "30323415a3ca3a313a4c31947b60d302fc9fc7251201ce18a32c17104a4cf858",
-  "reason": "First compiled-launch cache requires proof of actual hits, one launch per call, fresh pointers, dynamic stream and hook fallback.",
-  "scope": "One targeted host lifecycle diagnostic on existing case4/1 seed inputs. No new shapes, numerical thresholds or timing scores; originalfour remains formal correctness."
-}

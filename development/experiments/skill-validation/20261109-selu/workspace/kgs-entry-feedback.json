@@ -1,8 +1,0 @@
-{
-  "source_sha256": "f3502fad52595cc909e47a5a158ce16edcdfdd8aa11b2f5c7657ff367e46d288",
-  "status": "RUNTIME_ERROR",
-  "passed": 0,
-  "total": 36,
-  "error": "kernelgen_server.evaluation.loader.BuildError: candidate defines conflicting public symbol 'selu_'",
-  "scope": "KGS加载阶段失败，未执行算子；允许一次仅入口改名的新源码验证，原请求及结果保留"
-}

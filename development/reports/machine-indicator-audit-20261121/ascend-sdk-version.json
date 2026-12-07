@@ -1,6 +1,0 @@
-{
-  "alias": "baai-910b",
-  "returncode": 0,
-  "stdout": "{\"returncode\": 0, \"stdout\": \"{\\n  \\\"/usr/local/Ascend/cann-9.0.0/aarch64-linux/ascend_ops_install.info\\\": \\\"package_name=Ascend-cann-910b-ops\\\\nversion=9.0.0\\\\ninnerversion=V100R001C10SPC001B250\\\\ncompatible_version=[V100R001C21],[V100R001C22],[V100R001C23],[V100R001C25],[V100R001C10]\\\\narch=aarch64\\\\nos=linux\\\\npath=/usr/local/Ascend/cann-9.0.0\\\\n\\\",\\n  \\\"/usr/local/Ascend/cann-9.0.0/aarch64-linux/ascend_toolkit_install.info\\\": \\\"package_name=Ascend-cann-toolkit\\\\nversion=9.0.0\\\\ninnerversion=V100R001C10SPC001B250\\\\ncompatible_version=[V100R001C21],[V100R001C22],[V100R001C23],[V100R001C25],[V100R001C10]\\\\narch=aarch64\\\\nos=linux\\\\npath=/usr/local/Ascend/cann-9.0.0\\\\n\\\",\\n  \\\"sdk_fields\\\": [\\n    \\\"ai_core_cnt=20\\\",\\n    \\\"cube_core_cnt=20\\\",\\n    \\\"vector_core_cnt=40\\\",\\n    \\\"memory_type=\\\",\\n    \\\"l2_size=176160768\\\",\\n    \\\"l1_size=524288\\\",\\n    \\\"ub_size=196608\\\",\\n    \\\"ubblock_size=32\\\"\\n  ]\\n}\\n\", \"stderr\": \"\"}\n",
-  "stderr": ""
-}

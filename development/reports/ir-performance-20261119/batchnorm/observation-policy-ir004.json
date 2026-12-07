@@ -1,6 +1,0 @@
-{
-  "timestamp": "2026-11-19T12:29:18.133166+00:00",
-  "invocation": "ir-004",
-  "simulator_timeout_minutes": 3,
-  "reason": "Previous one-minute trace stops during Welford statistics, before changed normalization/output phase. Extend capture to observe the modified region; preserve all prior raw windows and request/result artifacts."
-}

@@ -1,8 +1,0 @@
-{
-  "status": "idle service stopped",
-  "server_pids": [
-    1783714
-  ],
-  "launcher_pid": 1783673,
-  "basis": "Exact argv match, owned profile path and port; scheduler idle"
-}

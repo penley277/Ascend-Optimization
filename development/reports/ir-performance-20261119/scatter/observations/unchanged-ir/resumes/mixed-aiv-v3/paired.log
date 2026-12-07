@@ -1,3 +1,0 @@
-{"status": "completed", "output": "/data/hanle/ascend-optimization/runs/ir-performance-20261119/scatter/observations/unchanged-ir/paired/comparison.json"}
-{"status": "completed", "output": "/data/hanle/ascend-optimization/runs/ir-performance-20261119/scatter/observations/unchanged-ir/paired/context.json"}
-{"status": "completed", "source_sha256": "a27f40a227126c5ffbe4e6bc1fd6e93cbb7c06d9a417091e1351785b90f0429e", "case": "scatter_add-timing-8", "context": "/data/hanle/ascend-optimization/runs/ir-performance-20261119/scatter/observations/unchanged-ir/paired/context.json"}

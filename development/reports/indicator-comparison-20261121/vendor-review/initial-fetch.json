@@ -1,222 +1,0 @@
-[
-  {
-    "url": "https://docs.mthreads.com/mooreperf/mooreperf-doc-online/introduction",
-    "status": 200,
-    "final": "https://docs.mthreads.com/mooreperf/mooreperf-doc-online/introduction/",
-    "text": "\n \n \n \n 跳到主要内容 首页 社区 博客 学院 Search Moore Perf Tools 产品介绍 Moore Perf Compute Moore Perf System MUSA Compute Sanitizer Moore Perf Tools 产品介绍 本页总览 摩尔线程 GPU 性能分析套件 \n Moore Perf Tools  是摩尔线程推出的低开销 GPU 性能分析工具套件，帮助开发人员深入分析 MUSA 应用程序和 Graphics 应用程序的性能瓶颈，并提供强大  的调试能力。 \n 套件组成 ​ \n 工具 用途 核心能力 Moore Perf System 通用应用程序性能分析 系统级性能监控、资源利用率分析 Moore Perf Compute Compute 应用程序深度分析 Kernel 级性能指标、Roofline 模型分析 Moore Perf Graphics Graphics 应用程序分析 图形管线性能分析、帧调试 MUSA Compute Sanitizer GPU 内存错误调试 越界检测、内存泄漏检查、API 错误报告 \n 使用场景 ​ \n 性能分析场景 ​ \n \n Kernel 优化 ：识别计算/内存瓶颈，定位性能热点 \n 资源调优 ：分析占用率、寄存器使用、共享内存配置 \n 瓶颈诊断 ：通过 Roofline 模型快速定位性能限制因素 \n \n 调试场景 ​ \n \n 内存错误检测 ：自动捕捉全局内存越界访问 \n 泄漏排查 ：发现未释放的 GPU 内存分配 \n API 验证 ：检查 MUSA Runtime/Driver API 调用正确性 \n 标签： Moore Perf 这篇文章对您有帮助吗？ 有帮助 需改进 上一篇 :  Moore Perf Tools 下一篇 :  Moore Perf Compute 版权所有 2024 摩尔线程，本文档受国际版权法保护。  摩尔线程和摩尔线程徽标是摩尔线程智能科技 (北京)有限责任公司的注册商标。 免责声明 本文档提供有关摩尔线程产品的信息。本文档并未授权任何知识产权的许可，并未以明示或暗示，或以禁止反言或其他方式授予任何知识产权许可。 套件组成 使用场景 性能分析场景 调试场景 意见反馈 docs@mthreads.com 摩尔线程官网 法律声明 隐私政策 Copyright © 2020-2025 摩尔线程版权所有  京公网安备11010502056110号   京ICP备2020041674号-2 \n",
-    "links": [
-      [
-        "Moore Perf Compute",
-        "/mooreperf/mooreperf-doc-online/moore_perf_compute/"
-      ],
-      [
-        "MUSA Compute Sanitizer",
-        "/mooreperf/mooreperf-doc-online/musa_compute_sanitizer/"
-      ],
-      [
-        "Moore Perf Compute",
-        "/mooreperf/mooreperf-doc-online/moore_perf_compute/introduction"
-      ],
-      [
-        "MUSA Compute Sanitizer",
-        "/mooreperf/mooreperf-doc-online/musa_compute_sanitizer/introduction"
-      ],
-      [
-        "​",
-        "#性能分析场景"
-      ],
-      [
-        "下一篇: Moore Perf Compute",
-        "/mooreperf/mooreperf-doc-online/moore_perf_compute/"
-      ],
-      [
-        "性能分析场景",
-        "#性能分析场景"
-      ]
-    ]
-  },
-  {
-    "url": "https://docs.mthreads.com/musa-sdk/version-5.2.0/introduction",
-    "status": 200,
-    "final": "https://docs.mthreads.com/musa-sdk/version-5.2.0/introduction/",
-    "text": "\n \n \n \n 跳到主要内容 首页 社区 博客 学院 v5.2.0 最新 选择文档版本 ✓ v5.2.0 最新 v5.1.0 v4.3.x v3.1.0 版本说明 Search 产品介绍 发布版本信息 安装指南 Docker 镜像使用指南 摩尔课堂 编程指南 MUSA Toolkits Libraries & APIs 附录 产品介绍 文档版本 v5.2.0 最新 当前正在查看最新版本。 切换版本 选择文档版本 ✓ v5.2.0 最新 v5.1.0 v4.3.x v3.1.0 版本说明 版本说明 本页总览 摩尔线程 MUSA 软件开发集成套件 \n MUSA ​ \n MUSA 软件是摩尔线程 GPU 并行计算编程语言，面向使用对象是并行计算程序的开发人员，建立摩尔线程 GPU 与并行计算程序之间的桥梁。 \n MUSA Toolkits：摩尔线程 MUSA 开发工具包 ​ \n 为了给开发人员提供了完备的编译器、运行时库、计算加速库、调试和分析工具等内容，MUSA Toolkits 将上述内容打包到一起，并提供二进制的一键安装方式。在安装 MUSA  Toolkits 后，开发者可直接进行 MUSA 语言的并行计算编程和调试等工作。 \n MUSA-X Library：摩尔线程 MUSA 计算加速库 ​ \n 为了能够让一些并行计算达到更好的加速效果，摩尔线程提供了一系列的计算加速 库。 \n 摩尔线程 MUSA 计算加速库 MUSA-X Library 包括： \n \n MUSA 深度神经网络加速库，MUSA DNN Library，简称 muDNN \n MUSA 基础线性代数加速库，MUSA BLAS Library，简称 muBLAS \n MUSA 伪随机数生成加速库，MUSA RAND Library，简称 muRAND \n MUSA 傅立叶变换加速库，MUSA FFT Library，简称 muFFT \n MUSA 稀疏矩阵加速库，MUSA SPARSE Library，简称 muSPARSE \n MUSA 线性代数求解加速库，MUSA SOLVER Library，简称 muSOLVER \n MUSA 图像及信号处理加速库，MUSA Performance Primitives Library，简称 muPP \n MUSA Thrust 并行计算加速库，MUSA Thrust Library，简称 muThrust \n \n MUSA SDK：摩尔线程 MUSA 软件开发集成套件 ​ \n 摩尔线程 MUSA 软件开发集成套件，提供完整的基于摩尔线程 GPU 的 MUSA 并行计算和人工智能开发、运行环境。集成了 MUSA Toolkits，MCCL，muDNN，MUSA-X Library 等内容于一体。 \n Moore Perf Tools：摩尔线程 MUSA 应用程序性能分析工具 ​ \n Moore Perf Tools  是摩尔线程推出的低开销 GPU 性能分析工具套件，帮助开发人员深入分析 MUSA 应用程序和 Graphics 应用程序的性能瓶颈，并提供调试与性能优化能力。该工具套件包括面向 Compute 应用程序深度分析的 Moore Perf Compute，面向通用应用程序分析的 Moore Perf System，以及面向 MUSA GPU 应用程序运行时错误定位的 MUSA Compute Sanitizer。 \n 当前版本 ​ \n MUSA 计算通过 MUSA SDK 统一提供软件产品能力，当前最新版本为 MUSA SDK 5.2.0。 标签： MUSA 这篇文章对您有帮助吗？ 有帮助 需改进 下一篇 :  发布版本信息 版权所有 2024 摩尔线程，本文档受国际版权法保护。  摩尔线程和摩尔线程徽标是摩尔线程智能科技 (北京)有限责任公司的注册商标。 免责声明 本文档提供有关摩尔线程产品的信息。本文档并未授权任何知识产权的许可，并未以明示或暗示，或以禁止反言或其他方式授予任何知识产权许可。 MUSA MUSA Toolkits：摩尔线程 MUSA 开发工具包 MUSA-X Library：摩尔线程 MUSA 计算加速库 MUSA SDK：摩尔线程 MUSA 软件开发集成套件 Moore Perf Tools：摩尔线程 MUSA 应用程序性能分析工具 当前版本 意见反馈 docs@mthreads.com 摩尔线程官网 法律声明 隐私政策 Copyright © 2020-2025 摩尔线程版权所有  京公网安备11010502056110号   京ICP备2020041674号-2 \n",
-    "links": [
-      [
-        "​",
-        "#moore-perf-tools摩尔线程-musa-应用程序性能分析工具"
-      ],
-      [
-        "Moore Perf Tools：摩尔线程 MUSA 应用程序性能分析工具",
-        "#moore-perf-tools摩尔线程-musa-应用程序性能分析工具"
-      ]
-    ]
-  },
-  {
-    "url": "https://docs.mthreads.com/s4000/s4000-doc-online/introduction",
-    "status": 200,
-    "final": "https://docs.mthreads.com/s4000/s4000-doc-online/introduction/",
-    "text": "\n \n \n \n 跳到主要内容 首页 社区 博客 学院 Search MTT S4000 产品介绍 产品说明书 产品规格书 MTT S4000 产品介绍 本页总览 AIGC 时代训推一体 ​ 全功能元计算卡 \n 产品特点 ​ \n MTT S4000 是基于摩尔线程曲院 GPU 架构打造的全功能元计算卡，为千亿规模大语言模型的训练、微调和 推理进行了定制优化，结合先进的图形渲染能力、视频编解码能力和超高清 8K HDR 显示能力，助力人工智能、图形渲染、多媒体、科学计算与物理仿真等复合应用场景的计算加速。 \n 全新升级的曲院架构 ​ \n \n 第三代 MUSA 核心，配备新一代 Tensor 核心，提供面向大语言模型的 AI 算力及丰富的计算格式，包括 FP64 / FP32 / TF32 / FP16 / BF16 / INT8 等;​ \n 自研的 MTLink 支持多卡互联，助力千亿大语言模型的分布式计算加速; \n 增 ​ 强的硬件虚拟化能力，同时支持 GPU 核心和视频处理核心的硬件切分与隔离; \n 增强的安全引擎，支持 TEE 与国密标准。​ \n \n \n CUDA 兼容 ​ \n 得益于全新的曲院架构和 MUSA 软件栈的完备性，用户使用 摩尔线程移植工具 musify 可以自动转化并编译 CUDA 代码为 MUSA 代码，将基于 CUDA 开发的程序运行在 MTT S4000 上。​ \n 云原生 ​ \n MTT S4000 针对智算中心需求进行优化，凭借摩尔线程虚拟 化 GPU 技术、容器运行时技术和 K8S 生态融入技术，全面支 持云端虚拟化与容器化 GPU 的使用和调度需求，可以实现灵 活的硬件和软件切分与隔离，助力算力在云端的高效利用。 \n 全面加速 AIGC 时代计算任务 ​ ​ \n 大语言模型计算加速 ​ \n MTT S4000 全面支持大语言模型的预训练、微调和推理服务，MUSA 软件栈专门 针对大规模集群的分布式计算性能进行了优化，适配主流分布式计算加速框架， 包括 DeepSpeed， Colossal AI，megatron，FlagScale 等，支持千亿参数大语 言模型的稳定预训练。 \n 摩尔线程自研大语言模型开发 SDK，助力用户根据应用场景进行微调和应用服务 上线，快速完成大语言模型落地。为用户进一步降低大语言模型推理成本，摩尔线程的 MT Transformer 和 TensorX 推理加速引擎，可以大幅提升大语言模型的性能，降低用户使用成本。 \n \n \n 科学计算与物理仿真 ​ \n 用户可使用 MTT S4000 强大和多样的算力求解数学和物理问题，并利用图形渲染能力重现计算或仿真结果，为信号处理、灾害仿真预警、天气预报、影视后期制作等应用提供助力。​ \n \n 数字孪生与元宇宙 ​ \n 通过完备的图形渲染能力，为用户提供逼真的数字孪生及元宇宙世界中人、物、 场景的 重现，结合先进的 AI 技术，赋予数字孪生及元宇宙世界的互动能力。支持现代图形渲染引擎 OpenGL、OpenGL ES、Vulkan 和 DirectX 等。 \n 串流与视频内容 ​ \n 结合强大视频处理性能和深度学习计算等能力，MTT S4000 可为下一代视频业务 赋予强大的动力，通过 DirectStream 视频流化技术，将高质量的内容带到用户端。​ 编码支持 AV1、H.264/H.265 等编码格式。解码支持 AV1、H.264、H.265、VP9、AVS2 等解码格式。 \n \n 脚注： \n \n FP32 GEMM 矩阵尺寸 8192x8192x1024 \n 1400 亿参数模型，单位成本下平均每卡 TPS，训练采用 Zero3+TP+PP，FP16​ \n 700 亿参数模型，8 x S4000，FP16，Batch Size = 1​ \n 快速傅里叶变换，基于 muFFT 计算库，ExecR2C 1D，Length=16384，BS=4096 \n 同时处理视频路数，编码格式 HEVC，视频分辨率及帧率 1920 x 1080 @ 30fps​ \n \n 规格简述 ​ \n MUSA 核心 8192 FP32 25 TFLOPS TF32 Tensor 50 TFLOPS FP16 Tensor 100 TFLOPS INT8 Tensor 200 TOPS Texure Rate 768 GTexels/s Pixel Rate 768 GPixels/s 显存容量 48 GB 显存带宽 768 GB/s 多媒体编码 H.265, H.264, AV1 48 x 1080p30 多媒体解码 H.265, H.264, AV1, AVS2, VP9,… 96 x 1080p30 I/O 接口带宽 240 GB/s 总线接口 PCIe 5.0 x16 片间互联 MTLink 显示接口 4 x DisplayPort 1.4a 安全引擎 MUSA 安全引擎 2.0，支持 TEE 及多种加解密算法 虚拟化 硬件虚拟化，GPU 弹性切分，SR-IOV 隔离 TGP 450W 尺寸 266 mm _ 112 mm _ 39 mm 这篇文章对您有帮助吗？ 有帮助 需改进 上一篇 :  MTT S4000 下一篇 :  产品说明书 版权所有 2024 摩尔线程，本文档受国际版权法保护。  摩尔线程和摩尔线程徽标是摩尔线程智能科技 (北京)有限责任公司的注册商标。 免责声明 本文档提供有关摩尔线程产品的信息。本文档并未授权任何知识产权的许可，并未以明示或暗示，或以禁止反言或其他方式授予任何知识产权许可。 产品特点 全新升级的曲院架构 CUDA 兼容 云原生 全面加速 AIGC 时代计算任务 ​ 大语言模型计算加速 科学计算与物理仿真 数字孪生与元宇宙 串流与视频内容 规格简述 意见反馈 docs@mthreads.com 摩尔线程官网 法律声明 隐私政策 Copyright © 2020-2025 摩尔线程版权所有  京公网安备11010502056110号   京ICP备2020041674号-2 \n",
-    "links": [
-      [
-        "产品规格书",
-        "/s4000/s4000-doc-online/product_specifications"
-      ]
-    ]
-  },
-  {
-    "url": "https://www.bing.com/search?q=%E6%B5%B7%E5%85%89%20hipperf%20%E6%8C%87%E4%BB%A4%20%E7%83%AD%E7%82%B9",
-    "status": 200,
-    "final": "https://cn.bing.com/search?q=%E6%B5%B7%E5%85%89%20hipperf%20%E6%8C%87%E4%BB%A4%20%E7%83%AD%E7%82%B9",
-    "text": "èªéåºç¼©æ¾ è·³è³åå®¹ è¾å©åè½åé¦    å½åç å½éç ç½é¡µ å¾ç è§é¢ å­¦æ¯ è¯å¸ å°å¾ èªç­ æ²¡æä¸æ­¤ç¸å³çç»æ:  æµ·å hipperf æä»¤ ç­ç¹ æ£æ¥æ¼åæå°è¯å¶ä»å³é®å­ å¨é¨ 24 å°æ¶å ä¸å¨å ä¸ä¸ªæå å»å¹´ å¢å¼çµä¿¡ä¸å¡ç»è¥è®¸å¯è¯ï¼åå­B2-20090007 äº¬ICPå¤10036305å·-7 äº¬å¬ç½å®å¤11010802047360å· éç§ æ¡æ¬¾",
-    "links": [
-      [
-        "å¾ç",
-        "/images/search?q=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9&FORM=HDRSC2"
-      ],
-      [
-        "è§é¢",
-        "/videos/search?q=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9&FORM=HDRSC3"
-      ],
-      [
-        "å­¦æ¯",
-        "/academic/search?q=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9&FORM=HDRSC4"
-      ],
-      [
-        "è¯å¸",
-        "/dict/search?q=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9&FORM=HDRSC6"
-      ],
-      [
-        "å°å¾",
-        "/maps?q=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9&FORM=HDRSC7"
-      ],
-      [
-        "èªç­",
-        "/travel/search?q=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9&m=flights&FORM=FBSCOP"
-      ],
-      [
-        "å¨é¨",
-        "/search?q=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9&FORM=000017&qpvt=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9"
-      ],
-      [
-        "24 å°æ¶å",
-        "/search?q=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9&filters=ex1%3a%22ez1%22&FORM=000017"
-      ],
-      [
-        "ä¸å¨å",
-        "/search?q=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9&filters=ex1%3a%22ez2%22&FORM=000017"
-      ],
-      [
-        "ä¸ä¸ªæå",
-        "/search?q=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9&filters=ex1%3a%22ez3%22&FORM=000017"
-      ],
-      [
-        "å»å¹´",
-        "/search?q=%e6%b5%b7%e5%85%89+hipperf+%e6%8c%87%e4%bb%a4+%e7%83%ad%e7%82%b9&filters=ex1%3a%22ez5_20413_20778%22&FORM=000017"
-      ]
-    ]
-  },
-  {
-    "url": "https://www.bing.com/search?q=DCU%20hipprof%20%E6%80%A7%E8%83%BD%E5%88%86%E6%9E%90%E5%B7%A5%E5%85%B7%20%E6%89%8B%E5%86%8C",
-    "status": 200,
-    "final": "https://cn.bing.com/search?q=DCU%20hipprof%20%E6%80%A7%E8%83%BD%E5%88%86%E6%9E%90%E5%B7%A5%E5%85%B7%20%E6%89%8B%E5%86%8C",
-    "text": "èªéåºç¼©æ¾ è·³è³åå®¹ è¾å©åè½åé¦    å½åç å½éç ç½é¡µ å¾ç è§é¢ å­¦æ¯ è¯å¸ å°å¾ èªç­ æ²¡æä¸æ­¤ç¸å³çç»æ:  DCU hipprof æ§è½åæå·¥å· æå æ£æ¥æ¼åæå°è¯å¶ä»å³é®å­ å¨é¨ 24 å°æ¶å ä¸å¨å ä¸ä¸ªæå å»å¹´ å¢å¼çµä¿¡ä¸å¡ç»è¥è®¸å¯è¯ï¼åå­B2-20090007 äº¬ICPå¤10036305å·-7 äº¬å¬ç½å®å¤11010802047360å· éç§ æ¡æ¬¾",
-    "links": [
-      [
-        "å¾ç",
-        "/images/search?q=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c&FORM=HDRSC2"
-      ],
-      [
-        "è§é¢",
-        "/videos/search?q=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c&FORM=HDRSC3"
-      ],
-      [
-        "å­¦æ¯",
-        "/academic/search?q=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c&FORM=HDRSC4"
-      ],
-      [
-        "è¯å¸",
-        "/dict/search?q=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c&FORM=HDRSC6"
-      ],
-      [
-        "å°å¾",
-        "/maps?q=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c&FORM=HDRSC7"
-      ],
-      [
-        "èªç­",
-        "/travel/search?q=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c&m=flights&FORM=FBSCOP"
-      ],
-      [
-        "å¨é¨",
-        "/search?q=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c&FORM=000017&qpvt=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c"
-      ],
-      [
-        "24 å°æ¶å",
-        "/search?q=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c&filters=ex1%3a%22ez1%22&FORM=000017"
-      ],
-      [
-        "ä¸å¨å",
-        "/search?q=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c&filters=ex1%3a%22ez2%22&FORM=000017"
-      ],
-      [
-        "ä¸ä¸ªæå",
-        "/search?q=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c&filters=ex1%3a%22ez3%22&FORM=000017"
-      ],
-      [
-        "å»å¹´",
-        "/search?q=DCU+hipprof+%e6%80%a7%e8%83%bd%e5%88%86%e6%9e%90%e5%b7%a5%e5%85%b7+%e6%89%8b%e5%86%8c&filters=ex1%3a%22ez5_20413_20778%22&FORM=000017"
-      ]
-    ]
-  },
-  {
-    "url": "https://www.bing.com/search?q=site%3Adeveloper.sourcefind.cn%20hipperf",
-    "status": 200,
-    "final": "https://cn.bing.com/search?q=site%3Adeveloper.sourcefind.cn%20hipperf",
-    "text": "èªéåºç¼©æ¾ è·³è³åå®¹ è¾å©åè½åé¦    å½åç å½éç ç½é¡µ å¾ç è§é¢ å­¦æ¯ è¯å¸ å°å¾ èªç­ æ²¡æä¸æ­¤ç¸å³çç»æ:  site:developer.sourcefind.cn hipperf æ£æ¥æ¼åæå°è¯å¶ä»å³é®å­ å¨é¨ 24 å°æ¶å ä¸å¨å ä¸ä¸ªæå å»å¹´ å¢å¼çµä¿¡ä¸å¡ç»è¥è®¸å¯è¯ï¼åå­B2-20090007 äº¬ICPå¤10036305å·-7 äº¬å¬ç½å®å¤11010802047360å· éç§ æ¡æ¬¾",
-    "links": [
-      [
-        "å¾ç",
-        "/images/search?q=site%3adeveloper.sourcefind.cn+hipperf&FORM=HDRSC2"
-      ],
-      [
-        "è§é¢",
-        "/videos/search?q=site%3adeveloper.sourcefind.cn+hipperf&FORM=HDRSC3"
-      ],
-      [
-        "å­¦æ¯",
-        "/academic/search?q=site%3adeveloper.sourcefind.cn+hipperf&FORM=HDRSC4"
-      ],
-      [
-        "è¯å¸",
-        "/dict/search?q=site%3adeveloper.sourcefind.cn+hipperf&FORM=HDRSC6"
-      ],
-      [
-        "å°å¾",
-        "/maps?q=site%3adeveloper.sourcefind.cn+hipperf&FORM=HDRSC7"
-      ],
-      [
-        "èªç­",
-        "/travel/search?q=site%3adeveloper.sourcefind.cn+hipperf&m=flights&FORM=FBSCOP"
-      ],
-      [
-        "å¨é¨",
-        "/search?q=site%3adeveloper.sourcefind.cn+hipperf&FORM=000017&qpvt=site%3adeveloper.sourcefind.cn+hipperf"
-      ],
-      [
-        "24 å°æ¶å",
-        "/search?q=site%3adeveloper.sourcefind.cn+hipperf&filters=ex1%3a%22ez1%22&FORM=000017"
-      ],
-      [
-        "ä¸å¨å",
-        "/search?q=site%3adeveloper.sourcefind.cn+hipperf&filters=ex1%3a%22ez2%22&FORM=000017"
-      ],
-      [
-        "ä¸ä¸ªæå",
-        "/search?q=site%3adeveloper.sourcefind.cn+hipperf&filters=ex1%3a%22ez3%22&FORM=000017"
-      ],
-      [
-        "å»å¹´",
-        "/search?q=site%3adeveloper.sourcefind.cn+hipperf&filters=ex1%3a%22ez5_20413_20778%22&FORM=000017"
-      ]
-    ]
-  }
-]

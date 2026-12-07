@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "bbafe94f9f4e781cc5f8b4235c628ecf103009e4c34b6828752f4f0c405969be",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Original persistent loop AST and nonpersistent kernel restored exactly after removing the new metadata branch/parameters. New 2D Q/Out tiles cover SL sequence rows and G adjacent heads, reshape [SL,G*128] to [128,128] in row order and inverse store, all addresses within actualD128 and S divisible128, contiguous head/channel predicates. SingleKV guards prove all original masks true; K/V and perrow arithmetic/order retained. Host only metadata/allocation/launch, no extra compute or scratch.",
-  "numerical_risk": "Independent rows regrouped. Backend orderedreshape and DMA layout remain subject to original four official cases; no source-only numeric equivalence claim.",
-  "evidence_scope": "Model read current profiling, simulator, TTIR and source before decision; BCMLIR independently read by Codex, no model BCMLIR read claimed."
-}

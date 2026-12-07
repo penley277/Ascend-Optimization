@@ -1,8 +1,0 @@
-{
-  "kernel": "_scatter_add_sort_out_kernel",
-  "observed_task_duration_us": {
-    "_scatter_add_sort_key_kernel": 779.2555,
-    "_scatter_add_sort_out_kernel": 478.5895
-  },
-  "selection": "explicit host choice"
-}

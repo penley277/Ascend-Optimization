@@ -1,4 +1,0 @@
-  File "/data/hanle/ascend-optimization/runs/negative-full-tile-stream-20261109-v2/diagnose-stream-compile.py", line 11
-    (root/'stream-compilation-diagnosis.json').write_text(json.dumps(v,ensure_ascii=False,indent=2)+'
-                                                                                                    ^
-SyntaxError: unterminated string literal (detected at line 11)

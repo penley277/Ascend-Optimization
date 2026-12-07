@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "2e698bac788a194c6772c5dcb7659e112b18815db53005a1b7fd462d8a38fc8f",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Kernel AST unchanged. D<=128 causal path retains64/64; noncausal uses padded SKV clamped64..256 and BM32 for BN256, otherwiseBM64. Other D paths unchanged. Same grid formula, strides, masks, output allocation and public entry. Only public input metadata selects tiling. No external compute, output cache or case-id selection. Positive SKV in all four frozen cases.",
-  "numerical_scope": "Tile grouping changes max/sum and online rescaling; nonincreasing rounding error and bitwise equivalence are unclaimed. Case1/2 geometry unchanged; case4/7 require original official checker. UB capacity and throughput determined by actual compilation.",
-  "prediction_corrections": "Per-program transfer count and bytes must be multiplied by changed program count before whole-kernel comparison. Program count doubles for case4/7, KV loops2->1, K/V load volume may increase. No claim that MTE2 or memory is excluded by partial windows."
-}

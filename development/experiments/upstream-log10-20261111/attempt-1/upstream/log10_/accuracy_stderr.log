@@ -1,3 +1,0 @@
-[CMD] pytest -m "log10_" --record json --output accuracy_log10_.json --ref cpu --continue-on-collection-errors -vs
-[CWD] /data/hanle/ascend-optimization/runs/flaggems-upstream-log10-20261111/FlagGems-filtered/tests
-

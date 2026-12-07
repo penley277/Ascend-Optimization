@@ -1,3 +1,0 @@
-/data/hanle/ascend-optimization/Ascend-Optimization/operators/log10_/checks/check_edges.py:39: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
-  if strided:tensor.copy_(values)
-{"status": "passed", "passed": 15, "total": 15, "source_sha256": "8a2d3e28b3390153ac785fb28ddc185d160de7aaff41284e4c2a4354ad60588d"}

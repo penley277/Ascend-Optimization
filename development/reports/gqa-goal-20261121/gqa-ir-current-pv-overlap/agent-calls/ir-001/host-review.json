@@ -1,5 +1,0 @@
-{
-  "status": "missing_required_source_read_before_edit",
-  "reason": "No successful frozen.py read before decision; actualHIVM andttadapter were read. Commonreview rejects. Preserve firstimplementation and originaldecision; no device evaluation.",
-  "semantic_diff": "Exactly six existing statements moved; no added/deleted arithmetic. Host fullsemantic approval pending newsubmission withrequiredsource read."
-}

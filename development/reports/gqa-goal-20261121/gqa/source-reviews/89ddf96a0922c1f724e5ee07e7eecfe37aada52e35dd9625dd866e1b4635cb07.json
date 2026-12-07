@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "89ddf96a0922c1f724e5ee07e7eecfe37aada52e35dd9625dd866e1b4635cb07",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "All computation stays in Triton. Only PART_TILES software lookahead; host/generic kernel AST identical. Existing case4/7 tile index coverage and QK count verified, no additional device cases.",
-  "numerical_scope": "Original rawQK FP16 and common-offset finite uniform-input scope inherited; no added result rounding."
-}

@@ -1,6 +1,0 @@
-{
-  "source_sha256": "23d7322958578d08372dfd9f830f7dc251c4235aa34e7bacf8a3cacdcee90afc",
-  "from_source_sha256": "e93cc0c8c4857c54a17a33c428229478109c650f3176034c8a7285718e1a2061",
-  "origin": "/data/hanle/ascend-optimization/runs/gqa-continuation-20261121/gqa/agent-calls/attempt-005/output-source.py",
-  "reason": "Independent BF16 intermediate-precision hypothesis from accepted best while immutable grouped-layout candidate003 is evaluated separately."
-}

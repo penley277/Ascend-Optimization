@@ -1,2 +1,0 @@
-Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
-upsample_bilinear2d_2x_kernel,vector,1205.624146,16384,NA,7,1379283,1650,1650,

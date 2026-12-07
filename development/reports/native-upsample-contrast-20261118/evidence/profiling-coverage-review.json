@@ -1,7 +1,0 @@
-{
-  "source_sha256": "ff8ebf5847e5a78e43c79866847be7d00d71ebaecd75967d92214cd541f49d51",
-  "status": "profiling_coverage_limited",
-  "kind": "data_quality_review",
-  "reviewer": "Codex read-only",
-  "finding": "Current paired-ff8ebf58 candidate metric CSVs contain only block IDs16361..16383 (23 rows) out of16384 programs, with only16 valid values for several key fields. This is partial coverage, not a full-task average or count sum. Formal KGS result24/24 remains valid. Do not extrapolate aggregate counts, and do not present sample-mean ratios as whole-kernel improvement. The source-bound simulator observation has its own partial-window scope."
-}

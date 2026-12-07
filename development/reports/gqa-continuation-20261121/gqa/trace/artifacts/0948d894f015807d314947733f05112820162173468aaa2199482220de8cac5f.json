@@ -1,6 +1,0 @@
-{
-  "status": "awaiting_source_review",
-  "source_sha256": "ae3d45c03c34cf3a69f269e85141724cac4e569387ca2b116e1ae9efe00412ec",
-  "source": "/data/hanle/ascend-optimization/runs/gqa-continuation-20261121/gqa/workspace/candidate.py",
-  "reason": "设备操作前等待外部只读路径与地址边界审查；保持当前候选不变并返回"
-}

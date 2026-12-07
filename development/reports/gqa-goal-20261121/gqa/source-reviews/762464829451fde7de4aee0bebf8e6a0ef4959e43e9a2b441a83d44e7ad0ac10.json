@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "762464829451fde7de4aee0bebf8e6a0ef4959e43e9a2b441a83d44e7ad0ac10",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Reviewed entire diff and inherited source. Main attention kernel AST identical to retained006. Auxiliary Triton kernel maps(b,j,c) to original stridedV[b,j,c//D,c%D], boundsj<SKV,c<NKV*D, writes unique contiguous FP16 scratch[b,j,c]. Three-dimensional launch covers each valid element once; no masked channel is consumed. Cast explicitly BF16->FP32->FP16, matching original PV operand conversion. Host derives PV_SINGLE_F16 from original dtype before substitution, keeps tiling and passes scratch actual strides. Only BF16 noncausal SINGLE_KV uses scratch. All fallback branches, Q/K, FP32softmax and output ownership preserved. Host limited to empty allocation, metadata, launch; all data arithmetic Triton.",
-  "prediction_corrections": "Compiler lowering and official checker determine actual conversion/precision behavior; source equivalence alone does not certify compiled bitwise equality. Deletion of Vector V preparation and related sync is a prediction for actual IR and post replay. Total scratch-write overhead and original-input read are included; replicated main V reads remain. Keep full-call timing including allocation/extra launch; no stronger BF16 range claim beyond original contract. Model comments predict all related sync disappears; retain only actual observations in report."
-}

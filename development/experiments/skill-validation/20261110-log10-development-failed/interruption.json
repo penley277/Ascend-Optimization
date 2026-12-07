@@ -1,8 +1,0 @@
-{
-  "status": "invocation_ended_for_workflow_revision",
-  "pid": 3847805,
-  "starttime": "240413388",
-  "reason": "工具桥原先接受探测脚本，模型偏离目标；在全部设备预检结束后停止模型调用，修订工具范围后创建新开发运行",
-  "candidate_modified_by_codex": false,
-  "device_preflights_all_terminal": true
-}

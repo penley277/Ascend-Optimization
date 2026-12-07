@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "8340b189f22d8d2546f3a7a8a359782fbde3f1f0d40cf1c2f0673db10f089d83",
-  "reviewer": "Codex read-only review",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Full retained source and complete diff reviewed. Only two Triton tile loops changed. Host metadata/allocation and strict Triton copy/fill paths unchanged. Lookahead masks cover batch and spatial bounds; final lookahead fully masked, other=0. Running statistics and arithmetic order retained. Compiler scheduling and resource pressure require device verification.",
-  "findings": []
-}

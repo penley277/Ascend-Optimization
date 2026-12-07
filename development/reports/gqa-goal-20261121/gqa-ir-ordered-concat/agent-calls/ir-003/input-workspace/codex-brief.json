@@ -1,5 +1,0 @@
-{
-  "source_sha256": "e643746721391d655d976c1b1f19cbb7cde254ff7a7864aa08aaa03edb3286cc",
-  "author": "Codex",
-  "analysis": "IR002 CPU解析在第50行%14h报expected=afterSSAname。MLIR以数字开头的SSA名按纯数字标识解析，14后接h无效。请仅修复%14h的定义与引用，改为合法字母开头命名，其他计算IR、分块、常量、ABI逐字保持。IR002已逐行语义审查，当前无资源结论或真机结果。先修复这一语法点，交回CPU编译。历史UB与profiling独立保留，当前最佳006328.4468μs，017268.7718μs后重放在推进，图表随后更新。"
-}

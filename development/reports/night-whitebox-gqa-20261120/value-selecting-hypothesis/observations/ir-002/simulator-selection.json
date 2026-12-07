@@ -1,7 +1,0 @@
-{
-  "kernel": "_vsrb_inner1_kernel",
-  "observed_task_duration_us": {
-    "_vsrb_inner1_kernel": 275.6255
-  },
-  "selection": "largest accumulated AI-core task duration"
-}

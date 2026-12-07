@@ -1,5 +1,0 @@
-{
-  "method": "IR折叠二分尾步\n减少一次通用gather",
-  "story": "排序与二分写回优化 → 固定源码折叠已收敛尾步 → 目标用例继续提速",
-  "attribution": "Codex提供全部2049种插入秩的尾步等价证明；模拟器在对应sort_out kernel揭示向量／VGATHER热点和标量等待。模型读取成对profiling、正确kernel的热点与流水、实际TTIR及BCMLIR后登记并修改IR，保留秩0／1必要比较。实际generic gather从14降为13，完整真机评测、补测及ABBA分别验证结果；模拟器部分窗口与源码映射范围独立说明。"
-}

@@ -1,6 +1,0 @@
-{
-  "before": "8f22686e284fe1f255497012eb00ad30a537fb2b226e9669e510b1eda9acc8a4",
-  "after": "b60727183cc9c6bc1f00d89f3901f3bab6cb9d61e1cb38291067388f11708429",
-  "reason": "Expose the context action already advertised by task.json; returns existing frozen source-bound context, does not retrieve or introduce new knowledge.",
-  "arms": "shared bridge for both arms"
-}

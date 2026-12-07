@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "edf701a86432e001154d47585164de59f1e862bf07030228fcc2975289fa338d",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Reviewed full diff against retained006 and inherited all branches/dependencies. Only SINGLE_KV && PV_SINGLE_F16 relocates identicalV load/strides/channel-tail masks and FP16 cast afterQK/masking and before rowmax/softmax. Existingkv_mask is defined by prior K load whenever MASK_KV; otherwise all loads remain unmasked under originalmetadata proof. Convertedv16 defined on exactly the sameconstexpr path as its PVuse. All other paths keep originalV load/PV arithmetic. No M/N/grid/host changes, no new allocations/stages, originalQK/softmax/PV/output arithmetic preserved. Strict Triton operations only.",
-  "prediction_corrections": "Actual data-movement overlap and absence of009 leadingwait remain hypotheses until actualIR/post replay. Source placement alone certifies only requested order. Original006 binary and verified partial windows are preedit evidence; historical009/011-013 negatives inform hostanalysis. Independent015 resource failure has no throughput conclusion. Fullcall performance and all four fixed checks determine retention."
-}

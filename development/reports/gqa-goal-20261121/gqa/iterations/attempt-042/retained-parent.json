@@ -1,7 +1,0 @@
-{
-  "source_sha256": "89ddf96a0922c1f724e5ee07e7eecfe37aada52e35dd9625dd866e1b4635cb07",
-  "parent_source_sha256": "99e77cb819ea900a6ca6cebfacb26777879a756d7256abb7d15f736334445031",
-  "author": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/agent-calls/attempt-042",
-  "source_review_sha256": "a7e2e0dec7553d11aee8c4bd6add6893f456150a126d324b3f9fe674ad238460",
-  "status": "host_reviewed_candidate_pending_device_validation"
-}

@@ -1,3 +1,0 @@
-[2026-11-10-20:57:58.693] [INFO] [AscendProfiler_TracePreParser:97] Profiler logger initialized at: /data/hanle/ascend-optimization/runs/overnight-regions-20261110-v1/log10-regions/paired-after-cbb3-timing3/export_only_prof_dir/bm-ctyun-wq-zone1-d-910b4-64g-0-8_229711_20261110205757951_ascend_pt/logs/profiler_20261110205758_230362_TracePreParser.log
-[2026-11-10-20:57:58.693] [INFO] [AscendProfiler_TracePreParser:36] TracePreParser start.
-[2026-11-10-20:57:58.695] [INFO] [AscendProfiler_TracePreParser:50] TracePreParser finish.

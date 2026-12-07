@@ -1,2 +1,0 @@
-block_id,sub_block_id,aic_time(us),aic_total_cycles,aiv_time(us),aiv_total_cycles,aiv_ub_read_bw_vector(GB/s),aiv_ub_write_bw_vector(GB/s),aiv_ub_read_bw_scalar(GB/s),aiv_ub_write_bw_scalar(GB/s),
-0,vector0,NA,NA,1.688485,2786,0.141203,0.423608,0.008825,0.000000,

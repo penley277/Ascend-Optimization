@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "f41ba9a00775ec11f999f315df15a6062367937e1fcaa93b73de8ee301f72d1a",
-  "reviewer": "Codex read-only review",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Full source and delta reviewed. Device computation remains Triton including sort extension and segmented associative scan. Only scan recurrence and segment-head construction changed; bounded on-chip neighbor gather, sorted-key storage, output search, masks and host branches preserved. FP32 scan tree may change rounding and requires formal/special checks; independent-output Inf/NaN/large-value check remains mandatory. No test-conditioned computation or new imports.",
-  "findings": []
-}

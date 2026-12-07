@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "b6b10ceb10e3ddb41fa0c2b3d2aa581152197dff026316e2f8aa52c7cec240c0",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "核对相邻双块新循环：NPAIR=floor(N/(2B))，各pid按GRID遍历成对满块，主循环覆盖前NPAIR*2B且互斥；pid0从BASE_TAIL处理不足2B的掩码尾部，互斥完整。布局、数学dtype与已有平坦缓存未改；constexpr元数据未包含张量结果。全部目标设备操作为Triton。编译UB与精度仍待固定预检，源码中关于唯一瓶颈的推断仅视作假设。Codex只读审查，未改候选。"
-}

@@ -1,9 +1,0 @@
-{
-  "manifest": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/iterations/attempt-027/target-launch-snapshot/actual-ir/launch-snapshot/manifest.json",
-  "manifest_sha256": "1b80ab05b1ccdf84f0592fadfbe9e07ce2afcacbc52f3da9eab79e372a348a0b",
-  "preceding_real_launches": [
-    "_gqa_qk_stage_kernel",
-    "_gqa_softmax_vcast_kernel"
-  ],
-  "scope": "Real-device auxiliary stages produced snapshot inputs. Simulator replays only the selected attention launch; cache warmth from preceding stages is not reproduced."
-}

@@ -1,6 +1,0 @@
-{
-  "previous_source_sha256": "8d26894beb09753ab49092356135002494a7844b6292da8bdf9076ce6973e5a2",
-  "source_sha256": "2a98e3e0c1b1bf631f88c0d613b98d4532bb6273fccf4441291dda87fe749113",
-  "preserved_previous_source": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/iterations/attempt-028/workspace/candidate.py",
-  "reason": "Independentworker partition experiment fromaccepted019; qualifiednegative027/028staged branch remains immutable"
-}

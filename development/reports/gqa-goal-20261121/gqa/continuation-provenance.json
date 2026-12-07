@@ -1,7 +1,0 @@
-{
-  "source_sha256": "23d7322958578d08372dfd9f830f7dc251c4235aa34e7bacf8a3cacdcee90afc",
-  "scope": "Existing immutable source-bound four-case benchmark and paired/simulator observations reused; new candidates, evaluations and traces use a separate run. No repeated baseline capture.",
-  "parent_observation": "/data/hanle/ascend-optimization/runs/gqa-continuation-20261121/gqa/iterations/attempt-005",
-  "result_sha256": "718725e67cb8899038032f60a81706378bacffe9ab221e6df78e81decb1c5bc0",
-  "contract_sha256": "30323415a3ca3a313a4c31947b60d302fc9fc7251201ce18a32c17104a4cf858"
-}

@@ -1,9 +1,0 @@
-{
-  "returncode": 0,
-  "copied": {
-    "module.hivm.opt.mlir": 82717
-  },
-  "execution_matches": [
-    "kernel.o"
-  ]
-}

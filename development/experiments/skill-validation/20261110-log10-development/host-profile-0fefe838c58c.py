@@ -1,8 +1,0 @@
-import fcntl,hashlib,json,shutil,subprocess
-from pathlib import Path
-run=Path('/data/hanle/ascend-optimization/runs/log10-method-transfer-20261110-development-v2');output=Path('/data/hanle/ascend-optimization/runs/log10-method-transfer-20261110-development-v2/host-profile-0fefe838c58c.json')
-with Path('/data/hanle/ascend-optimization/runs/physical-card-7-campaign.lock').open("a") as lock:
- fcntl.flock(lock,fcntl.LOCK_EX)
- subprocess.run(['docker', 'exec', 'tle_yy', 'bash', '-c', 'source /usr/local/Ascend/cann-9.0.0/set_env.sh\nexport ASCEND_RT_VISIBLE_DEVICES=7\nexport OMP_NUM_THREADS=1\nexport PYTHONDONTWRITEBYTECODE=1\nexport TRITON_CACHE_DIR=/data/hanle/ascend-optimization/runs/log10-method-transfer-20261110-development-v2/attempts/0fefe838c58ceafa9c4c7ab856d9c0d9cdbd6bf4bdc2f14c4193358f899a0d72/triton-cache\nexec /usr/local/python3.11.15/bin/python3.11 /data/hanle/ascend-optimization/runs/.queued/log10-method-transfer-20261110/package-v23/tools/skill_validation/host_profile.py --source /data/hanle/ascend-optimization/runs/log10-method-transfer-20261110-development-v2/attempts/0fefe838c58ceafa9c4c7ab856d9c0d9cdbd6bf4bdc2f14c4193358f899a0d72/candidate.py --leaf /data/hanle/ascend-optimization/runs/independent-regression-20261109-v3/operators/log10_/supplementary-catalog --case log10_-timing-0 --case log10_-timing-3 --output /data/hanle/ascend-optimization/runs/log10-method-transfer-20261110-development-v2/host-profile-0fefe838c58c.json'],check=True)
-assert json.loads(output.read_bytes())["source_sha256"]=='0fefe838c58ceafa9c4c7ab856d9c0d9cdbd6bf4bdc2f14c4193358f899a0d72'
-shutil.copyfile(output,run/"workspace/host-profile.json")

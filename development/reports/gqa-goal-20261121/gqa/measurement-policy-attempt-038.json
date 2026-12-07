@@ -1,4 +1,0 @@
-{
-  "simulator_capture_minutes": 3,
-  "reason": "Source-order hypothesis needs several repeated tile chains; prior5-minute captures cover15-26 tiles. Shorter per-capture window reduces serial queue delay, retaining partial-window boundaries, normal clock validation and binary binding. Extend capture if insufficient relevant events. Search budget remains open."
-}

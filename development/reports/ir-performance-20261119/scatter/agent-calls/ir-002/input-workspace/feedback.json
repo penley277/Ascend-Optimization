@@ -1,5 +1,0 @@
-{
-  "retained_parent": "Original IR full18/18;1.281927461ms; source a27f40a227126 unchanged",
-  "old_ir001": "Not device evaluated; old decision used sort_key simulator while changing sort_out. Preserve its limited attribution; fresh call must read actual sort_out evidence.",
-  "mandatory": "Full18-case,both21-case supplements and segment independence3/3; stable gain must beat current original IR and historical best1.282337ms."
-}

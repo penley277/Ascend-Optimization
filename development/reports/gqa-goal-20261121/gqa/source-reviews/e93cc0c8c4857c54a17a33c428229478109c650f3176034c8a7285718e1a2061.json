@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "e93cc0c8c4857c54a17a33c428229478109c650f3176034c8a7285718e1a2061",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Reviewed complete grouped-query-row candidate against accepted parent. PACKED uses metadata only: noncausal, D==BD<=128, contiguous head/channel strides, BH divisor of G and BM, S divisible by SL=BM/BH. Grid (S/SL,B*NKV*(G/BH)); hsub=pbh%(G/BH), kvh=(pbh//(G/BH))%NKV, b=pbh//((G/BH)*NKV). This bijectively covers every (b,s,hq,d), with 3D Q load and inverse output reshape. S and D exact-tile predicates prove unmasked access. K/V offsets use same grouped KV head; online softmax and two PV expressions unchanged. Other metadata follows original masked fallback and causal path. All host branches/imports/dependencies reviewed; host only allocation/metadata/launch.",
-  "prediction_corrections": "Logical byte-contiguous head segments and row ordering are established by addresses. Actual DMA coalescing, buffers, timing and hardware numeric effects require compilation and fixed four-case checks. Logical program count512 and per-program three dots retained for target; K/V traffic reduction remains unclaimed."
-}

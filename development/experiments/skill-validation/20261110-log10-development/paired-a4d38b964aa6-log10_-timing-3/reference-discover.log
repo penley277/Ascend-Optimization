@@ -1,7 +1,0 @@
-[2026-11-10 11:25:19] [WARNING] [3889329] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-10 11:25:19] [WARNING] [3889329] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-10 11:25:19] [WARNING] [3889329] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
-[2026-11-10 11:25:19] [INFO] [3889490] profiler.py: Start parsing profiling data in sync mode at: /root/export_only_prof_dir/bm-ctyun-wq-zone1-d-910b4-64g-0-8_3889329_20261110112519335_ascend_pt
-|/-[2026-11-10 11:25:22] [INFO] [3889502] profiler.py: CANN profiling data parsed in a total time of 0:00:02.040728
-[2026-11-10 11:25:22] [INFO] [3889490] profiler.py: All profiling data parsed in a total time of 0:00:02.612632
-{"side": "reference", "kernels": ["aclnnLog10_LogAiCore_Log"]}

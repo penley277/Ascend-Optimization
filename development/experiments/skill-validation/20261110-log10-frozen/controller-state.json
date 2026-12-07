@@ -1,9 +1,0 @@
-{
-  "status": "completed",
-  "started_at": "2026-11-10T07:44:24.483147+00:00",
-  "resumed_at": "2026-11-10T08:55:59.919385+00:00",
-  "returncode": 0,
-  "outcome": "accepted",
-  "completed_at": "2026-11-10T08:57:40.307425+00:00",
-  "summary": "summary.json"
-}

@@ -1,9 +1,0 @@
-{
-  "source_sha256": "19f7fb238946cb9006286d4d222425d07c4ea9fc38a7d4ff85c71c72c49c584a",
-  "author": "Codex",
-  "requested_mechanism": "固定063源码与QK前瞻，只把当前二维VDIV归一化改成逐行原生FP32 VREC加广播VMUL，保持原FP32分母归约、Cube、host及交接。暂不加入Newton，沿原四项精度验收。",
-  "analysis": "当前063后端仍有vdiv_2d_float，模拟器每Vector核VDIV计数26；历史059原生VREC ir003同环境0.948955%收益已完整验收，但并未推进历史最佳。当前目标是当前流水上的增量收益。063布局：分母%56为180224起64x1xf32，归一化acc/output为81920起64x128xf32；原VDIV临时区114688起512xf32，与刚完成归约的概率缓冲重用。可研究分母原地VREC或使用该死概率区保存64个倒数，再为广播VMUL保留不重叠临时区；由你核对原生模板的别名/临时空间要求并选择实现。只删确属死操作数，保留必要Vector与跨流水屏障；保持归约位置、提前QK和所有事件。库私有声明参考实际编译历史原生VREC与VMUL ABI，完整公开签名不变。模型必须实际读取frozen.py、context.json、profiling.json、hotspots.json、timeline.json和当前target.hivm.mlir后先decision再Edit。",
-  "profiling_supported": "Current kernel150.383011us, global2048MMAD/54MiBGMtoL1/48MiBL0CtoGM; totals alone do not prove normalization critical path.",
-  "simulator_increment": "Current VDIV location/count and ordering permit targeted normalization intervention; verify VREC/noVDIV in post replay. End-to-end improvement remains experimental.",
-  "historical_limits": "PriorVREC increases mere but passed originalchecker; FP16 handoff limits persist. Do not change scale, thresholds, seed, math outside normalization or add output postprocessing."
-}

@@ -1,4 +1,0 @@
-{"stage": "before", "values": {"autograd_profiler_enabled": false, "syscnt_enabled": true, "profile_path_present": false}}
-{"stage": "inside", "values": {"autograd_profiler_enabled": true, "syscnt_enabled": true, "profile_path_present": true}}
-[2026-11-11 19:43:30] [WARNING] [1061594] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
-{"stage": "after", "values": {"autograd_profiler_enabled": false, "syscnt_enabled": true, "profile_path_present": true}}

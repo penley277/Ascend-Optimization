@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "247091f353b9877d40603d725176b8b1d2418e828d4129da85c413e7f533f524",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Kernel AST and host ABI unchanged. Only D<=128 launch block now chooses64 for causal and128 for noncausal; same metadata parameter drives original IS_CAUSAL. Device arithmetic, strides, masks and fresh output unchanged."
-}

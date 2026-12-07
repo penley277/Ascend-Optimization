@@ -1,9 +1,0 @@
-{
-  "returncode": 0,
-  "captured": {
-    "module.hivm.opt.mlir": 69979
-  },
-  "execution_matches": true,
-  "binary_sha256": "942bc05d7cea6c0c6b05a58c72e6258a85277e4705f3de6043c4582d87f48e17",
-  "expected_binary_sha256": "942bc05d7cea6c0c6b05a58c72e6258a85277e4705f3de6043c4582d87f48e17"
-}

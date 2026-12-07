@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "b7e04e6446a9d71c1d63346913e171747a07816f986afd8c0d409ab2673e6458",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Composition of reviewed042 loop scheduling with038 earlyPV arithmetic. Full AST matches042 after reversing only independent statement ordering. Host/generic paths unchanged."
-}
