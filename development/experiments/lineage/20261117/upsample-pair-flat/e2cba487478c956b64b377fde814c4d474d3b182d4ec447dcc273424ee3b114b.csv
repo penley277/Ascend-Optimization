@@ -1,2 +1,0 @@
-Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
-_blk2x_kernel,vector,220.424408,1152,NA,7,50814,1650,1650,

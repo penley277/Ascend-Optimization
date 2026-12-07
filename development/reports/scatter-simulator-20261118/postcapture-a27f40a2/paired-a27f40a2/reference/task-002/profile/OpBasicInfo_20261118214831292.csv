@@ -1,2 +1,0 @@
-Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
-TensorMove_5c5e58e043224cccf51a06108010ae13_high_performance__kernel0,vector,16.380327,40,NA,7,2493870,1650,1650,

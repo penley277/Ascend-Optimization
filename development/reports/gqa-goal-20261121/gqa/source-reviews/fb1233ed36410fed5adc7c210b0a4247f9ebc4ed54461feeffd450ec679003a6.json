@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "fb1233ed36410fed5adc7c210b0a4247f9ebc4ed54461feeffd450ec679003a6",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Reviewed complete candidate against accepted parent. Only new computation is BF16 V-dtype metadata-selected single fp16 probability/value PV dot with fp32 accumulation. Original BF16 QK and fp32 softmax, grid, shapes/strides, row ownership, masks, causal rules, imports and all non-BF16 paths retained. Host only metadata/allocation/launch. Both fixed BF16 cases have contract value_range[-1,1]. Approximate intermediate conversion is explicit and original official checker remains unchanged.",
-  "prediction_corrections": "Probability rounding/underflow, tiny BF16 V conversion and changed dot accumulation require the unchanged official small-value/cancellation/normal checks. This research candidate uses the fixed contract range; BF16 values beyond fp16 range are outside the claimed range. Profile waiting supports a transfer hypothesis while whole-call cause remains to be tested. Predicted two dots and256KiB/program remain predictions until actual IR/counters."
-}

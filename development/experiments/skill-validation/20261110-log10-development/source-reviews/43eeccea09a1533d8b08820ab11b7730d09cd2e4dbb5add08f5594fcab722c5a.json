@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "43eeccea09a1533d8b08820ab11b7730d09cd2e4dbb5add08f5594fcab722c5a",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "核对第19次调用成功Edit：相对5f候选仅将模块级NaN/负Inf改为设备向量的int32位模式再bitcast，附带说明修订；所有设备计算仍为Triton。0x7fc00000与0xff800000对应静默NaN和负Inf，零向量来源xi&0无额外访存；原多项式、特殊值覆盖顺序、满块/尾块边界、布局与动态地址/stream均未改变。精度、次正规数及UB使用由固定预检核验；编译错误修复不等于数学候选已达标。"
-}

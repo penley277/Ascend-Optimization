@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "1aad532b54b1f9c08d4603a5b02f53dfda42115020742a374f88242eaa5771f2",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only PART_TILES PV result cast FP32->FP16->FP32. BF16 operands, FP32 dot accumulation, denominator, division, all other branches and host unchanged. Same known037 risk: aligned inputs within[-1,1] can overflowFP16 PV sum. Model claim contract-inaccessible is false for general bounded inputs; uniform seed-fixed originalfour decides only frozen research contract. No full-range robustness claim. BF16 p means bound uses sum(p_bf), not exact sum(p); cancellation and extra rounding preserved. No new diagnostic needed: known risk already registered in037."
-}

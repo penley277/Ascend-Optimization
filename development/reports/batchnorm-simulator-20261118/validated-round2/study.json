@@ -1,7 +1,0 @@
-{
-  "operator": "batch_norm_with_update_functional",
-  "source_sha256": "ca3ff529fa06e3a4c799037311aad9c3f3edaf3179fba26a2646705a0fd1ccef",
-  "target_case": "batch_norm_with_update_functional-timing-0",
-  "origin": "/data/hanle/ascend-optimization/Ascend-Optimization/operators/batch_norm_with_update_functional",
-  "service_ownership": "borrowed campaign service; do not terminate from this run"
-}

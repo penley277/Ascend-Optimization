@@ -1,6 +1,0 @@
-{
-  "model": "deepseek-flash",
-  "effort": "low",
-  "thinking_tokens": 4096,
-  "max_output_tokens": 16384
-}

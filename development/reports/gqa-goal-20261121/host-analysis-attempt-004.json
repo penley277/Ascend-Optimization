@@ -1,6 +1,0 @@
-{
-  "source_sha256": "23d7322958578d08372dfd9f830f7dc251c4235aa34e7bacf8a3cacdcee90afc",
-  "author": "Codex",
-  "evidence_mode": "profiling-source-ir",
-  "analysis": "本轮从已验收23d73229、472.46045μs独立出发；003共享KV头query布局候选正在不可变目录评测，该分支尚未保留。本轮仅验证一种新的PV中间精度组织，分块和行组织保持原版。Codex重新核对原官方四项合同：输入范围全部[-1,1]，case4/7输入输出BF16、case1/2为FP16。case4现有BF16候选mean_diff约7.36e-8，CANN约4.97e-5；候选small_value_error_count为0，CANN509951，原CPU基准532999；这些是精度空间的线索，原checker所有条件继续保持。profiling中CANN的L0C→GM总量98304KiB、当前196608KiB，支持调查多余PV搬出。新假设：仅BF16路径把概率转FP16，并把V从BF16转FP16，用一次FP16×FP16、FP32累加的PV dot；QK仍保留原BF16输入与FP32 softmax，FP16原路径保持两项残差。BF16的7位尾数V在多数[-1,1]量级可精确转FP16；很小V会发生次正规舍入，概率转FP16也有误差，两项误差须由原四项完整checker（含small_value/cancellation判定）实测，禁止声称精确等价。该候选按原合同值域研究，BF16全指数范围能力作为范围限制记录；host仅用dtype元数据选路，设备无按输入值选分支。单项FP16概率比单项BF16概率精度更高，历史单项BF16的失败与本方案分别判断。当前保留版两次PV是内部精度实现选择，验收始终采用原checker与阈值；如单次FP16 PV失败，保存完整反馈后再研究误差来源或下一机制，禁止改golden、阈值、seed或输入。目标每KV块3个matmul降为2个、L0C→GM384→约256KiB/program；没有join/广播复制的2N拼接缓冲。实际性能由完整调用、后profiling和模拟器双分析重放验证。profiling与源码/IR足以提出本机制，本轮无需新增模拟器输入；宿主保留历史模拟器知识。本轮请实施这一新机制，避免只恢复旧版后交接。"
-}

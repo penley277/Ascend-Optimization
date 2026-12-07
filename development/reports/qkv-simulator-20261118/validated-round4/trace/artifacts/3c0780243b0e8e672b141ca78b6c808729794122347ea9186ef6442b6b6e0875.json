@@ -1,6 +1,0 @@
-{
-  "status": "awaiting_source_review",
-  "source_sha256": "4bfa839d0c2080b254448cb65893118179bba2c84cff17c2eaacb9984a977eaa",
-  "source": "/data/hanle/ascend-optimization/runs/qkv-simulator-20261118/workspace/candidate.py",
-  "reason": "设备操作前等待外部只读路径与地址边界审查；保持当前候选不变并返回"
-}

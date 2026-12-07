@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "76b83aeff855fb3e3057dc8ed2ae1981374b6e3a6b8a1e9191187e7113799afd",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only metadata conditional launch option dictionary. Original kernels byte/AST unchanged; generic launch kwargs remain original values.",
-  "selected_layer": "compiler_option",
-  "manual_ir_edits": 0
-}

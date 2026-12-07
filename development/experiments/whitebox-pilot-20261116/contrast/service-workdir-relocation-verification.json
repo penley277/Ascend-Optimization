@@ -1,8 +1,0 @@
-{
-  "status": "healthy_after_initial_40_second_probe_window",
-  "checked_at": "2026-11-16T13:04:19.032513+00:00",
-  "container_pid": 3105379,
-  "host_pid": 3105338,
-  "workdir": "/data/hanle/ascend-optimization/runs/night-research-20261116",
-  "timing_unchanged": true
-}

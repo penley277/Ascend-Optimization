@@ -1,7 +1,0 @@
-{
-  "source_sha256": "2a98e3e0c1b1bf631f88c0d613b98d4532bb6273fccf4441291dda87fe749113",
-  "author": "Codex",
-  "evidence_mode": "profiling-source-ir",
-  "analysis": "保留019的profiling每program Cube5.173333μs、Vector12.635757μs、Cube跨核等待31.411662μs，实际IR在query循环内依次QK、softmax、PV、输出归一化。既有018只改num_stages1→2，无新增目标收益。实际安装的Ascend Triton compiler.py在ttir_to_linalg中支持独立enable_dynamic_cv_pipeline：开启后调用ascend.passes.ttir.add_dynamic_cv_pipeline(pm, compile_on_910_95)。该选项默认false，属于不同于auto-multi-buffer的编译调度入口；具体SDK源码片段及哈希写入compiler-pipeline-evidence.txt。本轮仅检验此现有编译能力能否改变C/V串行交接，保持算术、分块、输出布局、num_stages1及其他选项。实际pass可能无适用变换、增加资源或编译失败，性能按原四项与后双分析确定。此为编译选项实验，保持与模型手改BCMLIR的研究身份区分。当前假设由聚合等待、循环IR与真实编译入口提出，宿主历史模拟器知识保留，后续仍模拟器重放。",
-  "requested_mechanism": "From accepted019, one compiler-option experiment only: on existingPERSIST_KV path enable the real backend keyword enable_dynamic_cv_pipeline=True; on othermetadata paths leave False/default. AllJITfunction AST, math/guards, HG2, grid128, M128/N256, contiguousoutputallocation, num_stages1, num_warps1 and othercompileroptions unchanged. No sourcepipeline rewrite, multibuffer/stage additions, IR patch, extraallocation or feature combinations. Read compiler-pipeline-evidence.txt plus currentprofiling/TTIR/BCMLIR, recorddecision before hostlaunch edit. Existing backend calls add_dynamic_cv_pipeline during ttir_to_linalg; compile feasibility and realized lowering must be observed. Originalfour officialchecker/fullcall and postprofile/sim apply. Label host_compiler_option, separate from manualIR."
-}

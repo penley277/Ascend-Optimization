@@ -1,3 +1,0 @@
-[2026-11-18-11:28:23.739] [INFO] [AscendProfiler_CANNExportParser:97] Profiler logger initialized at: /data/hanle/ascend-optimization/runs/native-upsample-contrast-20261118/profile_results_1794972495186/bm-ctyun-wq-zone1-d-910b4-64g-0-8_1172936_20261118112822268_ascend_pt/logs/profiler_20261118112823_1176444_CANNExportParser.log
-[2026-11-18-11:28:23.739] [INFO] [AscendProfiler_CANNExportParser:51] CANNExportParser start.
-[2026-11-18-11:28:29.773] [INFO] [AscendProfiler_CANNExportParser:79] CANNExportParser finish.

@@ -26,12 +26,10 @@ it never rebinds an old score to new bytes.
 
 ## Development layer
 
-Reusable maintenance, research, trace, and audit tools live in `development/tools/`.
-Tests stay in `development/tests/`. Generated reports, frozen experiments, and
-pinned upstream trees have separate homes and are not runtime dependencies.
+Reusable maintenance, backend, and operator-support tools live in `development/tools/`.
+Tests stay in `development/tests/`. Pinned upstream trees have a separate home and
+are not runtime dependencies.
 
 The root README is a navigator; package docs serve users; the developer guide serves
-maintainers. Detailed histories belong in reports, not current landing pages/rules.
-Completed generators are preserved in `development/presentation_archive/` with
-exact hashes and a relocation map. Final presentation documents stay in their report
-workspace. Current hardware workbooks live in `development/data/` under English names.
+maintainers. Detailed histories belong in repository history, not current landing
+pages/rules. Current hardware workbooks live in `development/data/` under English names.

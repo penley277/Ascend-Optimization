@@ -1,4 +1,0 @@
-{
-  "status": "requires_attention",
-  "error": "RuntimeError: verify-host 返回 1"
-}

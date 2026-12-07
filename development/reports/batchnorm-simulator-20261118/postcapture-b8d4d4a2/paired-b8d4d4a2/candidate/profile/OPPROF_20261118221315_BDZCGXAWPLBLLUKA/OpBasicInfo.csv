@@ -1,2 +1,0 @@
-Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
-batch_norm_with_update_kernel,vector,47.360947,64,NA,7,2556616,1650,1650,

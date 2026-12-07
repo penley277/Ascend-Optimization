@@ -1,6 +1,0 @@
-{
-  "previous_workspace_sha256": "3a181301d0242a0f097da8f547fbcf5749e7edb19b4c8d86cbe0eebc5cd43fe0",
-  "restored_source_sha256": "98c755709dd428d0955bfc11a666b679f5afdc412ecb441e1c094568a3805661",
-  "restored_from": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/agent-calls/attempt-059/output-source.py",
-  "reason": "Nextsourceexperimentfromqualified059best; nativeIRbranches remain independent immutable snapshots."
-}

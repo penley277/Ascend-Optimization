@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "cdd8492b689109660d46311881526ace6b015be9128cca8989f6823bf93521f0",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "OnlyPART_TILES nativeCANNlibdevice.reciprocal(FP32l_new), thenFP32acc*inv; oneinstalledTritonimport. Restoredtwoexpressions/import yield fullnormalizedAST equalitywith057. Allotherbranches/hostunchanged. InstalledTritonCANNlibdevice.py declarespureextern FP32__hmf_recipf. Noexternalreferencecompute/customop. Actualbackend lowering andinstructioncount remaincompile/postquestions. Approximate reciprocal plusFP32multiplication maychangerounding. Model1e-7..1e-6 estimateis unverified prediction, notaccuracyguarantee. Originalfourfixedcheckers decide. KnownPVFP16scope persists."
-}

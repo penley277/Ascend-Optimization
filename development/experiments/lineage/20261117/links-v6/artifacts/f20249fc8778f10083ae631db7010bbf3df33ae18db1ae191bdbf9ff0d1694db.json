@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "b2a52734c43225ac6d9e3753ec2920af5814f5ced6e2891029b640ce9d0ca071",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "只读对比e62c：Triton核、布局与计划全部保留；当前data_ptr仅查询一次，用同一实际地址的对齐类查键并作为热路径整数指针。缓存键含dtype/shape/stride/device，冷启动先成功普通JIT才登记编译产物；CPU或不兼容输入不能直接命中NPU计划。普通JIT、活动钩子和降级分支仍传Tensor。未缓存地址、张量结果或stream；全部设备计算仍为Triton产物，等待补测及正式性能确认。"
-}

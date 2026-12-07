@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "bb60b0354359739f69652d32765ee2aa2fcb88edaf8f23477028415820b13531",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Same source row mapping; only address arithmetic changed. No new datatype, matmul, host cache or layout change. Compiler UB/dma effects unproven."
-}

@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "2ffb6f6125d0b2ea3a06593661b9bba034a3df04040ec4610de4b0a982aaab9f",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "20metadata-selectedpersistentworkers partition Ttiles by floor(pid*T/P)..floor((pid+1)*T/P). OuterKVgroup loop covers g_lo..g_hi; each group loads K/V once, inner loop uses intersection t0..t1. Completeuniqueownership proven for case4 65536rows andcase7 8192rows. Per-tile AST fromoffs_m throughoutputstore matches019; sameBF16/FP16 operands, FP32softmax andPVpostdivision. Generalfallback body AST matches019. Host freshallocatesoutput, passesmetadata and launches only. No externalcompute/caches/data-dependentdispatch.",
-  "prediction_corrections": "Case4 exactKVgroup visits48, not approximate51; GMtoL1 projected54MiB includingQ andP, not6.5MBtotal. Cubehardware20 is deviceprofile-specific tuning. Waveutilization remains hypothesis until fullcall/profiling, simulator partialwindows alone do not establish device scheduling. Nestedruntime loop lowering/resource usage still require actualcompile.",
-  "validation_scope": "Originalfour officialcase1/2/4/7, unchanged checker/golden/timing; no new operatorcases. Postprofiling/simulator binding required. Numericalexpressions unchanged but realcompiled resultstillchecked."
-}

@@ -1,8 +1,0 @@
-{
-  "source_sha256": "b8d4d4a2c07dabfc308e94412d0b5c219eb56ee4c7dc5358016e0eb2782b2f56",
-  "candidate_sha256": "86578fe59dd0a96a9b597be1e42e1ef83fdef9a7eabda3f5924259da09b222f2",
-  "npu_initialized": false,
-  "status": "native_parse_failed",
-  "error": "RuntimeError: Parse MLIR file failed.",
-  "traceback": "Traceback (most recent call last):\n  File \"/data/hanle/ascend-optimization/runs/midday-whitebox-20261120/batchnorm/agent-calls/ir-007/native-parse-review.py\", line 14, in <module>\n    module=ir.parse_mlir_module(str(f),c)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: Parse MLIR file failed.\n"
-}

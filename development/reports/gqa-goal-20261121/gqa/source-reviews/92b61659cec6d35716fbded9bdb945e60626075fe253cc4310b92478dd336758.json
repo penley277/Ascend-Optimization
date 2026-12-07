@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "92b61659cec6d35716fbded9bdb945e60626075fe253cc4310b92478dd336758",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Reviewed full candidate and constexpr relationships. PREFETCH_V=SINGLE_KV and PV_SINGLE_F16. SINGLE_KV implies noncausal andSKV==BN, proving one loop iteration atn0=0. Early V uses identical base/stride/d/channel/tail masks as original first KV tile, casts to samefp16 and feeds unchanged PV. SINGLE_KV+PV_SINGLE_F16 implies PREFETCH_V, so v16 is defined where used. Other paths load originalv and preserve dot/softmax/output expressions. Grid,M/N,exact-tile guards,ownership,allocation/dependency imports unchanged; host only metadata/launch/allocation.",
-  "prediction_corrections": "Source ordering requests early V; compiler may reschedule it or change allocation/lifetime. Original four checks determine acceptance. Simulator durations are independent partial-window observations. Required model IR level is TTIR for this source scheduling experiment; actual model TTIR and simulator preedit reads verified. Host analysis wording on BCMLIR ordering was inferred from the current source/TTIR; separate host BCMLIR inspection occurred after the model edit and confirmed late V. That inspection is post-analysis, not preedit model evidence. Actual layer is Triton source/metadata."
-}

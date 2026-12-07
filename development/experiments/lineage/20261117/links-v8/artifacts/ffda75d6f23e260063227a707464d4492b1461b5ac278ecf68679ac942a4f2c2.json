@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "8600ce07031842c6bed467ea5ebe1f0a66d265e864b171e4176c1f0b6b318324",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "根据第23次成功Edit记录，相对696候选仅移除_log10_math显式FP32转换及更新说明；所有目标计算仍为Triton，未变更地址、满块/尾块覆盖、宿主计划、当前指针与stream或ABI。FP16/BF16精度和后端实际类型须由预检与实际IR确认；源表达式移除转换不等于设备已改变计算位宽，不能从dtype耗时相近断言算术限制。尚未给本SHA赋予任何正式成绩。"
-}

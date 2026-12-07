@@ -1,7 +1,0 @@
-{
-  "kind": "verified_retained_best",
-  "prior_best_source_provided": true,
-  "source_sha256": "6e7fed2de3d73b4174300829abb9f07e46b7f3372fb0904a6e79a1e52a7f32c3",
-  "origin": "/data/hanle/ascend-optimization/runs/native-upsample-contrast-20261118/with-simulator/agent-calls/round-06/output-source.py",
-  "display_round": 2
-}

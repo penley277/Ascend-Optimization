@@ -1,3 +1,0 @@
-/data/hanle/ascend-optimization/Ascend-Optimization/tools/skill_validation/check_offset.py:27: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
-  selected = torch.zeros_like(base, dtype=torch.bool)
-{"passed": 3, "total": 9}

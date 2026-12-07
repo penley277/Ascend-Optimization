@@ -1,5 +1,0 @@
-{
-  "starting_source_sha256": "deca261ad3eda887d323ce2d25bfc31c7e8625d637efd446382424580a04b3b9",
-  "reason": "Repair failed numerical boundary case in the existing exploration; no qualified candidate yet.",
-  "kept_best": "0dd84ef70edfedb4836fa3f37dff8000406c89ff997dd82a7f0a32f79a3bca77"
-}

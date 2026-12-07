@@ -1,6 +1,0 @@
-{
-  "previous_workspace_source_sha256": "d2f823326191f1a4d7af6d2e37f969c13b40839322f2b241204dee6ee392e6e7",
-  "restored_source_sha256": "beeb2335d99a34262701b9023d62b816f7621381eaada3500506d6dde805f9f4",
-  "source": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/agent-calls/attempt-017/output-source.py",
-  "reason": "Independent2queryheads/program occupancyexperiment fromretained017;018multibuffer option branch remainsimmutable."
-}

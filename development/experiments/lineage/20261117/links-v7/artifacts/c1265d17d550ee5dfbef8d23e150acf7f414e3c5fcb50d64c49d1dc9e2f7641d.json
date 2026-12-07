@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "69699663ecc7df419565d9d157d7f872ffaf2b89f98730f059ecad173a1aa81a",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "逐路径只读审查：数学恢复为已验证的FP32 tl.log换底；连续小输入单块，较大输入8192相邻成对、最多40program、轮次constexpr；非连续寻址与宿主当前设备/地址/stream缓存边界保持。主循环现由floor(N/B)满块数推导，2*grid*rounds<=floor(N/B)，无掩码访问界限安全；剩余ceil(N/B)-2*grid*rounds<=2*grid，每program两个掩码块互斥补齐，含不满尾块。接口完整保留n及constexpr槽位，未导入外部计算后端。未继承历史收益，UB、各dtype和实际性能交由当前SHA预检及一次正式评测核验。"
-}

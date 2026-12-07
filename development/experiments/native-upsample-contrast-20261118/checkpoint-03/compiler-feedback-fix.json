@@ -1,8 +1,0 @@
-{
-  "changed_at": "2026-11-18T04:11:51.494125+00:00",
-  "tool": "contrast_next_call.py",
-  "sha256": "8cf911a147f7cbc674519d20299a1b6cb4be0db755d0be45be1cb3df947bef3e",
-  "change": "Return original compiler error lines and full compiler log to subsequent model calls in both arms; previous preflight tail may omit earliest diagnostic. No candidate implementation hint. Applies from no-simulator round06 and with-simulator round04.",
-  "failed_ir": "Also return TTIR from exact failed compiler-cache path in original log, only inside current source attempt. Marked failed intermediate, not executed IR. Both arms.",
-  "review_feedback": "Return existing source-bound Codex read-only path review to both arms; correctness/interface warnings explicitly attributed to Codex, not simulator."
-}

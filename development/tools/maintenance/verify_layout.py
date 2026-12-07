@@ -14,7 +14,11 @@ def main():
  if os.name=='nt':r=Path(chr(92)*2+'?'+chr(92)+str(r))
  mapping=json.loads((r/'development/manifests/three-part-migration-20261111.json').read_bytes())
  tracked=set(subprocess.check_output(['git','-C',str(a.repository.resolve()),'ls-files','-z']).decode('utf8').split(chr(0)))
+ omitted=('development/experiments/','development/reports/','development/presentation_archive/')
+ omitted_files=0
  for item in mapping['immutable_files']:
+  if item['new'].startswith(omitted) and not (r/item['new']).is_file():
+   omitted_files+=1;continue
   assert item['new'] in tracked,'frozen file is not tracked: '+item['new']
   assert sha(r/item['new'])==item['sha256'],item['new']
  index=json.loads((r/'operators/index.json').read_bytes());assert index['accepted']==26
@@ -45,6 +49,7 @@ def main():
     assert 'development/tools/' not in node.value and 'development/experiments/' not in node.value,path
  result=dict(status='passed',immutable_files=len(mapping['immutable_files']),delivery_artifacts=count,
   operators=len(index['rows']),main_total=30,accepted=26,public_python_files=len(public_files),historically_unavailable=missing,
+  omitted_result_files=omitted_files,
   note='Static boundary checks and isolated execution are recorded separately; missing historical originals remain missing.')
  a.output.parent.mkdir(parents=True,exist_ok=True);assert not a.output.exists()
  a.output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf8')

@@ -1,7 +1,0 @@
-{
-  "status": "completed",
-  "side": "candidate",
-  "spec_sha256": "23ca3b3ac1d78847b0521814b71898c7980e3a0b7bdb08e0ae5e32c0ef688f84",
-  "expected_kernel": "_gqa_fwd_kernel_mix_aic",
-  "groups": "Roofline"
-}

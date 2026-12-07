@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "fd25f875c334f929efa8d0fab381344dfcdb901989c12b113e6ede30e537eda3",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only PART_TILES row pointer mapping changes. All other normalized module AST unchanged, arithmetic assignments identical, no new dependency or compute API. Host source review and original-case coordinate coverage in agent-calls/attempt-049/host-review.json; actual lowering and numerical precision require originalfour validation."
-}

@@ -1,8 +1,0 @@
-{
-  "source_sha256": "c7de9e3207733ddffca530e3a1650576d5dd940caa608fdab4af1ef53736fba4",
-  "evidence_mode": "performance",
-  "editable_ir_stage": "hivm",
-  "parent_invocation": "attempt-038",
-  "observation_source_sha256": "c7de9e3207733ddffca530e3a1650576d5dd940caa608fdab4af1ef53736fba4",
-  "scope": "Fixed retained038 source and original four cases. Current038 simulator partial windows; exported original HIVM recompiles to identical execution. Host045 is a separate pending branch."
-}

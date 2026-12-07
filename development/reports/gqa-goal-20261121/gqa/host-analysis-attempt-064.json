@@ -1,6 +1,0 @@
-{
-  "source_sha256": "19f7fb238946cb9006286d4d222425d07c4ea9fc38a7d4ff85c71c72c49c584a",
-  "author": "Codex",
-  "analysis": "063连续QK前瞻已通过原四项及后双分析，146.0561us，kernel150.383011us。profiling总MMAD2048、54MiBGMtoL1、48MiBL0CtoGM保持；模拟器确认nextQK在currentPV之前，但每128query行仍有QK/softmax/PV/归一化交接。研究增大M把目标512tile减为256，在当前BF16PV输入、FP16QK/PV结果、无公共偏移、连续前瞻和stages2的新缓冲组合下减少每tile同步次数。旧053在早期FP16PV输入、FP32PV结果结构中M256提前sum仍UB197120B超过196608B，已失败；当前移除V转换且窄化PV结果，资源图改变，具体峰值必须真实编译核对。保留旧失败，首次只改tiling及PART准入，不混入sum重排、IR或精度变化。较大M可能让QK前瞻活跃缓冲更贵、UB/L0C超限或负载不均；失败如实保留。",
-  "requested_mechanism": "OnlytryM256on063: inhostselectBLOCK_M=256onlywhen noncausal BF16 value, BLOCK_D==D==128, BLOCK_N==SKV==256, S%256==0, preservingallothermetadata paths. ExtendPART_TILES eligibility from BLOCK_M==128 to BLOCK_M in(128,256). Keepkernel/helper AST,allmath,FP16handoffs,BF16PV,FP32sum/division,NoOffguard,one-tileQKlookahead,20workers,num_stages2,cache and outputallocation unchanged. The metadata and cache keys alreadyincludeBLOCK_M; auditallfastpaths. Exactgroup/tilecoverageandnoextratailQK shouldhold via NB_M. Recordcost/resourceunknowns; nofallbackchangeoradditionalmechanismifcompilefails. Readcurrentprofiling,source/IRandboundcurrent simulator beforedecision; futureM256IRrepairwouldbeaseparatebranch."
-}

@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "98c755709dd428d0955bfc11a666b679f5afdc412ecb441e1c094568a3805661",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Onlyhost kernel.run num_stages=2ifPART_TILESelse1; completekernelAST unchanged;PART_TILES alreadyinhostcachekey,derivedstageuniquelydetermined;hostlaunchABI unchanged. Newcombination on057; old018/035failedperformance retained. Compilerautobuffering flagand actualschedule toverify; no numerical source changes."
-}

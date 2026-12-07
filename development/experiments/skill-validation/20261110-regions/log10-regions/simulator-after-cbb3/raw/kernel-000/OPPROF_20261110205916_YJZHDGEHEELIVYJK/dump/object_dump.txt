@@ -1,2 +1,0 @@
-/data/hanle/ascend-optimization/runs/overnight-regions-20261110-v1/log10-regions/simulator-after-cbb3/raw/kernel-000/OPPROF_20261110205916_YJZHDGEHEELIVYJK/device0/_log10_stream/0/dump
-_log10_stream

@@ -1,5 +1,0 @@
-{
-  "source_sha256": "2a98e3e0c1b1bf631f88c0d613b98d4532bb6273fccf4441291dda87fe749113",
-  "author": "Codex",
-  "analysis": "从当前完整保留019的真实case4 BCMLIR开始，固定Triton源码、128program及原四项合同，研究Q/输出行打包。当前profiling与模拟器绑定019：Q/输出128×128且行跨度8192，输出搬运与跨核等待反复出现在热点；017较长窗口输出MTE3累计约37μs只作历史背景。源层020已尝试二维连续段载入加有序reshape，实际tensor.reshape在后端重写阶段触发LLVM unexpected op，当前选择IR控制静态布局变换，背景证据见q-row-packing-language-evidence.txt。保持所有浮点表达式、矩阵尺寸、K/V外提、每program4个querytile和全部ABI；只重排独立query行及对应输出位置。当前每program处理两个query头×256序列，改为8个共享query头×64序列：原hg=pid%4解释为序列分区，partition seqbase=hg*64；原4轮循环第t轮处理seqbase+t*16至+15的16个序列×8头=128行。queryheadbase=kvh*8，二维Q/输出形状16×1024，序列行跨度8192、连续列覆盖8头。pid其余batch/KV映射保持，4个hg分区覆盖全部256序列，逐query行所有权唯一。K/V原偏移与载入转换保持，QK/FP32max-exp2-sum/PV/后归一化/guard逐行原顺序保持。每tile Q/输出DMA分段128→16、每段256→2048B，字节及L0C总量96MiB预测保持；由真实编译/profile/sim验证。用静态collapse_shape/expand_shape或后端支持的等价零拷贝view表达有序reshape，避免源层020生成的tensor.reshape，具体IR由模型决定和实际修改。case4以外原特化沿原编译结果。模型必须先读取当前profiling、热点与流水、实际IR、源码和背景证据，登记decision后编辑BCMLIR。该实验属于从保留最佳出发的固定源码IR性能研究；原IR完整目标262.27775μs可比较。CPU可行后原四项checker/fullcall及后双分析验收，无新增算子样例。每种控制方式独立交接，保持失败与原IR，目标为超过保留019。"
-}

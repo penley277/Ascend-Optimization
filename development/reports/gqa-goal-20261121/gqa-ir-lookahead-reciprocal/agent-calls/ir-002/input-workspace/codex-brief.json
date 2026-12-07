@@ -1,6 +1,0 @@
-{
-  "source_sha256": "19f7fb238946cb9006286d4d222425d07c4ea9fc38a7d4ff85c71c72c49c584a",
-  "author": "Codex",
-  "requested_mechanism": "只删除原生VREC归一化组里连续两处PIPE_V屏障中的第二处：保留VREC调用之后的第一处屏障，删除memref.expand_shape与vmul_tmp pointer_cast之后、acc_src_c cast之前的那一处。保留归约到VREC的屏障、VREC→VMUL依赖屏障及全部其他操作/事件/缓冲/ABI，保持所有数值运算与顺序逐字不变。",
-  "analysis": "当前固定063的ir001完整四项、后双分析与条件交错通过，正式145.9246us，交错147.254375→146.55685us改善0.473687%。kernel152.443054us比063150.383011us慢，完整调用收益和分段计时分别保留。实际IR在VREC与VMUL之间有两次Vector屏障，中间只有memref.expand_shape和hivm.pointer_cast等视图操作，没有Vector工作；第二处疑似冗余。当前模拟器确认VREC/noVDIV，VectorBAR见hotspots/timeline按partialwindow说明。由你先读取冻结源码、当前实际IR、当前profiling和模拟器，核对没有设备写入或新Vector操作，再decision并仅删这一条屏障。若CPU二进制相同，作为编译消除的同实现结果，无须真机复测；若不同则完整原四项和后重放。不得同时改VREC精度、地址、QK/PV或其他屏障。"
-}

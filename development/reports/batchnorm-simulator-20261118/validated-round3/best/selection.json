@@ -1,9 +1,0 @@
-{
-  "source_sha256": "b8d4d4a2c07dabfc308e94412d0b5c219eb56ee4c7dc5358016e0eb2782b2f56",
-  "origin": "/data/hanle/ascend-optimization/runs/batchnorm-simulator-20261118/formal-b8d4d4a2c07d/candidate.py",
-  "display_round": 3,
-  "target_latency_ms": 0.04491291751488147,
-  "target_speedup": 0.626948209054333,
-  "geo_mean": 1.85109094359218,
-  "validation": "/data/hanle/ascend-optimization/runs/batchnorm-simulator-20261118/formal-b8d4d4a2c07d"
-}

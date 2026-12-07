@@ -1,6 +1,0 @@
-{
-  "path": "/usr/local/python3.11.15/lib/python3.11/site-packages/triton/spec/ascend/language/core.py",
-  "sha256": "fb69c7d1f396e8849b274947917bf01f618396afd0ee52ea524e4fc6a4b4fd3c",
-  "function": "\ndef broadcast_to(input, *shape, _semantic=None):\n    \"\"\"\n    Tries to broadcast the given tensor to a new :code:`shape`.\n\n    :param input: The input tensor.\n    :type input: Block\n    :param shape: The desired shape.\n    :type shape:\n\n    :code:`shape` can be passed as a tuple or as individual parameters: ::\n\n        # These are equivalent\n        broadcast_to(x, (32, 32))\n        broadcast_to(x, 32, 32)\n    \"\"\"\n    shape = _shape_check_impl(_unwrap_iterable(shape))\n    return _semantic.broadcast_impl_shape(input, shape)\n\n",
-  "scope": "Installed language API exposes explicit shape broadcasting; operator source expression and generated placement require separate validation"
-}

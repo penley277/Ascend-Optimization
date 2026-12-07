@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "662015b9edecc3a76cfe60656e2441f51fcfe31483fe514d387dda21d84aa730",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only PART_TILES constexpr NO_OFF when D*abs(X_SCALE)<=12; remove common exponent offset in that branch; else original expression. All numerical dtypes, matmuls, host, tiling, otherbranches unchanged. Real arithmetic common factor cancels, but BF16 probability and FP16 PV rounding are not invariant. Originalfour checkers unchanged. Existing037/056 bounded aligned-input PVFP16 overflow limitation persists and unshifted branch may increase numerator. Metadata fallback limits exponent but does not guarantee PV result FP16 safe for every boundedinput."
-}

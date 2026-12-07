@@ -1,5 +1,0 @@
-{
-  "original_run": "/data/hanle/ascend-optimization/runs/uniform-native-range-20261109-v1",
-  "reference_qualification_sha256": "5b00459d65db6e293af7545ef018ecffa3ffeaecff562a962f42c2de1c964dbd",
-  "reason": "上批仅合同上传目录不合规；未提交正式评测；二进制、源码、输入及检查器身份相同"
-}

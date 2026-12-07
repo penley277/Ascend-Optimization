@@ -1,8 +1,0 @@
-{
-  "a0e1e0d687176b904af29fbac46b505a7ccd8fe76fc0ea6add1ccad350ab1110": {
-    "method": "打包写回＋低位掩码",
-    "category": "sim",
-    "attribution": "日志确认：修改前读取模拟器并成功登记决策；profiling、源码/IR及历史失败反馈辅助。",
-    "evidence": "../upsample-performance-20261118/evidence/trace/decisions/9fbd1a17eb1647afaef7aef1d7238781.json"
-  }
-}

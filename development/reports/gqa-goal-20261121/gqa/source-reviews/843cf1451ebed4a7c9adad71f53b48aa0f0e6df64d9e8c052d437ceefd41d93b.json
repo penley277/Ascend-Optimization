@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "843cf1451ebed4a7c9adad71f53b48aa0f0e6df64d9e8c052d437ceefd41d93b",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "From052 only add SKV==BLOCK_N host predicate while BLOCK_N==256. Full experiment relative047: metadata-limited M256 PART_TILES and same FP32denominator reduction beforePV forM256 only; M128/nonPART paths and hostcache body unchanged. No data-dependent dispatch. Fixedcase4 alone switchesM256,T256,P20,12/13tiles perworker; case7 remainsM128,T64. Original-case row ownership preserved, no intra-row math rewritten. Backend changed tiling still needs originalchecker."
-}

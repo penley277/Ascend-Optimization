@@ -1,7 +1,0 @@
-{
-  "kind": "existing_generated_candidate",
-  "source": "/data/hanle/ascend-optimization/Ascend-Optimization/benchmarks/skill-validation/20261110-log10-frozen/formal-45c7380a8062/operators/log10_/candidate.py",
-  "source_sha256": "45c7380a8062a27eba4666c2c71e4970b6d3f52b6d8227ba872a21830266c350",
-  "prior_best_source_provided": true,
-  "operation": "Unmodified byte copy; targeted existing-candidate method improvement, not from-scratch generation."
-}

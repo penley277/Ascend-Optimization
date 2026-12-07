@@ -1,9 +1,0 @@
-{
-  "decision": "approved_for_cpu_compile",
-  "source_sha256": "e643746721391d655d976c1b1f19cbb7cde254ff7a7864aa08aaa03edb3286cc",
-  "changed_ir": [
-    "ir/target/_gqa_fwd_kernel.bcmlir"
-  ],
-  "reviewed_at": "2026-11-21T10:03:25.300116+00:00",
-  "semantic_review": "Only alpha-renames invalidnumericSSA14h to legalh14 at definition andtwo uses; all other IRbytes identical to reviewed002. Fullsource frozen; no arithmetic/address/ABI changes."
-}

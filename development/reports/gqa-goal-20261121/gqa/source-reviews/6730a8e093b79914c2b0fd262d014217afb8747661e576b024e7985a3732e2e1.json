@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "6730a8e093b79914c2b0fd262d014217afb8747661e576b024e7985a3732e2e1",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only PART_TILES PV output FP16 roundtrip; restored entire executable AST matches parent after removing module docstring.",
-  "numerical_scope": "Extra PV rounding, cancellation and FP16 overflow risk. Aligned bounded [-1,1] inputs can overflow PV accumulation; four fixed uniform-input official checker decides only this contract. Model distributional safety margin and workload-independent latency prediction are hypotheses."
-}

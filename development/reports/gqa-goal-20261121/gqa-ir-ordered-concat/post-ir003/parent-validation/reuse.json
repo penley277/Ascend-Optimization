@@ -1,5 +1,0 @@
-{
-  "result": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-ordered-concat/validation-ir003/results.json",
-  "result_sha256": "d13a369221b5e29056a2aae98cd06ea5bf288ec3f6ede19afc39d51d6a5427bf",
-  "cache": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-ordered-concat/validation-ir003/cache"
-}

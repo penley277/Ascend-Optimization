@@ -1,7 +1,0 @@
-{
-  "reason": "Original sample variance and full-call/kernel direction conflict. Conditional ABBA confirmed improvement; exactly one originalfour rerun with same-round CANN used for retained numeric score.",
-  "original_result": "iterations/attempt-033/parent-validation/results.json",
-  "selected_measurement": "conditional-remeasurement/attempt-033/results.json",
-  "conditional_stability": "conditional-stability/attempt-033/summary.json",
-  "same_source_measurement_hidden_in_plot": true
-}

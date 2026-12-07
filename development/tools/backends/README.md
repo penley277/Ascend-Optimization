@@ -20,7 +20,7 @@ necessary composition overhead and verify interval/statistics/layout/stream/stat
 Qualification and full KGS results remain separate.
 
 Use new output directories and exclusive project device locks. Manage only identified
-batch services. Historical details: [regression record](../../reports/regression-20261109.md).
+batch services.
 Cumulative-trapezoid mathematical contracts are separate: CPU PyTorch verifies intermediate
 rounding/FP32 accumulation; formal references still execute all CANN calls on NPU.
 Preserve unstable original-default reference evidence without claiming its acceptance.

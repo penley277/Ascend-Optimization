@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "45c7380a8062a27eba4666c2c71e4970b6d3f52b6d8227ba872a21830266c350",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "已核对删除stream路径后的全部连续分支：flat_plan返回BLOCK与ceil(N/BLOCK)网格，EVEN仅在整除时使用无掩码；其余尾部带掩码。所有规模冷调用一次后登记编译启动器，热键设备、dtype、N、实际对齐类与动态指针/stream检查沿用前一已验证实现。非连续与高维元数据路径未改。全部设备计算严格Triton。此次同时改变大输入切分和其可命中的启动路径，不能把随后收益唯一归因于program数量。Codex只读，未改候选。"
-}

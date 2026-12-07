@@ -1,6 +1,0 @@
-loc("/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/lowered-ir-analysis/attempt-038-cli/stage-062.mlir":2:165): error: 'llvm.insertvalue' op Type mismatch: cannot insert 'i32' into '!llvm.struct<(ptr<1>, ptr<1>, i64, array<1 x i64>, array<1 x i64>)>'
-loc("/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/lowered-ir-analysis/attempt-038-cli/stage-062.mlir":2:3): error: 'llvm.insertvalue' op Type mismatch: cannot insert 'i32' into '!llvm.struct<(ptr<1>, ptr<1>, i64, array<1 x i64>, array<1 x i64>)>'
-loc("/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/lowered-ir-analysis/attempt-038-cli/stage-062.mlir":1:1): error: Failed to run BiShengHIR HIVM To LLVM pipeline
-
-Failed to compile HIVM IR
-[ERROR] Executing: /usr/local/Ascend/ascend-toolkit/latest/bin/hivmc /tmp/bishengir-compile-8b20d3/module.hivm.opt.mlir --enable-debug-info=true --enable-static-bare-ptr=true --enable-bin-relocation=true --enable-hivm-inject-barrier-all-sync=false --enable-sanitizer=false --link-aicore-bitcode=/usr/local/python3.11.15/lib/python3.11/site-packages/triton/backends/ascend/lib/libdevice.10.bc -o /data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/lowered-ir-analysis/attempt-038-cli/resume-62-no-triton/kernel

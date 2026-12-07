@@ -1,5 +1,0 @@
-{
-  "source_sha256": "9d53bf02833dc781fa26abd94c4fa6122f2517e93dc062b12e8f60cf03538baf",
-  "analysis": "Add SKV==256 (or SINGLE_KV-equivalent) to existing M256 host choice only; keep everything else byte-identical including earlysum M256 body. This is source review, no device result for052.",
-  "scope": "Only fix the missing fullKV predicate. Do not alter math, branch body, grid formula, cache or other launch parameters."
-}

@@ -1,7 +1,0 @@
-{
-  "status": "passed",
-  "same_device_execution_as038": true,
-  "lifecycle": "host-timing-diagnostic/lifecycle-attempt-045/summary.json",
-  "conditional_stability": "conditional-stability/attempt-045/summary.json",
-  "scope": "Host-only source change; candidate strictfour and post binary binding separately retained."
-}

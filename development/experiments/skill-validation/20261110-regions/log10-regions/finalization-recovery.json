@@ -1,5 +1,0 @@
-{
-  "returncode": 0,
-  "stdout": "{\"phase\": \"development\", \"outcome\": \"accepted\", \"cann_score\": 0.8335123533423556, \"formal_requests\": 2, \"model_calls\": 3}\n",
-  "stderr": ""
-}

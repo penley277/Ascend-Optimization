@@ -1,7 +1,0 @@
-{
-  "kernel": "batch_norm_with_update_kernel",
-  "observed_task_duration_us": {
-    "batch_norm_with_update_kernel": 41.8605
-  },
-  "selection": "largest accumulated AI-core task duration"
-}

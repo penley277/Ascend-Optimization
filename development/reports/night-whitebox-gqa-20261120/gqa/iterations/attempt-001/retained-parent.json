@@ -1,7 +1,0 @@
-{
-  "source_sha256": "f8e9efce09653a20f7eff8419a2e62defc93c5a6a06b113c73935883490f615a",
-  "parent_source_sha256": "137e585d2838f32b782c4d76af8e9036193e633a99beac9b88551f4313c90727",
-  "author": "/data/hanle/ascend-optimization/runs/night-whitebox-20261120/gqa/agent-calls/attempt-001",
-  "source_review_sha256": "b736f77a24b712a748d6195e6d07b02667df4dc000113f3a18fa6fb985185d69",
-  "status": "host_reviewed_candidate_pending_device_validation"
-}

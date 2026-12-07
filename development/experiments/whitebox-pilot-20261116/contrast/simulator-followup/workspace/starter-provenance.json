@@ -1,8 +1,0 @@
-{
-  "kind": "continuation_of_failed_model_candidate",
-  "source_sha256": "b4e0dde612b71fcd12b59ae8cbe487dcee1b0325f6fd78f23812373c842159e9",
-  "prior_best_source_provided": true,
-  "provided_candidate_accepted": false,
-  "parent_run": "/data/hanle/ascend-optimization/runs/night-research-20261116/with-simulator",
-  "scope": "separate follow-up after fixed-budget two-arm pilot; not included in its fair-budget comparison"
-}

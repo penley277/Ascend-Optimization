@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "d519b459c915e43f123e5fd15273adf91209737a4677a7584e773ea6ac67d39f",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "只读对比b2a：主循环边界bulk为floor(n/B)*B，各pid按grid*B处理互斥满块，TAIL时仅pid0处理[bulk,n)且带有效掩码；n<B时grid1而bulk0，只有尾部执行。完整PythonABI同步为bulk/stride/n/B/TAIL。非连续核、宿主缓存、当前指针及stream路径均保持；全部设备计算严格Triton。BCMLIR辅助操作减少的性能收益须由本次正式评测确认。"
-}

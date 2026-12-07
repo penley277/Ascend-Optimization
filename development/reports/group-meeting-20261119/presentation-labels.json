@@ -1,7 +1,0 @@
-{
-  "scope": "Presentation line breaks; original method attribution remains in source records.",
-  "methods": {
-    "ca3ff529fa06e3a4c799037311aad9c3f3edaf3179fba26a2646705a0fd1ccef": "辅助复制与初始化\n设备化*",
-    "7cb10fae0b6de198338c77ec1bf4dbeebee6912e92e9ea393994a793a61ddbf1": "编译期固定列宽\n并去掩码*"
-  }
-}

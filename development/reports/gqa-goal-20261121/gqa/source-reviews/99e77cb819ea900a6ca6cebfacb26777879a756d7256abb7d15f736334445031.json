@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "99e77cb819ea900a6ca6cebfacb26777879a756d7256abb7d15f736334445031",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only PART_TILES raw QK FP32->FP16->FP32 cast; restoring it makes entire module AST identical after ignoring file docstring. Q/K dtype, addresses, ownership, launches, fallback and all following operations unchanged.",
-  "numerical_risk": "Additional signed rawQK rounding; FP16 finite range covers bounded D128 inputs. Probability-relative estimates do not bound cancellation-sensitive output error; unchanged officialfour checker decides acceptance.",
-  "lowering_prediction": "FP16 handoff fusion must be verified in actual binary/counters; UB-only roundtrip remains possible."
-}

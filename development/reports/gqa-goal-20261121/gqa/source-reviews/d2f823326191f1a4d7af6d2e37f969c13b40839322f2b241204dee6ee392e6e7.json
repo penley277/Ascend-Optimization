@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "d2f823326191f1a4d7af6d2e37f969c13b40839322f2b241204dee6ee392e6e7",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only hostnum_stages1to2 iffPERSIST_KV; allkernel/helperASTs, grid, allocation, precision and fallbackoptions identical to fullycorrect017. Strict Triton ownership inherited017. Separate compileroption experiment, with no manualIRedit.",
-  "prediction_corrections": "Enablingauto multibuffer followsbackend mapping; overlap, UB,sync andperformance remainactualmeasurements. Loop16 appliescase4;case7 has4iterations.017268.7718us provisional untilpostbinding. Successful semicolon-batched sed IRreads are verified by exact source-bound55..75line text in returned output, with allsegments readonly. Modeldiagnosis was authored throughshell beforedecision; candidateedit wasEditafterdecision. Selection compares latest formallyretainedbest; no manualIRgain claimed."
-}

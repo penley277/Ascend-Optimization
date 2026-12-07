@@ -1,3 +1,0 @@
-{"status": "completed", "output": "/data/hanle/ascend-optimization/runs/upsample-performance-20261118/paired-a0e1e0d6/comparison.json"}
-{"status": "completed", "output": "/data/hanle/ascend-optimization/runs/upsample-performance-20261118/paired-a0e1e0d6/context.json"}
-{"status": "completed", "source_sha256": "a0e1e0d687176b904af29fbac46b505a7ccd8fe76fc0ea6add1ccad350ab1110", "case": "upsample_bilinear2d-timing-1", "context": "/data/hanle/ascend-optimization/runs/upsample-performance-20261118/paired-a0e1e0d6/context.json"}

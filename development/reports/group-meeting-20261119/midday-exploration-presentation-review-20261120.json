@@ -1,9 +1,0 @@
-{
-  "status": "passed",
-  "slides": 22,
-  "shape_bounds_errors": [],
-  "pptx_sha256": "4f27ccaae0876cd9be094b2bda3635b3975644ce8c5202798b8d0598ec64f9f1",
-  "negative_and_variable_cases_in_speaker_notes": true,
-  "source_style_review": "midday-accepted-style-review-20261120.json",
-  "scope": "Updated speaker notes;22 slide shapes remain in bounds. Native PowerPoint rendering remains separately pending."
-}

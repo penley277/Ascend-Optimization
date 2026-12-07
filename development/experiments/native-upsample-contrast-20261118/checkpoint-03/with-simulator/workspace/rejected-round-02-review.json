@@ -1,7 +1,0 @@
-{
-  "source_sha256": "19d37f1d2af612efd8d544138f2f536813e76ea302f6509e4be727e0ce39ab06",
-  "reviewer": "Codex read-only",
-  "kind": "source_safety_review",
-  "status": "repair_required",
-  "finding": "In exact2x path, jl=max(j-1,0) has no upper bound. For width tails (for example IW=3, BLOCK_J=128), inactive lanes still perform unmasked loads. On final nc and final input row those addresses can exceed the allocated input even though output stores are masked. Passing existing cases cannot prove those reads safe. Repair address bounds or load masking in the model-generated candidate before retention. No performance strategy provided."
-}

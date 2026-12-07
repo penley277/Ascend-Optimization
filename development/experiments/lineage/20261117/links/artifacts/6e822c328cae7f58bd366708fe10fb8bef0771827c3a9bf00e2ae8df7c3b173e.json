@@ -1,9 +1,0 @@
-{
-  "operator": "log10_",
-  "source_sha256": "0fefe838c58ceafa9c4c7ab856d9c0d9cdbd6bf4bdc2f14c4193358f899a0d72",
-  "status": "reviewed_strict_triton",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "reviewer": "Codex只读路径与地址边界审查",
-  "review_note": "只读核验全部三条Triton核及布局计划；冷启动在JIT已执行后返回，热调用缓存只含编译句柄与不变元数据；完整dtype/shape/stride/对齐/device键；活动钩子与模式变化走普通JIT。每次查询当前device和raw stream，不缓存张量结果。os仅读取模式环境变量。单操作ABI异常才回退，不在设备发射失败后重发。待固定补测与活动钩子探测确认。"
-}

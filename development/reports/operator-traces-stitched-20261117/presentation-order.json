@@ -1,6 +1,0 @@
-[
-  "batch_norm_with_update_functional",
-  "upsample_bilinear2d",
-  "transform_bias_rescale_qkv",
-  "scatter_add"
-]

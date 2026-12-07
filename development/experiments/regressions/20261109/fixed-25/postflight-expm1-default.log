@@ -1,3 +1,0 @@
-/data/hanle/ascend-optimization/runs/remaining-five-20261109-v1/probe_cann_expm1.py:76: UserWarning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (Triggered internally at ../torch_npu/csrc/aten/common/TensorFactories.cpp:340.)
-  y = torch.empty_like(x)
-{"status": "probe_completed", "mode": "default", "passed": 0, "total": 3}

@@ -1,6 +1,0 @@
-{
-  "status": "awaiting_source_review",
-  "source_sha256": "2b069e41834e56ad77dbdb73a78e060f2c49ae76cd9e5e447e3dd8d035b32f98",
-  "source": "/data/hanle/ascend-optimization/runs/batchnorm-simulator-20261118/workspace/candidate.py",
-  "reason": "设备操作前等待外部只读路径与地址边界审查；保持当前候选不变并返回"
-}

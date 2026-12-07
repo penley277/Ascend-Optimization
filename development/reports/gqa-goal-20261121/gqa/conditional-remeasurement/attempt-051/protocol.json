@@ -1,9 +1,0 @@
-{
-  "reason": "Conditional047/051 comparison confirmed bothcandidate blocks faster:180.8466->175.8606us,2.757percent; hardware174.563492->166.403336us agrees. First full176.52855us remains above historical047175.5726us, while same-session047 ABBA180.8466us is3.0percent above its historical time. One complete unchanged four-case measurement with same-round CANN to record this environment discrepancy; preserve first result and do not repeat to chase a target.",
-  "registered_at": "2026-11-21T15:16:22.578370+00:00",
-  "source_sha256": "c47c65f013911570d3305b0e02ce62194fe3aeaafc1a2a95c32c891f8fb7c5a1",
-  "original_result": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/iterations/attempt-051/parent-validation/results.json",
-  "original_result_sha256": "af0c5e1c582e22a737762491a8deb3baa7eb657e809e7442bf6827af5fd82610",
-  "contract_sha256": "30323415a3ca3a313a4c31947b60d302fc9fc7251201ce18a32c17104a4cf858",
-  "rule": "One complete four-case measurement with same-round CANN. Preserve first result, reuse bound post observation, retain only after ordinary selection checks."
-}

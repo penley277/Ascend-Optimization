@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "2b069e41834e56ad77dbdb73a78e060f2c49ae76cd9e5e447e3dd8d035b32f98",
-  "reviewer": "Codex read-only review",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Full source and repair delta reviewed. Recomputes masks and output offsets from current induction variable; only f32 prefetch value carried. Mask bounds, final masked lookahead, Welford arithmetic and all host/generic paths preserved. Strict Triton compute unchanged.",
-  "findings": []
-}

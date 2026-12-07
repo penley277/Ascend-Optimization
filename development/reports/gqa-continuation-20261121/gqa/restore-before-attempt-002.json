@@ -1,7 +1,0 @@
-{
-  "source_sha256": "247091f353b9877d40603d725176b8b1d2418e828d4129da85c413e7f533f524",
-  "previous_candidate_sha256": "ae3d45c03c34cf3a69f269e85141724cac4e569387ca2b116e1ae9efe00412ec",
-  "reason": "Restore frozen accepted best after qualified source-chain candidate showed no new target gain.",
-  "retained_us": 784.63765,
-  "candidate_us": 785.5762
-}

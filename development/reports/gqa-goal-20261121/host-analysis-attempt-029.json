@@ -1,6 +1,0 @@
-{
-  "source_sha256": "2a98e3e0c1b1bf631f88c0d613b98d4532bb6273fccf4441291dda87fe749113",
-  "author": "Codex",
-  "analysis": "019目标128个program、每program4tile，总512个querytile；017为32个program、每program16tile。当前硬件20个Cube核，参考CANN为19个program，两种当前组织均有设备波次与末轮利用率的具体疑点。019较短program增加并行度，代价K/V复制读取与7个波次；017最后12program占一波次。建议新增20个常驻program，把512个querytile按连续区间均分，每program25或26tile，并在所负责的KV组边界处重新载入K/V。由ceil/floor区间定义可静态证明全部tile唯一覆盖；每program通常接触2至3个KV组，预计总K/V加载不超过32+19=51组，低于019的128组，新增边界控制需实际计时。这一方案由program数量、硬件核数、K/V数据量和源/IR提出；既有模拟器窗口用于解释局部交接，当前窗口尚未量化全设备波次，因此波次收益保持预测。",
-  "requested_mechanism": "从当前验收019独立出发，仅为其现有非因果BF16、D128、完整S/SKV整除域实现20个常驻worker的连续tile分区。总tile定义B*NKV*G*(S/BLOCK_M)，每worker区间用floor(pid*T/P)到floor((pid+1)*T/P)，保持BM128/BN256、原单次FP16 PV、FP32softmax及PV后归一化和输出BSND。按KV组切分worker区间：每组K/V仅加载及转换一次，再循环该worker与该组相交的querytile；每tile原表达式不变。原FP16和其他fallback保持。不要借用028scores压缩或三阶段机制。由你选择合法Triton实现并记录实际IR、浮点顺序与活跃缓冲风险；所有设备计算严格Triton、host仅元数据分配与启动。原四项验收，无新增测试。20是当前硬件调度参数，采用元数据判据；实际原四项及后采集验证假设。先读当前019相关TTIR/BCMLIR与profiling后登记，模拟器输入按本轮实际材料记录。"
-}

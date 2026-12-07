@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "a9756361d5c9adae8f98c2d8b169b16ab1782fa48d96db4d1e3967d08b28002c",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "host_review": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/agent-calls/attempt-064/host-review.json",
-  "scope": "OnlymetadataM256guardandPARTeligibility; noexternalcompute/testcontractchange."
-}

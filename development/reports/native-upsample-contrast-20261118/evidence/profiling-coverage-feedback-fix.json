@@ -1,5 +1,0 @@
-{
-  "recorded_at": "2026-11-18T05:12:21.559272+00:00",
-  "helper_sha256": "7eb3ccd346ecae5be3ee65562271e9e98223180ee743bab39b9289e56660e1eb",
-  "change": "Expose expected program count versus available candidate table row counts, plus non-extrapolation note; common next-call helper for both arms. Effective with-simulator06/no-simulator08."
-}

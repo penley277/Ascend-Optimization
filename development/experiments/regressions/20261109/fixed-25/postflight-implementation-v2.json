@@ -1,6 +1,0 @@
-{
-  "summary_path": "/data/hanle/ascend-optimization/Ascend-Optimization/tools/regression/summarize.py",
-  "summary_sha256": "711b5df4b8099e2ada07f985a65215616cdc135de2c2e47c0e7a7bbb9b65e4ea",
-  "prior_summary_sha256": "e8f315c8e47edf18e3bff4a6894b993b54b7fdf83e6fbfbadb13f9de7322685d",
-  "change": "Report explicit acceptance failures and nullable historical scores; device queue, candidate and contracts unchanged"
-}

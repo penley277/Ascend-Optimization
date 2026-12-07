@@ -1,9 +1,0 @@
-{
-  "parent_branch": "gqa-ir-lookahead-reciprocal",
-  "parent_name": "ir-001",
-  "parent_ir_sha256": "a28d48359241880dcb0890268a3695a1d8118c9327156c07081b0b079a5d1e7b",
-  "validated_compile": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-lookahead-reciprocal/cpu-ir001/result.json",
-  "validated_formal": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-lookahead-reciprocal/validation-ir-001/results.json",
-  "validated_post": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-lookahead-reciprocal/post-ir-001/binary-binding-and-facts.json",
-  "scope": "ReusequalifiedparentIRandfourcases; nooriginalIRremeasurement."
-}

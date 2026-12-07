@@ -1,8 +1,0 @@
-Traceback (most recent call last):
-  File "/data/hanle/ascend-optimization/runs/.queued/independent-skill-selu-20261109-v1/prepare_and_run.py", line 133, in <module>
-    if __name__=='__main__':main()
-                            ^^^^^^
-  File "/data/hanle/ascend-optimization/runs/.queued/independent-skill-selu-20261109-v1/prepare_and_run.py", line 88, in main
-    assert len(basic)==1,(side,basic)
-           ^^^^^^^^^^^^^
-AssertionError: ('reference', [])

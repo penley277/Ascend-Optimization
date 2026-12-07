@@ -1,4 +1,0 @@
-Device_id,kernel_name,kernel_type,stream_id,task_id,task_time(us),task_start(us),task_stop(us)
-7,_selu_flat_nomask_1,KERNEL_AIVEC,9,1881,67.721,1794218915499615.906	,1794218915499683.627	
-7,_selu_flat_nomask_1,KERNEL_AIVEC,9,1882,78.941,1794218915499703.447	,1794218915499782.389	
-7,_selu_flat_nomask_1,KERNEL_AIVEC,9,1883,78.861,1794218915499794.809	,1794218915499873.671	

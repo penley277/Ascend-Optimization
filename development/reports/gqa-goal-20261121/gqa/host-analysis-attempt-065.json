@@ -1,6 +1,0 @@
-{
-  "source_sha256": "a9756361d5c9adae8f98c2d8b169b16ab1782fa48d96db4d1e3967d08b28002c",
-  "author": "Codex",
-  "requested_mechanism": "Onlychangehostnum_stagesforM256PART_TILESto1; keepM128PART_TILESat2,othergenericpaths1. Preserve064M256guard,kernel/helperAST,lookahead,allmath/dtypes,worker20,cache/outputalloc. Thisissingle-variablecompiler-bufferingtest, notmathorIRrepair.",
-  "analysis": "064原四项1/2/7通过，case4UB294912>196608B，L0C262144>131072B。当前新M256前瞻配stages2无法容纳。错误提示自动多缓冲可增加需求，L0C恰两倍容量，因此先针对该选项检验num_stages1能否消除额外缓冲；不是已经证明全部空间来自双缓冲。旧053不同数学/无本次前瞻等资源图UB197120B失败，当前需独立编译。只改host num_stages=(2 if PART_TILES and BLOCK_M==128 else 1)或等价表达；BLOCK_M已在缓存身份中。禁止悄悄去前瞻、换块尺寸、改sum位置/精度/阈值。若仍超限保留真实错误供下一独立研究。修改前读取实际完整失败、当前源码与相关IR；历史063模拟器属于历史归因背景，本次直接指导为实际编译反馈。"
-}

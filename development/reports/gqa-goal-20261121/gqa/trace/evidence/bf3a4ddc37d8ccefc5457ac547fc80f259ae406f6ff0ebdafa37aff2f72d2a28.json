@@ -1,7 +1,0 @@
-{
-  "kind": "frozen_retained_gqa",
-  "source_sha256": "99e77cb819ea900a6ca6cebfacb26777879a756d7256abb7d15f736334445031",
-  "prior_best_source_provided": true,
-  "origin": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/iterations/attempt-033/retained-parent.json",
-  "observation": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/iterations/attempt-033"
-}

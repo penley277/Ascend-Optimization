@@ -1,7 +1,0 @@
-{
-  "status": "idle service stopped",
-  "server_pids": [
-    1993538
-  ],
-  "basis": "Exact owned argv and port match; no active or waiting evaluations; all cohort capture controllers finished."
-}

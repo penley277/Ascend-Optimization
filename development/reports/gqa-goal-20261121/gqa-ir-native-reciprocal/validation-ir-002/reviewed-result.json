@@ -1,9 +1,0 @@
-{
-  "status": "original_four_passed",
-  "source_sha256": "98c755709dd428d0955bfc11a666b679f5afdc412ecb441e1c094568a3805661",
-  "ir_sha256": "18027f92e83fb676083bd2d126db4bf9f698c087869d484441bc414b22f37cd7",
-  "target_us": 155.79715000000002,
-  "baseline": false,
-  "post_status": "complete",
-  "binary_binding": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-native-reciprocal/post-ir-002/binary-binding-and-facts.json"
-}

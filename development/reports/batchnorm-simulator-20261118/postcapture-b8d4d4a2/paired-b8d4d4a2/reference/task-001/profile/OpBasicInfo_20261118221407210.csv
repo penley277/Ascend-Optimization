@@ -1,2 +1,0 @@
-Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
-BatchNormV3_1cbfd8c7ac2368b8ff6739176326f543_high_performance_1013,vector,22.120443,32,NA,7,2557625,1650,1650,

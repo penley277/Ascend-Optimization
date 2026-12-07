@@ -1,7 +1,0 @@
-{
-  "status": "ir_evidence_collected",
-  "source_sha256": "b8d4d4a2c07dabfc308e94412d0b5c219eb56ee4c7dc5358016e0eb2782b2f56",
-  "reports": 1,
-  "summary_sha256": "b8c77b6a58816f1b548619e30900c0753b69a5f2de3e3effff9b674184c0fe35",
-  "summarization_fix": "Separate instruction-summary and normalized trace timelines"
-}

@@ -1,2 +1,0 @@
-Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
-_gqa_fwd_kernel,cube,78.601570,512,NA,7,3315088,1650,1650,

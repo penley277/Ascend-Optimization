@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "0af5d533afea8f4be88e1fd6e0fc4a6ba76fae9a8b1478f7c4b93247fe7ec070",
-  "reviewer": "Codex read-only review",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Previously reviewed full grouped-pipeline source plus exact repair diff. Only tile byte budget changes 16384 to8192 and explanatory comments. Divisible grouping, masked fallback, affine strides, dtype semantics and allocation-only host paths unchanged. Buffer accounting comments are a prediction; actual resource fit and throughput require compiler/device validation.",
-  "findings": []
-}

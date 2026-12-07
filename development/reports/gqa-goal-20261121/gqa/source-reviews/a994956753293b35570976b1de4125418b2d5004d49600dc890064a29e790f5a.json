@@ -1,7 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "a994956753293b35570976b1de4125418b2d5004d49600dc890064a29e790f5a",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only PART_TILES directdivision becomes ordinaryFP32 rowreciprocal plus broadcastmultiply. Restoring2 statements gives identicalwholeAST excludingmodule documentation. Finite positive denominator under existing boundedfixedcontract; additionalFP32rounding and BF16boundary changes require originalchecker. Model error bound is a rounding estimate, not a backend-wide numericalproof."
-}

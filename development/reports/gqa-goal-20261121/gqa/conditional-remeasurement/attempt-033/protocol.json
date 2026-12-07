@@ -1,9 +1,0 @@
-{
-  "reason": "Initial full-call trials 207.62/241.66/216.79us conflicted with hardware kernel 191.02 versus parent205.62us. Conditional ABBA confirmed both candidate blocks faster, medians213.292425->201.7244us. One originalfour rerun obtains same-round CANN and retains initial record.",
-  "registered_at": "2026-11-21T12:40:21.394363+00:00",
-  "source_sha256": "99e77cb819ea900a6ca6cebfacb26777879a756d7256abb7d15f736334445031",
-  "original_result": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/iterations/attempt-033/parent-validation/results.json",
-  "original_result_sha256": "a912089b9545a80795e896ffd3ba4fdacbaeed9d22048801ea0276d183bf78a0",
-  "contract_sha256": "30323415a3ca3a313a4c31947b60d302fc9fc7251201ce18a32c17104a4cf858",
-  "rule": "One complete four-case measurement with same-round CANN. Preserve first result, reuse bound post observation, retain only after ordinary selection checks."
-}

@@ -1,2 +1,0 @@
-Op Name,Op Type,Task Duration(us),Block Dim,Mix Block Dim,Device Id,Pid,Current Freq,Rated Freq,
-_scatter_add_sort_out_kernel,vector,507.990173,2048,NA,7,2492029,1650,1650,

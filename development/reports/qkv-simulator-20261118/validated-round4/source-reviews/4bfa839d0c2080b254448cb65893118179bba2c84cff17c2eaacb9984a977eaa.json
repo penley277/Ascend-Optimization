@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "4bfa839d0c2080b254448cb65893118179bba2c84cff17c2eaacb9984a977eaa",
-  "reviewer": "Codex read-only review",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Full source and diff reviewed. Two-dimensional tiles grouped only for exact evenly divisible sequence blocks; other shapes keep group=1 and per-element masks. Program-to-batch/head mapping and input/output strides cover each output once. Bias loads hoisted with unchanged masks. FP32 Q opmath and K/V dtype behavior preserved. Host is allocation/metadata/scalar shape arithmetic only. tl.range stages require backend compilation verification; overlap remains an unverified prediction.",
-  "findings": []
-}

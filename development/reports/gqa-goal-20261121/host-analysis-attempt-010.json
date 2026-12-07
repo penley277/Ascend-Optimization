@@ -1,7 +1,0 @@
-{
-  "source_sha256": "92b61659cec6d35716fbded9bdb945e60626075fe253cc4310b92478dd336758",
-  "author": "Codex",
-  "evidence_mode": "simulator",
-  "requested_mechanism": "Use qualified negative009 as immediate source parent for a resource experiment, explicitly keeping accepted006 frozen. Change only metadata selection to BM256/BN256 for the same BF16 noncausal geometry tested by008; preserve009 kernel AST, arithmetic, earlyV organization, precision and fallback metadata. Compare actual target UB allocation with008 overflow230912B, other cases unchanged. Do not substitute a different mechanism. Failure is a recorded compiler-resource result. Retention requires beating accepted006328.4468us with all original four checks and post observations.",
-  "analysis": "009已完整四项及后双分析通过，目标357.02675μs，高于当前最佳006的328.4468μs，保存为合格负结果。当前从009探索分支继续，目的为测量V更早转换与更大M组合的实际UB分配，保留真实父链。008沿006改M256/N256时UB230912>196608字节，超出34304字节；009实际BCMLIR将V copy/转换放在QK前，但是否缩短特定缓冲生命周期并改善分配需实际编译。009模拟器已核对21/21、23/23、23/23个PC时钟：Cube窗口先有PV相关WAIT_FLAG_DEVI4.82μs，随后QK，再有PV相关8.13μs等待；Vector侧V载入在窗口起始，至130.179μs结束，V相关MTE3搬运至132.610μs结束，QK结果等待至136.524μs。当前006只有后段PV相关9.59μs等待，窗口观察提示提前V引入QK之前的依赖交接，347.866943μs硬件kernel也高于006329.446594μs；各指令时间包含重叠，各窗口范围独立。当前实验基于片上资源问题与实际顺序提出M256验证，模拟器补充顺序风险。先Triton宿主metadata表达，保持009完整kernel AST；若超限继续据实际资源考虑V独立预转换或具体IR缓冲分配问题。每项仍按原四项正式checker，不新增测试或无条件ABBA。"
-}

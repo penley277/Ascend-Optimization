@@ -1,8 +1,0 @@
-{
-  "source_sha256": "137e585d2838f32b782c4d76af8e9036193e633a99beac9b88551f4313c90727",
-  "original_source": "/data/hanle/ascend-optimization/runs/gqa-multilevel-20261117/parent.py",
-  "target_latency_us": 1378.737,
-  "validation_scope": "official fixed cases1,2,4,7",
-  "original_evaluation": "/data/hanle/ascend-optimization/runs/gqa-multilevel-20261117/parent-results.json",
-  "source_frozen_until_model_edit": true
-}

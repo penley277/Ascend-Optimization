@@ -1,8 +1,0 @@
-{
-  "status": "completed_negative_keep059",
-  "invocation": "ir-002",
-  "retained": false,
-  "source_sha256": "98c755709dd428d0955bfc11a666b679f5afdc412ecb441e1c094568a3805661",
-  "target_us": 162.7046,
-  "conditional_gain_pct": -0.5219693532748648
-}

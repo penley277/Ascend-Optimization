@@ -1,4 +1,0 @@
-{
-  "status": "host_sdk_path_missing_before_compiler_execution",
-  "reason": "hivmc exists inside tle_yy container, not on SSH host; original request and log preserved; retry same IR in configured SDK container."
-}

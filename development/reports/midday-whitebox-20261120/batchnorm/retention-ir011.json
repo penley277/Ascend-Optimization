@@ -1,7 +1,0 @@
-{
-  "status": "retained",
-  "invocation": "ir-011",
-  "target_us": 37.20021049380961,
-  "numerical_status": "new regression repaired;23of25;two inherited narrow-path failures",
-  "post_review": "post-mechanism-ir011.json"
-}

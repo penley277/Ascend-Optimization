@@ -1,8 +1,0 @@
-[W1118 21:48:03.954133998 TensorFactories.cpp:340] Warning: Cannot create tensor with interal format while allow_internel_format=False, tensor will be created with base format. (function operator())
-[2026-11-18 21:48:05] [WARNING] [2493136] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-18 21:48:05] [WARNING] [2493136] profiler.py: Please use level1 or level2 if you want to collect aic metrics, reset aic metrics to None!
-[2026-11-18 21:48:05] [WARNING] [2493136] profiler.py: Incorrect schedule: Stop profiler while current state is RECORD which may result in incomplete parsed data.
-[2026-11-18 21:48:05] [INFO] [2493460] profiler.py: Start parsing profiling data in sync mode at: /data/hanle/ascend-optimization/runs/scatter-simulator-20261118/paired-a27f40a2/export_only_prof_dir/bm-ctyun-wq-zone1-d-910b4-64g-0-8_2493136_20261118214805033_ascend_pt
-|/-[2026-11-18 21:48:07] [INFO] [2493472] profiler.py: CANN profiling data parsed in a total time of 0:00:02.041637
-[2026-11-18 21:48:08] [INFO] [2493460] profiler.py: All profiling data parsed in a total time of 0:00:02.644645
-{"side": "reference", "kernels": ["aclnnScatterAdd_LinearIndex_LinearIndex", "aclnnScatterAdd_ScatterElements_ScatterElementsV2", "aclnnScatterAdd_TensorMoveAiCore_TensorMove"]}

@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "e643746721391d655d976c1b1f19cbb7cde254ff7a7864aa08aaa03edb3286cc",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Reviewed014 mechanism and015 predicate repair with inherited012 paths. Split applies only BF16 noncausal actualD=BLOCK_D128, SKV=BN256, S divisible byM256, proving both masks false and SINGLE_KV true. Two QK dots load disjoint valid key halves with unchanged128-channel reduction/scale; join[M,128,2], permute(0,2,1), reshape[M,256] places lower128key columns before upper128, matching originalV order. Finite[-1,1] fixed-scale scores are finite, at least one exp2(0)=1 per valid row, so denominator>=1 and fastpath guards redundant. All fallback branches keep original masks/guards/precision. Host012scratch and launch metadata only; device work strictlyTriton.015 kernel AST identical to014.",
-  "prediction_corrections": "014 source review required repair and had no device result.015 tightens actualD only; fourD128 launch paths unchanged from014. Resource fit and concat buffer lifetime remain actual compiler questions. Predicted dot/handshake count1024->768 rather than all handshakes halving. Full-call costs include preprocessing. Source-review feedback explicitly has complete_formal_result=None; legacy host_correction sentence about four-case execution was template wording, with no014 device evaluation. The successful semicolon-batched repair-feedback read is verified against its exact source-bound file text in the returned output; all command segments readonly. Diagnosis was written by model shell before registered decision; source edits were byEdit after decision."
-}

@@ -1,9 +1,0 @@
-{
-  "status": "completed",
-  "started_at": "2026-11-09T08:16:31.630945+00:00",
-  "resumed_at": "2026-11-09T09:05:10.572062+00:00",
-  "returncode": 0,
-  "generated_candidate_accepted": false,
-  "retained_delivery": true,
-  "summary": "summary.json"
-}

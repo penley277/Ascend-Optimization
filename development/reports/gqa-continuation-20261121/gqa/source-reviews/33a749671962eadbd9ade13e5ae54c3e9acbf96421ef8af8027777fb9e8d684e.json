@@ -1,9 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "33a749671962eadbd9ade13e5ae54c3e9acbf96421ef8af8027777fb9e8d684e",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Host AST unchanged. Model peels KV block0 then starts remaining loop at BLOCK_N; remaining loop body AST identical. First block keeps existing Q/K/V pointer geometry, dtype, masks, two-term probability split and FP32 output normalization. All four fixed cases have a valid initial KV block for each query program; no out-of-bounds first-block loads. First-block zero alpha and zero accumulators removed. No external compute or case-id selection.",
-  "numerical_scope": "Finite bounded inputs and original four-case contract. Signed-zero, altered compiler contraction and exceptional input bitwise behavior are unclaimed; official checker remains required. Fully masked rows keep zero-output guard.",
-  "prediction_corrections": "Physical UB impossibility for other M/N geometries remains an untested estimate. Removing first-block FP32 rescaling is clear in source; saving L0C transfers is an unverified lowering prediction. Current simulator has per-PC verified clock units and timelines, with partial-window boundaries; raw times overlap."
-}

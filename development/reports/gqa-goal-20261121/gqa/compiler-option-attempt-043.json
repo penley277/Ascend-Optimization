@@ -1,7 +1,0 @@
-{
-  "status": "installed_backend_option_unavailable",
-  "option": "ops_reorder=True",
-  "actual_error": "Keyword argument ops_reorder was specified but unrecognised",
-  "manual_ir_edits": 0,
-  "host_correction": "Prior host statement inferred availability from a newer local compiler source and metadata.get returningNone. Actual installed launch parser rejects the keyword. Failed two BF16 cases preserved, other two passed; no post replay for incomplete candidate. Current lowerIR capture examines a direct scheduling intervention instead."
-}

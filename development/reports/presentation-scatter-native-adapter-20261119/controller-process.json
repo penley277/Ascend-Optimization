@@ -1,1 +1,0 @@
-{"pid": 3583404, "command": ["/data/hanle/ascend-optimization/runtime/hgkda-release-venv/bin/python", "/data/hanle/ascend-optimization/runs/presentation-scatter-native-adapter-20261119/controller.py", "--manifest", "/data/hanle/ascend-optimization/runs/presentation-scatter-native-adapter-20261119/manifest.json"]}

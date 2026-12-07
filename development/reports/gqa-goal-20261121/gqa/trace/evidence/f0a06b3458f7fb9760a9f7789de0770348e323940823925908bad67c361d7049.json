@@ -1,5 +1,0 @@
-{
-  "source_sha256": "9c3488b743b2c953259e72c1f75ef3dc060f63cfd5362576bd227171aae0aa08",
-  "author": "Codex",
-  "analysis": "本轮修复沿当前PV合并失败源码接续，原最佳472.46045μs独立冻结。完整四项已返回：FP16两项通过；BF16两项实际UB需求855552字节、可用196608字节。当前BCMLIR确实已把每个KV块的matmul从3降为2，但概率join生成两个3D tensor.insert_slice（128x128x2，末轴步长2），V复制生成128x2x128广播再reshape。现阶段优先排查这些非连续交错操作引入的lowering缓冲。考虑将高低项按连续的两个BN区段排列，并让V也按相同两段排列，减少末轴交错写；相应转置、reshape是否被折叠、是否真正降低活跃缓冲由实际IR和编译决定。installed tl.cat语义仅接收1D且要求can_reorder=True；该选项允许元素重排，矩阵操作数的对应关系必须保持，因此请审慎使用，或用现有join/transpose/reshape表达。允许必要的分块调整，但须在diagnosis中明确较小M或N增加程序数或KV轮数的代价，优先保留已验收BM128/BN128。请给出一个具体可编译修复方案。BF16残差直接转dtype在极小尾部仍有下溢可能，原完整官方checker继续验收；浮点合并顺序也需要实测。若源码组织和实际IR显示存在明确的编译缓冲问题，请记录单算子IR备选，但本调用仅修复Triton。"
-}

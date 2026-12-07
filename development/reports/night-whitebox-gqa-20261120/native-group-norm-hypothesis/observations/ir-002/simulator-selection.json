@@ -1,7 +1,0 @@
-{
-  "kernel": "_gn_kernel",
-  "observed_task_duration_us": {
-    "_gn_kernel": 14.86
-  },
-  "selection": "largest accumulated AI-core task duration"
-}

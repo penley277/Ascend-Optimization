@@ -1,9 +1,0 @@
-{
-  "status": "original_four_passed",
-  "source_sha256": "c7de9e3207733ddffca530e3a1650576d5dd940caa608fdab4af1ef53736fba4",
-  "ir_sha256": "a6740bc8363fbdccf6ce19530d6b7adc5b941acb8bd935e32b19c0ec1dec7d2b",
-  "target_us": 183.70165,
-  "baseline": false,
-  "post_status": "complete",
-  "binary_binding": "/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa-ir-pv-overlap/post-ir-001/binary-binding-and-facts.json"
-}

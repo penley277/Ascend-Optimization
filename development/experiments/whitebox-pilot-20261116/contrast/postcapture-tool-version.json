@@ -1,5 +1,0 @@
-{
-  "package": "/data/hanle/ascend-optimization/runs/night-research-20261116/release-v6/hgkda",
-  "archive_sha256": "8e07218cc08c9ef050ffbc4f2383cab82a2d5e43ae81b3054ee4d0dd7395e913",
-  "scope": "post-generation collectors and trace persistence fixes only; model arms remain frozen to release-v5/method manifests"
-}

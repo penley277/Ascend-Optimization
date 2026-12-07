@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "2b6381c928f4847b4f5745949de69dfc9135298d13faeb012975a8ced10e2325",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only one launch keyword enable_dynamic_cv_pipeline=PERSIST_KV added. Removing it restores entireparent AST. Realinstalled backend invokes dynamicCVpass after Triton-to-linalg. Original math/guards/HG2/grid/strides/allocation/stages1 retained, no manualIR or extra compute.",
-  "prediction_corrections": "QK and PV are Cube operations; softmax and output normalization run onVector. Option controls a realbackend pass; application, buffers, numericalrounding and speedup remain subject to actualcompile/fourchecks/postobservations."
-}

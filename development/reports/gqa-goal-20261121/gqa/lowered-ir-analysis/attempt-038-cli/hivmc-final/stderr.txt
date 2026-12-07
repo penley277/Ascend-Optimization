@@ -1,2 +1,0 @@
-loc("/data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/lowered-ir-analysis/attempt-038-cli/stage-378.mlir":10:649): error: unknown attribute `hivmc_version` in dialect `hacc`
-Error opening /data/hanle/ascend-optimization/runs/gqa-goal-20261121/gqa/lowered-ir-analysis/attempt-038-cli/stage-378.mlir

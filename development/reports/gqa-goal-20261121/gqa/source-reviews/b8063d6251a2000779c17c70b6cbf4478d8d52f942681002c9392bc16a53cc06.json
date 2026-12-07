@@ -1,8 +1,0 @@
-{
-  "status": "reviewed_strict_triton",
-  "source_sha256": "b8063d6251a2000779c17c70b6cbf4478d8d52f942681002c9392bc16a53cc06",
-  "all_branches_reviewed": true,
-  "dependencies_reviewed": true,
-  "scope": "Only PART_TILES normalization: row inverse/predicate then broadcast multiply. Restored executable AST identical; host and generic branches unchanged.",
-  "numerical_scope": "Extra reciprocal/multiply rounding verified by unchanged originalfour. tl.where evaluates reciprocal even for zero denominator, but selects zero coefficient; finite zero accumulator then yields0. Nonfinite/NaN behavior differs outside official finite input contract. Parent D128/defaultscale lower exponent bound about-17.644 prevents FP32 P zero on unmasked finite bounded input. FP16 subnormal rounding can remain for extreme signed rows; no all-input precision proof."
-}
