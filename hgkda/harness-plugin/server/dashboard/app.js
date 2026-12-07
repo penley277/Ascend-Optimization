@@ -3,6 +3,7 @@
   "use strict";
 
   var TOKEN = (document.querySelector('meta[name="kda-token"]') || {}).content || "";
+  var BASE = (document.querySelector('meta[name="kda-base"]') || {}).content || "";
   var state = {
     runs: [],
     operators: [],
@@ -11,6 +12,8 @@
     run: null,
     history: null,
     operatorView: null,
+    overview: null,
+    overviewActive: false,
     diff: null,
     loading: false,
     timer: null
@@ -56,7 +59,7 @@
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 
   function api(path, params) {
-    var url = new URL(path, location.origin);
+    var url = new URL(BASE + path, location.origin);
     url.searchParams.set("token", TOKEN);
     Object.keys(params || {}).forEach(function (key) {
       if (params[key] !== null && params[key] !== undefined && params[key] !== "") {
@@ -107,7 +110,7 @@
   function statusBadge(status) {
     var text = status || "unknown";
     var klass = "badge";
-    if (["passed", "done", "returned", "target_met", "finished", "recorded", "reviewed", "completed"].indexOf(text) >= 0) klass += " ok";
+    if (["passed", "done", "returned", "target_met", "accepted", "finished", "recorded", "reviewed", "completed"].indexOf(text) >= 0) klass += " ok";
     else if (["failed", "raised", "blocked", "requires_attention", "stale", "timeout"].indexOf(text) >= 0) klass += " bad";
     else if (["awaiting_source_review", "awaiting_preflight_source_review", "running", "no_change", "pending"].indexOf(text) >= 0) klass += " warn";
     else klass += " info";
@@ -131,6 +134,7 @@
 
   function updateUrl() {
     var params = new URLSearchParams();
+    if (state.overviewActive) params.set("view", "overview");
     if (state.runId) params.set("run", state.runId);
     if (state.roundId) params.set("round", state.roundId);
     history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params.toString() : ""));
@@ -150,6 +154,7 @@
   }
 
   function selectRun(runId) {
+    hideOverview();
     state.runId = runId;
     state.roundId = null;
     state.operatorView = null;
@@ -184,7 +189,9 @@
   }
 
   function refresh() {
-    if (document.hidden || state.loading || !state.runId) return;
+    if (document.hidden || state.loading) return;
+    if (state.overviewActive) { loadOverview(); return; }
+    if (!state.runId) return;
     api("/api/state", { run: state.runId }).then(function (run) {
       state.run = run;
       var operator = run.run && run.run.operator;
@@ -201,6 +208,7 @@
   }
 
   function showOperator(name) {
+    hideOverview();
     state.operatorView = { name: name, detail: null, history: null };
     state.runId = null;
     state.roundId = null;
@@ -217,11 +225,213 @@
       });
   }
 
+  // ------------------------------------------------------------ 总览
+
+  function showOverview() {
+    state.overviewActive = true;
+    state.runId = null;
+    state.roundId = null;
+    state.operatorView = null;
+    state.diff = null;
+    document.getElementById("run-view").classList.add("hidden");
+    document.getElementById("overview").classList.remove("hidden");
+    updateUrl();
+    loadOverview();
+  }
+
+  function hideOverview() {
+    if (!state.overviewActive) return;
+    state.overviewActive = false;
+    document.getElementById("overview").classList.add("hidden");
+    document.getElementById("run-view").classList.remove("hidden");
+  }
+
+  function loadOverview() {
+    state.loading = true;
+    return api("/api/overview").then(function (overview) {
+      state.overview = overview;
+      renderAll();
+    }).catch(function (error) {
+      showError(error);
+    }).then(function () {
+      state.loading = false;
+    });
+  }
+
+  function renderOverview() {
+    var overview = state.overview || {};
+    var totals = overview.totals || {};
+    var header = document.getElementById("overview-header");
+    clear(header);
+    header.appendChild(el("div", { class: "title" },
+      el("div", { class: "operator", text: "总览" }),
+      el("div", { class: "sub" },
+        el("span", { text: "跨算子汇总" }),
+        el("span", { text: overview.distribution || "未找到分发根" }),
+        el("span", { text: overview.generated_at ? "生成于 " + fmtTime(overview.generated_at) : "" })
+      )
+    ));
+    header.appendChild(el("div", { class: "facts" },
+      fact("算子", String(totals.operators || 0)),
+      fact("已接收", String(totals.accepted || 0)),
+      fact("运行", String(totals.runs || 0)),
+      fact("正式点", String(totals.formal_points || 0), "big")
+    ));
+
+    var cards = document.getElementById("overview-cards");
+    clear(cards);
+    [
+      ["算子总数", totals.operators || 0],
+      ["已接收", totals.accepted || 0],
+      ["已登记运行", totals.runs || 0],
+      ["正式评测点", totals.formal_points || 0],
+      ["未计分尝试", totals.attempts || 0]
+    ].forEach(function (item) {
+      cards.appendChild(el("div", { class: "overview-card" },
+        el("span", { class: "label", text: item[0] }),
+        el("span", { class: "value", text: String(item[1]) })
+      ));
+    });
+
+    renderOverviewChart();
+    renderOverviewTable();
+    renderOverviewRecent();
+  }
+
+  function renderOverviewChart() {
+    var box = document.getElementById("overview-chart");
+    var empty = document.getElementById("overview-empty");
+    var legend = document.getElementById("overview-legend");
+    clear(box);
+    clear(legend);
+    legend.appendChild(el("span", null, el("i", { class: "swatch-ok" }), "最佳正式"));
+    legend.appendChild(el("span", null, el("i", { class: "swatch-best" }), "1.0 参考"));
+    var rows = ((state.overview && state.overview.operators) || [])
+      .filter(function (row) { return row.best_score !== null && row.best_score !== undefined; })
+      .slice(0, 20);
+    if (!rows.length) {
+      empty.hidden = false;
+      box.hidden = true;
+      return;
+    }
+    empty.hidden = true;
+    box.hidden = false;
+
+    var W = 900, rowH = 28, left = 168, right = 76, top = 24, bottom = 28;
+    var H = top + bottom + rows.length * rowH;
+    var values = rows.map(function (row) { return Number(row.best_score) || 0; });
+    var max = Math.max.apply(null, values);
+    max = Math.max(1, max * 1.08);
+    var innerW = W - left - right;
+    var x = function (value) { return left + (Math.max(0, Number(value) || 0) / max) * innerW; };
+
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "算子最佳正式分数" });
+    for (var tick = 0; tick <= 4; tick++) {
+      var value = (max * tick) / 4;
+      var px = x(value);
+      svg.appendChild(svgEl("line", { x1: px, y1: top - 6, x2: px, y2: H - bottom + 4, class: "grid-line" }));
+      var label = svgEl("text", { x: px, y: H - 8, "text-anchor": "middle", class: "axis-label" });
+      label.textContent = fmtScore(value);
+      svg.appendChild(label);
+    }
+    svg.appendChild(svgEl("line", { x1: x(1), y1: top - 6, x2: x(1), y2: H - bottom + 4, class: "ref-line" }));
+
+    rows.forEach(function (row, index) {
+      var y = top + index * rowH;
+      var group = svgEl("g", {
+        class: "ov-row", tabindex: "0", role: "button",
+        "aria-label": row.operator + " 最佳正式 " + fmtScore(row.best_score)
+      });
+      var name = svgEl("text", { x: left - 10, y: y + rowH / 2 + 4, "text-anchor": "end", class: "ov-name" });
+      name.textContent = row.operator;
+      group.appendChild(name);
+      group.appendChild(svgEl("rect", {
+        x: left, y: y + 6, width: Math.max(2, x(row.best_score) - left), height: rowH - 12,
+        rx: 2, class: row.best_full_passed ? "ov-bar ok" : "ov-bar"
+      }));
+      var score = svgEl("text", { x: x(row.best_score) + 6, y: y + rowH / 2 + 4, class: "ov-score" });
+      score.textContent = fmtScore(row.best_score);
+      group.appendChild(score);
+      group.addEventListener("click", function () { showOperator(row.operator); });
+      group.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          showOperator(row.operator);
+        }
+      });
+      svg.appendChild(group);
+    });
+    box.appendChild(svg);
+  }
+
+  function renderOverviewTable() {
+    var body = document.getElementById("overview-body");
+    var empty = document.getElementById("overview-table-empty");
+    clear(body);
+    var rows = (state.overview && state.overview.operators) || [];
+    empty.hidden = rows.length > 0;
+    rows.forEach(function (row) {
+      var bestClass = row.best_score === null || row.best_score === undefined ? "" : (row.best_full_passed ? "ok" : "bad");
+      body.appendChild(el("tr", {
+        tabindex: "0",
+        on: {
+          click: function () { showOperator(row.operator); },
+          keydown: function (event) { if (event.key === "Enter") showOperator(row.operator); }
+        }
+      },
+        el("td", null, el("span", { class: row.accepted ? "ok" : "", text: row.operator })),
+        el("td", null, statusBadge(row.status || "unknown")),
+        el("td", { class: "num", text: row.cann_score === null || row.cann_score === undefined ? "—" : fmtScore(row.cann_score) }),
+        el("td", { class: "num " + bestClass, text: row.best_score === null || row.best_score === undefined ? "—" : fmtScore(row.best_score) }),
+        el("td", { class: "num", text: String(row.runs || 0) }),
+        el("td", { class: "num", text: String(row.formal_points || 0) }),
+        el("td", { class: "num", text: String(row.attempts || 0) }),
+        el("td", { class: "muted", text: fmtTime(row.last_at) })
+      ));
+    });
+  }
+
+  function renderOverviewRecent() {
+    var body = document.getElementById("overview-recent");
+    var empty = document.getElementById("overview-recent-empty");
+    clear(body);
+    var rows = (state.overview && state.overview.recent) || [];
+    empty.hidden = rows.length > 0;
+    rows.forEach(function (row) {
+      body.appendChild(el("tr", {
+        tabindex: "0",
+        on: {
+          click: function () { openOverviewPoint(row); },
+          keydown: function (event) { if (event.key === "Enter") openOverviewPoint(row); }
+        }
+      },
+        el("td", { class: "mono", text: fmtTime(row.timestamp) }),
+        el("td", { text: row.operator }),
+        el("td", { class: "mono", text: row.round || "—" }),
+        el("td", { class: "num " + (row.full_passed ? "ok" : "bad"), text: fmtScore(row.score) }),
+        el("td", null, statusBadge(row.full_passed ? "passed" : (row.decision || "unknown"))),
+        el("td", { class: "mono", text: shortSha(row.source_sha256) })
+      ));
+    });
+  }
+
+  function openOverviewPoint(row) {
+    if (!row.run_id) return;
+    hideOverview();
+    state.runId = row.run_id;
+    state.roundId = row.round || null;
+    state.operatorView = null;
+    state.diff = null;
+    updateUrl();
+    loadRun();
+  }
+
   // ------------------------------------------------------------ 侧栏
 
   function renderSidebar() {
     var runFilter = (document.getElementById("run-filter").value || "").toLowerCase();
     var operatorFilter = (document.getElementById("operator-filter").value || "").toLowerCase();
+    document.getElementById("overview-entry").setAttribute("aria-current", state.overviewActive ? "true" : "false");
 
     var runs = state.runs.filter(function (run) {
       var text = (String(run.id) + " " + String(run.operator)).toLowerCase();
@@ -254,7 +464,7 @@
     clear(operatorList);
     if (!operators.length) operatorList.appendChild(el("li", { class: "empty", text: "尚无算子索引。" }));
     operators.forEach(function (row) {
-      var focused = state.operatorView && state.operatorView.name === row.operator;
+      var focused = !state.overviewActive && state.operatorView && state.operatorView.name === row.operator;
       operatorList.appendChild(el("li", null,
         el("button", {
           type: "button",
@@ -902,6 +1112,12 @@
   // ------------------------------------------------------------ 渲染入口
 
   function renderAll() {
+    if (state.overviewActive) {
+      renderOverview();
+      renderSidebar();
+      showError(null);
+      return;
+    }
     renderHeader();
     renderPipeline();
     renderSummary();
@@ -916,10 +1132,12 @@
   function bind() {
     document.getElementById("refresh").addEventListener("click", function () {
       loadRuns().then(function () {
-        if (state.runId) loadRun();
+        if (state.overviewActive) loadOverview();
+        else if (state.runId) loadRun();
         else if (state.operatorView) showOperator(state.operatorView.name);
       });
     });
+    document.getElementById("overview-entry").addEventListener("click", showOverview);
     document.getElementById("open-dash").addEventListener("click", function () {
       window.open(location.href, "_blank", "noopener");
     });
@@ -937,8 +1155,13 @@
   function start() {
     bind();
     var requestedRun = qs("run");
+    var requestedOverview = qs("view") === "overview";
     state.roundId = qs("round") || null;
     loadRuns().then(function () {
+      if (requestedOverview) {
+        showOverview();
+        return;
+      }
       if (requestedRun) {
         state.runId = requestedRun;
       } else if (state.runs.length) {

@@ -551,6 +551,10 @@ def write_message(message: dict) -> None:
 
 def main() -> int:
     core.log_line(f"mcp server started pid={os.getpid()}")
+    try:
+        dashboard.ensure()
+    except Exception as error:  # noqa: BLE001
+        core.log_line(f"dashboard startup failed: {type(error).__name__}: {error}")
     stream = sys.stdin.buffer
     while True:
         message = read_message(stream)

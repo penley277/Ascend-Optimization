@@ -1,6 +1,6 @@
 ---
 name: kernel-design
-description: 在 DeepSeek harness（omp）中驱动 HG-KDA 完成昇腾算子的证据分析、严格 Triton 候选设计、设备预检、KGS 完整评测与优化历史维护；使用 kda_* MCP 工具和本地 dashboard。
+description: 在 DeepSeek harness（omp 与桌面版 dsh）中驱动 HG-KDA 完成昇腾算子的证据分析、严格 Triton 候选设计、设备预检、KGS 完整评测与优化历史维护；使用 kda_* MCP 工具和本地 dashboard。
 ---
 
 # HG-KDA Kernel Design

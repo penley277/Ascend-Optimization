@@ -129,7 +129,11 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 page = (_dashboard_dir() / "index.html").read_text(encoding="utf8")
                 token = html.escape((_identity or {}).get("token") or "", quote=True)
+                base = (self._params().get("base") or "").strip()
+                if not base.startswith("/") or base.startswith("//") or ":" in base or "\\" in base:
+                    base = ""
                 page = page.replace("__KDA_TOKEN__", token)
+                page = page.replace("__KDA_BASE__", html.escape(base, quote=True))
                 self._send(200, page.encode("utf8"), "text/html; charset=utf-8")
                 return
             if path == "/app.js":
@@ -194,6 +198,9 @@ class Handler(BaseHTTPRequestHandler):
                 operator = entry.get("operator")
             limit = int(params.get("limit") or 0)
             self._json(200, core.operator_history(operator, limit=limit))
+            return
+        if path == "/api/overview":
+            self._json(200, core.overview())
             return
         if path == "/api/source":
             self._json(200, core.source_text(run_ref, params.get("sha") or None))

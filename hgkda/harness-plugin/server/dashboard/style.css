@@ -313,3 +313,35 @@ pre.diff .hunk { color: var(--info); }
   .brand p { display: none; }
   .pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 跨算子总览 */
+.overview-entry {
+  width: 100%; display: flex; align-items: center; gap: 7px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--fg);
+  padding: 8px 10px; border-radius: 8px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600;
+}
+.overview-entry svg { fill: currentColor; flex: none; }
+.overview-entry:hover { background: var(--surface-2); }
+.overview-entry[aria-current="true"] {
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  box-shadow: inset 2px 0 var(--accent);
+}
+.overview { display: flex; flex-direction: column; gap: 16px; }
+.overview.hidden { display: none !important; }
+#run-view { display: flex; flex-direction: column; gap: 16px; }
+.overview-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.overview-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 11px 13px; display: flex; flex-direction: column; gap: 3px;
+}
+.overview-card .label { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.overview-card .value { font-family: var(--mono); font-size: 20px; font-weight: 700; }
+.chart .ref-line { stroke: var(--faint); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.chart .ov-row { cursor: pointer; }
+.chart .ov-row:hover .ov-bar { filter: brightness(1.15); }
+.chart .ov-name { fill: var(--fg); font-size: 11.5px; font-family: var(--mono); }
+.chart .ov-score { fill: var(--muted); font-size: 11px; font-family: var(--mono); }
+.chart .ov-bar { fill: var(--info); }
+.chart .ov-bar.ok { fill: var(--ok); }
+.overview .chart { min-height: 0; }

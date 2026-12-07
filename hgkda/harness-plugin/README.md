@@ -1,6 +1,6 @@
 # HG-KDA Kernel Design · harness 插件
 
-把 [HG-KDA](../..) 的算子诊断与严格 Triton 优化流程接入 DeepSeek harness（omp）。插件提供：
+把 [HG-KDA](../..) 的算子诊断与严格 Triton 优化流程接入 DeepSeek harness（omp）与 DeepSeek Harness 桌面版（dsh）。插件提供：
 
 - **kernel design 入口**：从交付清单准备运行、执行 `hgkda.runtime` 显式动作、登记修改前决策和逐路径审查、提交 KGS 完整评测。
 - **无头循环**：用 `omp -p` 在运行工作区启动子代理，共享同一运行目录和工具。
@@ -15,6 +15,9 @@
 hgkda/harness-plugin/
 ├── .claude-plugin/plugin.json     插件清单
 ├── .mcp.json                      stdio MCP server 声明
+├── cordis.patch.yml               dsh bundle 层
+├── index.js                       dsh Host 入口（MCP、skill、/hgkda/ dashboard 代理）
+├── client.cjs                     dsh 浏览器入口（左侧栏 HG-KDA 面板）
 ├── skills/kernel-design/SKILL.md  编排与硬约束
 ├── commands/kda.md                /hgkda-kernel-design:kda
 ├── server/
@@ -55,6 +58,8 @@ flowchart LR
 /marketplace add ./Ascend-Optimization
 /marketplace install hgkda-kernel-design@ascend-optimization
 ```
+
+DeepSeek Harness 桌面版（dsh）的安装见[其他机器安装](#其他机器安装)中的 dsh 小节。
 
 也可以直接用插件目录启动一次会话：
 
@@ -149,10 +154,11 @@ omp --plugin-dir ./Ascend-Optimization/hgkda/harness-plugin
 
 ### 版本与发布
 
-同时更新以下三处版本，保持一致：
+同时更新以下四处版本，保持一致：
 
 - `.claude-plugin/plugin.json`
 - `package.json`
+- `server/kda_core.py` 的 `PLUGIN_VERSION`
 - `.omp-plugin/marketplace.json` 与 `.claude-plugin/marketplace.json` 的插件条目 `version`
 
 marketplace 条目的 `version` 用于升级检测。发布流程：
@@ -162,8 +168,8 @@ cd Ascend-Optimization
 python3 -m unittest discover -s hgkda/harness-plugin/tests -v
 
 git add hgkda/harness-plugin .omp-plugin .claude-plugin README.md hgkda/README.md
-git commit -m "harness-plugin: release v0.2.0"
-git tag v0.2.0
+git commit -m "harness-plugin: release v0.3.1"
+git tag v0.3.1
 git push origin main --tags
 ```
 
@@ -211,6 +217,51 @@ python3 /opt/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py doctor -
 /marketplace upgrade hgkda-kernel-design@ascend-optimization
 ```
 
+### DeepSeek Harness 桌面版（dsh）
+
+插件同时是一个 dsh bundle，Host 与浏览器两半区共用同一份服务端代码：
+
+- `package.json` 的 `dsh.bundle` 指向 `cordis.patch.yml`；`index.js` 注册 `hgkda` MCP server 与 `kernel-design` skill。
+- `package.json` 的 `dsh.client` 与 `exports["./client"]` 指向 `client.cjs`；浏览器半区在 DSH 左侧栏注册 `HG-KDA` 全局面板，主区域以同源 iframe 打开 `/hgkda/dashboard/`。
+- `index.js` 在 Host 的 `webServer` 上注册 `/hgkda/` 前缀路由，把面板代理到 MCP server 内的 dashboard。面板不直接访问 dashboard 端口。
+
+打包（无编译步骤）：
+
+```bash
+cd hgkda/harness-plugin
+npm pack --pack-destination ../../dist
+# -> ../../dist/hgkda-kernel-design-0.3.1.tgz
+```
+
+本地桌面版：先启动一次 Desktop 初始化 `desktop` profile，完全退出后安装，再重新打开：
+
+```bash
+dsh plugin --profile desktop add dist/hgkda-kernel-design-0.3.1.tgz
+dsh plugin --profile desktop list
+```
+
+重新打开后，左侧栏出现 `HG-KDA` 面板；Host 同时注册 MCP 工具 `mcp__hgkda__kda_*` 与 skill `kernel-design`（可直接 `/kernel-design` 调起）。
+
+#### Windows 桌面远程 SSH 运行
+
+用户实际可能在 Windows 桌面通过 SSH 连接远端 Linux 运行优化。此时 **DSH Host、MCP server、dashboard 都在远端**，左侧栏面板也必须由远端 Host 提供：
+
+1. 插件安装到**远端** profile，而不是 Windows 的 `desktop` profile。连上远端后，插件页操作的就是远端 Host；也可以在远端执行：
+   ```bash
+   dsh plugin --profile <远端 profile> add /path/to/hgkda-kernel-design-0.3.1.tgz
+   ```
+2. 在**远端**启动 dsh 的环境中设置 `HGKDA_DISTRIBUTION`、`HGKDA_ENVIRONMENT`、`HGKDA_PYTHON`（如需要），不是 Windows 环境变量。
+3. Desktop 内置 Remote 插件的“同步”只接受可解析的 npm/Git 依赖；本地 tgz 或 `file:`/`link:` 安装会显示 `local-path dependency; it cannot be resolved on the remote`。要用同步，请把插件发布到 npm 或独立 Git 仓库后再安装；否则直接把 tgz 拷到远端安装。
+4. 面板通过远端 Host 的 `/hgkda/dashboard/` 加载，走现有 Remote 隧道，不需要额外 `ssh -L`。只有想在 Windows 浏览器单独打开完整 dashboard 时，才需要把远端 dashboard 端口转发到本地。
+
+MCP server 启动时会自动启动 dashboard；若端口被占用或 Python 不可用，面板会显示“HG-KDA dashboard 尚未运行”，在会话中调用 `kda_dashboard`（action=ensure）后刷新即可。
+
+#### 面板 404 / 左栏不出现
+
+- `dashboard/` 或 `/hgkda/dashboard/` 返回 404：Host 半区没有注册代理。确认当前 profile 的 `hgkda-kernel-design` 是 0.3.1，并完整重启 Host；远端模式必须在远端 profile 安装，不能只装在 Windows 本地。
+- 在 Host 上打开 `http://127.0.0.1:3080/hgkda/healthz`：应返回 `{"status":"ok","plugin":"hgkda-kernel-design","dashboard":{"running":true,...}}`。404 表示代理未注册；`running:false` 表示 dashboard 未启动（看 `dashboard.error`）。
+- `plugins/events` 的 `ERR_FAILED`、`dsh-market/update` 的 502 通常来自 Remote 隧道或第三方插件市场，不是 HG-KDA；重连 SSH/重启远端 Host 后再看面板。
+
 ### 本地开发
 
 ```bash
@@ -236,7 +287,7 @@ omp --plugin-dir ./hgkda/harness-plugin
   "plugins": [
     {
       "name": "hgkda-kernel-design",
-      "version": "0.2.0",
+      "version": "0.3.1",
       "source": "./"
     }
   ]
@@ -255,7 +306,7 @@ omp --plugin-dir ./hgkda/harness-plugin
     "source": "git-subdir",
     "url": "https://github.com/<owner>/Ascend-Optimization.git",
     "path": "hgkda/harness-plugin",
-    "ref": "v0.2.0"
+    "ref": "v0.3.1"
   }
 }
 ```

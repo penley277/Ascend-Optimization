@@ -15,7 +15,6 @@ import json
 import os
 import re
 import secrets
-import shlex
 import shutil
 import signal
 import subprocess
@@ -27,7 +26,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SCHEMA_VERSION = "kda.plugin/v1"
-PLUGIN_VERSION = "0.1.0"
+PLUGIN_VERSION = "0.3.1"
 REQUIRED_ENVIRONMENT = ("container", "device", "device_python", "sdk", "lock", "kgs_server")
 CORE_ACTIONS = {"context", "pair", "simulate", "preflight", "evaluate", "generate"}
 LONG_ACTIONS = {"generate", "evaluate", "upstream-test", "simulate", "capture-compiled"}
@@ -854,9 +853,37 @@ def save_jobs(rows: list[dict]) -> None:
     write_json(jobs_path(), {"schema": "kda.jobs/v1", "jobs": rows[-200:]})
 
 
+def reap_child(pid: int | None) -> None:
+    """Reap a direct child without blocking; harmless for unknown or foreign PIDs."""
+    if os.name == "nt" or not pid:
+        return
+    try:
+        os.waitpid(int(pid), os.WNOHANG)
+    except (ChildProcessError, OSError):
+        pass
+
+
 def pid_alive(pid: int | None) -> bool:
     if not pid:
         return False
+    if os.name == "nt":
+        # os.kill(pid, 0) terminates a Windows process; query the exit code instead.
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        state = Path(f"/proc/{int(pid)}/stat").read_text(encoding="utf8", errors="replace").split()
+        if len(state) > 2 and state[2] == "Z":
+            return False
+    except OSError:
+        pass
     try:
         os.kill(pid, 0)
         return True
@@ -875,14 +902,14 @@ def active_job(run_id: str) -> dict | None:
 
 def launch_prompt(entry: dict, run: Path, extra: str | None) -> str:
     operator = entry.get("operator")
-    prompt = f"""你是 HG-KDA kernel design 子代理，在 DeepSeek harness（omp）中工作。
+    prompt = f"""你是 HG-KDA kernel design 子代理，在 DeepSeek harness（omp/dsh）中工作。
 运行目录：{run}
 算子：{operator}
 工作区：{run / 'workspace'}
 
 开始前读取 skill://kernel-design；若 skill 未加载，直接读取 {find_plugin_root() / 'skills/kernel-design/SKILL.md'}。
 按其中流程使用 mcp__hgkda__kda_* 工具；若工具不可用，使用
-python {find_plugin_root() / 'server/kda_cli.py'} <action> --run {entry.get('id')}。
+"{sys.executable or ('python' if os.name == 'nt' else 'python3')}" {find_plugin_root() / 'server/kda_cli.py'} <action> --run {entry.get('id')}。
 先调用 kda_status 确认当前阶段，再按需调用 kda_operators（读取算子交付、合同与既有成绩）、
 kda_advance（context/pair/simulate/preflight/evaluate）和 kda_history（历史性能点）。
 
@@ -920,6 +947,9 @@ def launch_design(
     binary = shutil.which(harness)
     if not binary:
         raise KdaError(f"未找到 harness 可执行文件：{harness}；设置 KDA_HARNESS_BIN")
+    launch_prefix = [binary]
+    if os.name == "nt" and Path(binary).suffix.lower() in {".cmd", ".bat"}:
+        launch_prefix = ["cmd.exe", "/c", binary]
     plugin_root = find_plugin_root()
     prompt = launch_prompt(entry, run, extra_prompt)
     job_id = f"job-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}"
@@ -928,7 +958,7 @@ def launch_design(
     log_path = job_dir / (job_id + ".log")
     exit_path = job_dir / (job_id + ".exit")
     argv = [
-        binary, "-p", "--mode", "json",
+        *launch_prefix, "-p", "--mode", "json",
         "--cwd", str(run / "workspace"),
         "--add-dir", str(plugin_root),
         "--plugin-dir", str(plugin_root),
@@ -940,7 +970,12 @@ def launch_design(
     if max_time:
         argv += ["--max-time", max_time]
     argv.append(prompt)
-    script = shlex.join(argv) + f"; printf '%s' $? > {shlex.quote(str(exit_path))}"
+    watcher = (
+        "import subprocess, sys\n"
+        "code = subprocess.call(sys.argv[2:])\n"
+        "open(sys.argv[1], 'w', encoding='utf8').write(str(code))\n"
+    )
+    launch = [sys.executable, "-c", watcher, str(exit_path), *argv]
     env = dict(os.environ)
     env.update({
         "KDA_HOME": str(state_home()),
@@ -952,16 +987,21 @@ def launch_design(
         env["HGKDA_DISTRIBUTION"] = entry["distribution"]
     if entry.get("environment"):
         env["HGKDA_ENVIRONMENT"] = entry["environment"]
+    detach = (
+        {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS}
+        if os.name == "nt"
+        else {"start_new_session": True}
+    )
     log_handle = log_path.open("ab")
     try:
         process = subprocess.Popen(
-            ["bash", "-lc", script],
+            launch,
             cwd=str(run / "workspace"),
             env=env,
             stdin=subprocess.DEVNULL,
             stdout=log_handle,
             stderr=subprocess.STDOUT,
-            start_new_session=True,
+            **detach,
         )
     finally:
         log_handle.close()
@@ -995,6 +1035,7 @@ def launch_design(
 
 
 def refresh_job(job: dict) -> dict:
+    reap_child(job.get("pid"))
     exit_path = Path(job.get("exit_file", ""))
     if job.get("status") == "stopped" and not pid_alive(job.get("pid")):
         return job
@@ -1027,14 +1068,26 @@ def job_action(action: str = "status", job_id: str | None = None, run_reference:
     job = rows[-1]
     if action == "stop":
         if job.get("status") == "running" and pid_alive(job.get("pid")):
+            pid = int(job["pid"])
             try:
-                os.killpg(os.getpgid(job["pid"]), signal.SIGTERM)
+                if os.name == "nt":
+                    result = subprocess.run(
+                        ["taskkill", "/T", "/F", "/PID", str(pid)],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        check=False,
+                    )
+                    if result.returncode != 0 and pid_alive(pid):
+                        raise OSError(f"taskkill exited {result.returncode}")
+                else:
+                    os.killpg(os.getpgid(pid), signal.SIGTERM)
             except OSError as error:
                 raise KdaError("停止作业失败：" + str(error))
             for _ in range(20):
                 if not pid_alive(job.get("pid")):
                     break
                 time.sleep(0.25)
+            reap_child(job.get("pid"))
             job["status"] = "stopped"
             job["finished_at"] = utcnow()
         return {"status": "stopped", "job": job}
@@ -1537,6 +1590,108 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
             for entry in runs
         ],
         "note": "分数来自各运行目录内绑定源码的正式评测 geo_mean；不同参考或合同不自动可比。交付起点取自 operators/index.json。",
+    }
+
+
+def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dict:
+    """跨算子汇总交付起点、正式评测点与未计分尝试。
+
+    只按算子聚合绑定当前源码的正式评测；交付起点来自交付索引，
+    是独立参考，不与其他算子的曲线混合比较。
+    """
+    distribution = distribution or resolve_distribution()
+    rows = operator_rows(distribution)
+    runs = load_registry()
+    grouped: dict[str, list[dict]] = {}
+    for entry in runs:
+        grouped.setdefault(entry.get("operator"), []).append(entry)
+    operators: list[dict] = []
+    recent: list[dict] = []
+    totals = {
+        "operators": len(rows),
+        "accepted": 0,
+        "runs": len(runs),
+        "formal_points": 0,
+        "attempts": 0,
+    }
+    for row in rows:
+        name = row.get("operator")
+        op_runs = grouped.get(name) or []
+        best_score = None
+        best_point = None
+        formal = 0
+        attempts = 0
+        last_at = None
+        for entry in op_runs:
+            try:
+                state = state_summary(entry.get("id"))
+            except KdaError:
+                continue
+            dedup: dict[str, dict] = {}
+            for record in state.get("rounds") or []:
+                started = record.get("started_at")
+                if started and (last_at is None or started > last_at):
+                    last_at = started
+                formal_record = record.get("formal")
+                if formal_record and formal_record.get("score") is not None:
+                    source = formal_record.get("source_sha256") or record.get("output_sha256")
+                    timestamp = formal_record.get("timestamp") or started
+                    point = {
+                        "operator": name,
+                        "run_id": entry.get("id"),
+                        "round": record.get("id"),
+                        "round_index": record.get("index"),
+                        "timestamp": timestamp,
+                        "score": formal_record.get("score"),
+                        "accepted": formal_record.get("accepted"),
+                        "full_passed": formal_record.get("full_passed"),
+                        "decision": formal_record.get("decision"),
+                        "source_sha256": source,
+                        "method": record.get("method"),
+                    }
+                    dedup[source or f"round:{record.get('id')}"] = point
+                    if timestamp and (last_at is None or timestamp > last_at):
+                        last_at = timestamp
+                else:
+                    attempts += 1
+            for point in dedup.values():
+                formal += 1
+                score = point.get("score")
+                if best_score is None or (score is not None and score > best_score):
+                    best_score = score
+                    best_point = point
+                recent.append(point)
+        if row.get("accepted"):
+            totals["accepted"] += 1
+        totals["formal_points"] += formal
+        totals["attempts"] += attempts
+        operators.append({
+            "operator": name,
+            "status": row.get("status"),
+            "accepted": bool(row.get("accepted")),
+            "cann_score": row.get("cann_score"),
+            "runs": len(op_runs),
+            "formal_points": formal,
+            "attempts": attempts,
+            "best_score": best_score,
+            "best_full_passed": bool(best_point and best_point.get("full_passed")),
+            "best_run_id": best_point.get("run_id") if best_point else None,
+            "best_round": best_point.get("round") if best_point else None,
+            "last_at": last_at,
+        })
+    operators.sort(key=lambda item: (item["best_score"] is None, -(item["best_score"] or 0.0), item["operator"] or ""))
+    recent.sort(
+        key=lambda item: (item.get("timestamp") or "", item.get("run_id") or "", item.get("round") or ""),
+        reverse=True,
+    )
+    return {
+        "schema": "kda.overview/v1",
+        "generated_at": utcnow(),
+        "distribution": str(distribution) if distribution else None,
+        "totals": totals,
+        "operators": operators,
+        "recent": recent[:recent_limit],
+        "note": "每行只汇总绑定源码的正式评测；交付起点来自 operators/index.json，是独立参考，不连入曲线。",
     }
 
 

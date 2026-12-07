@@ -1,9 +1,43 @@
 {
   "name": "hgkda-kernel-design",
-  "version": "0.1.0",
+  "version": "0.3.1",
   "private": true,
-  "description": "DeepSeek harness（omp）中的 HG-KDA kernel design 插件：MCP 工具、skill、命令与本地 dashboard。",
+  "type": "module",
+  "main": "index.js",
+  "description": "HG-KDA kernel design 插件：在 omp 与 DeepSeek Harness 桌面版（dsh）中提供 MCP 工具、skill、命令与本地 dashboard。",
+  "files": [
+    ".claude-plugin/plugin.json",
+    ".mcp.json",
+    "README.md",
+    "commands/",
+    "cordis.patch.yml",
+    "client.cjs",
+    "index.js",
+    "server/dashboard/",
+    "server/kda_cli.py",
+    "server/kda_core.py",
+    "server/kda_dashboard.py",
+    "server/kda_mcp.py",
+    "skills/"
+  ],
   "omp": {
     "extensions": []
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.cjs",
+    "./package.json": "./package.json"
   }
 }

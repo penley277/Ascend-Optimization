@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="kda-token" content="__KDA_TOKEN__">
+<meta name="kda-base" content="__KDA_BASE__">
 <title>HG-KDA · Kernel Design</title>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="topbar">
@@ -26,7 +27,16 @@
 <div id="error" class="error-banner" hidden></div>
 
 <div class="layout">
-  <aside class="sidebar" aria-label="运行与算子">
+  <aside class="sidebar" aria-label="总览、运行与算子">
+    <button id="overview-entry" class="overview-entry" type="button" aria-current="false" title="跨算子总览">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+        <rect x="1.5" y="1.5" width="5.2" height="5.2" rx="1"></rect>
+        <rect x="9.3" y="1.5" width="5.2" height="5.2" rx="1"></rect>
+        <rect x="1.5" y="9.3" width="5.2" height="5.2" rx="1"></rect>
+        <rect x="9.3" y="9.3" width="5.2" height="5.2" rx="1"></rect>
+      </svg>
+      <span>总览</span>
+    </button>
     <section class="side-section">
       <div class="side-head">
         <h2>运行</h2>
@@ -50,6 +60,72 @@
   </aside>
 
   <main class="main">
+    <section id="overview" class="overview hidden" aria-label="跨算子总览">
+      <section id="overview-header" class="run-header" aria-live="polite"></section>
+      <div id="overview-cards" class="overview-cards"></div>
+      <article class="card chart-card">
+        <div class="card-head">
+          <div>
+            <h2>算子最佳正式分数</h2>
+            <p class="muted">只统计绑定源码的正式评测；交付起点是独立参考，不连入图表</p>
+          </div>
+          <div id="overview-legend" class="legend"></div>
+        </div>
+        <div id="overview-chart" class="chart" role="img" aria-label="算子最佳正式分数"></div>
+        <div id="overview-empty" class="empty" hidden>尚无正式评测点。</div>
+      </article>
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>算子总览</h2>
+            <p class="muted">点击行进入算子视图</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="rounds">
+            <thead>
+              <tr>
+                <th scope="col">算子</th>
+                <th scope="col">状态</th>
+                <th scope="col">交付分数</th>
+                <th scope="col">最佳正式</th>
+                <th scope="col">运行</th>
+                <th scope="col">正式点</th>
+                <th scope="col">未计分</th>
+                <th scope="col">最近更新</th>
+              </tr>
+            </thead>
+            <tbody id="overview-body"></tbody>
+          </table>
+        </div>
+        <div id="overview-table-empty" class="empty" hidden>尚无算子。</div>
+      </section>
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>最近正式评测</h2>
+            <p class="muted">跨算子，按时间倒序</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="rounds">
+            <thead>
+              <tr>
+                <th scope="col">时间</th>
+                <th scope="col">算子</th>
+                <th scope="col">轮次</th>
+                <th scope="col">分数</th>
+                <th scope="col">状态</th>
+                <th scope="col">源码</th>
+              </tr>
+            </thead>
+            <tbody id="overview-recent"></tbody>
+          </table>
+        </div>
+        <div id="overview-recent-empty" class="empty" hidden>尚无正式评测点。</div>
+      </section>
+    </section>
+    <div id="run-view">
     <section id="run-header" class="run-header" aria-live="polite"></section>
     <section id="pipeline" class="pipeline" aria-label="优化流程"></section>
     <section class="columns">
@@ -116,6 +192,7 @@
         <div id="events-empty" class="empty" hidden>尚无 trace 事件。</div>
       </article>
     </section>
+    </div>
   </main>
 </div>
 
@@ -129,6 +206,6 @@
   </div>
 </div>
 
-<script src="/app.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

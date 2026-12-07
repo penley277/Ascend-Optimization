@@ -196,6 +196,19 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(detail["manifest"]["formal_cases"], 3)
         self.assertTrue(detail["source"]["matches_manifest"])
 
+    def test_overview(self):
+        data = core.overview()
+        self.assertEqual(data["schema"], "kda.overview/v1")
+        self.assertEqual(data["totals"]["operators"], 1)
+        self.assertEqual(data["totals"]["accepted"], 1)
+        self.assertEqual(data["totals"]["formal_points"], 1)
+        row = data["operators"][0]
+        self.assertEqual(row["operator"], "demo")
+        self.assertEqual(row["best_score"], 0.9)
+        self.assertTrue(row["best_full_passed"])
+        self.assertEqual(row["runs"], 1)
+        self.assertEqual(data["recent"][0]["operator"], "demo")
+
     def test_state_pipeline_rounds_and_feedback(self):
         state = core.state_summary("demo-run")
         self.assertEqual(state["run"]["source_sha256"], self.data["candidate_sha"])
@@ -253,11 +266,22 @@ class PluginTests(unittest.TestCase):
         with urllib.request.urlopen(base + "/api/state?run=demo-run&token=" + token, timeout=3) as response:
             state = json.loads(response.read())
         self.assertEqual(state["run"]["operator"], "demo")
+        with urllib.request.urlopen(base + "/api/overview?token=" + token, timeout=3) as response:
+            overview = json.loads(response.read())
+        self.assertEqual(overview["operators"][0]["operator"], "demo")
+        self.assertEqual(overview["operators"][0]["best_score"], 0.9)
         with urllib.request.urlopen(base + "/?token=" + token, timeout=3) as response:
             html = response.read().decode("utf8")
         self.assertIn("HG-KDA", html)
         self.assertNotIn("__KDA_TOKEN__", html)
         self.assertIn(token, html)
+        self.assertIn('href="style.css"', html)
+        with urllib.request.urlopen(base + "/?token=" + token + "&base=/hgkda/dashboard", timeout=3) as response:
+            hosted = response.read().decode("utf8")
+        self.assertIn('name="kda-base" content="/hgkda/dashboard"', hosted)
+        with urllib.request.urlopen(base + "/?token=" + token + "&base=//evil.example", timeout=3) as response:
+            rejected = response.read().decode("utf8")
+        self.assertIn('name="kda-base" content=""', rejected)
 
     def test_cli(self):
         import subprocess
@@ -287,6 +311,19 @@ class PackageTests(unittest.TestCase):
         self.assertIn("${CLAUDE_PLUGIN_ROOT}", server["args"][0])
         self.assertNotIn("${HOME}", json.dumps(server))
         self.assertGreaterEqual(server["timeout"], 600000)
+
+    def test_dsh_bundle_manifest(self):
+        package = json.loads((PLUGIN / "package.json").read_text(encoding="utf8"))
+        self.assertEqual(package["type"], "module")
+        self.assertTrue((PLUGIN / package["main"]).is_file())
+        patch = PLUGIN / package["dsh"]["bundle"]["patch"]
+        self.assertTrue(patch.is_file())
+        self.assertIn(package["name"], patch.read_text(encoding="utf8"))
+        self.assertEqual(package["dsh"]["client"]["platform"], "web")
+        client = PLUGIN / package["exports"]["./client"]
+        self.assertTrue(client.is_file())
+        self.assertIn("sidebar.panellist", client.read_text(encoding="utf8"))
+        self.assertIn("/hgkda/dashboard/", client.read_text(encoding="utf8"))
 
     def test_skill_and_command_exist(self):
         self.assertTrue((PLUGIN / "skills/kernel-design/SKILL.md").is_file())
