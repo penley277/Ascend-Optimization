@@ -3,15 +3,19 @@
 // The same package also ships the omp/Claude plugin (.claude-plugin/plugin.json,
 // .mcp.json). This module only wires the existing Python MCP server and skill
 // into a dsh Host; it contains no device logic and no candidate generation.
-import { readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { spawnSync } from 'node:child_process'
+import { readFileSync, statSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = dirname(fileURLToPath(import.meta.url))
 const ENV_PREFIXES = ['HGKDA_', 'KDA_']
 const DASHBOARD_BASE = '/hgkda/dashboard'
-const DASHBOARD_ROUTE = '/hgkda/'
+// DSH route paths are absolute and carry no trailing slash. A prefix route
+// matches the path itself and `<path>/...`, so '/hgkda' covers both the
+// dashboard page and every nested API/static request.
+const DASHBOARD_ROUTE = '/hgkda'
 
 export const name = 'hgkda-kernel-design'
 export const inject = ['mcpManager', 'skills']
@@ -24,9 +28,121 @@ function inheritedEnvironment() {
   return env
 }
 
-function pythonCommand() {
-  if (process.env.HGKDA_PYTHON) return process.env.HGKDA_PYTHON
-  return process.platform === 'win32' ? 'python' : 'python3'
+let pythonProbe = null
+
+function runPython(launch, args, timeout) {
+  try {
+    const result = spawnSync(launch.command, [...launch.args, ...args], {
+      encoding: 'utf8',
+      timeout,
+      windowsHide: true,
+      maxBuffer: 1024 * 1024,
+    })
+    return {
+      ok: !result.error && result.status === 0,
+      status: result.status,
+      stdout: result.stdout || '',
+      stderr: result.stderr || '',
+      error: result.error ? String(result.error.message || result.error) : '',
+    }
+  } catch (error) {
+    return { ok: false, status: null, stdout: '', stderr: '', error: String((error && error.message) || error) }
+  }
+}
+
+function probePython(launch) {
+  const version = runPython(launch, ['-c', 'import sys; print("%d.%d" % sys.version_info[:2])'], 8000)
+  if (!version.ok) {
+    return {
+      ok: false,
+      command: launch.command,
+      args: launch.args,
+      error: (version.error || version.stderr || version.stdout || 'python did not start').trim().slice(-2000),
+    }
+  }
+  const versionText = (version.stdout.trim().split(/\s+/).pop() || '').trim()
+  const parts = versionText.split('.').map(Number)
+  if (!(parts[0] > 3 || (parts[0] === 3 && parts[1] >= 10))) {
+    return {
+      ok: false,
+      command: launch.command,
+      args: launch.args,
+      version: versionText,
+      error: `Python 3.10+ is required; ${versionText || 'unknown'} was found`,
+    }
+  }
+  // Probe the real MCP module so import, syntax, and path failures surface in
+  // the panel instead of only as "Connection closed".
+  const module = runPython(launch, [join(root, 'server', 'kda_mcp.py'), '--probe'], 15000)
+  let detail = null
+  try {
+    detail = JSON.parse(module.stdout.trim().split(/\r?\n/).pop())
+  } catch (error) {
+    detail = null
+  }
+  if (!module.ok || !detail || detail.ok === false) {
+    return {
+      ok: false,
+      stage: 'module',
+      command: launch.command,
+      args: launch.args,
+      version: versionText,
+      error: (detail && detail.error) || (module.error || module.stderr || module.stdout || 'MCP module import failed').trim().slice(-3000),
+    }
+  }
+  return {
+    ok: true,
+    command: launch.command,
+    args: launch.args,
+    version: versionText,
+    plugin: detail.version,
+  }
+}
+
+function pythonLaunch() {
+  const candidates = []
+  if (process.env.HGKDA_PYTHON) candidates.push({ command: process.env.HGKDA_PYTHON, args: [] })
+  if (process.platform === 'win32') {
+    candidates.push(
+      { command: 'py', args: ['-3'] },
+      { command: 'python', args: [] },
+      { command: 'python3', args: [] },
+    )
+  } else {
+    candidates.push({ command: 'python3', args: [] }, { command: 'python', args: [] })
+  }
+  const now = Date.now()
+  if (pythonProbe && (pythonProbe.ok || now - pythonProbe.at < 15000)) return pythonProbe
+  let firstFailure = null
+  for (const candidate of candidates) {
+    const probe = probePython(candidate)
+    if (!firstFailure) firstFailure = { ...probe, at: now }
+    if (probe.ok) {
+      pythonProbe = { ...probe, at: now }
+      return pythonProbe
+    }
+    // A working interpreter that cannot import the MCP module is a real
+    // configuration failure; trying another one would only repeat it.
+    if (probe.stage === 'module') {
+      pythonProbe = { ...probe, at: now }
+      return pythonProbe
+    }
+  }
+  pythonProbe = firstFailure
+  return pythonProbe
+}
+
+function pythonHealth() {
+  const probe = pythonLaunch()
+  const value = {
+    command: probe.command,
+    args: probe.args,
+    ok: Boolean(probe.ok),
+  }
+  if (probe.version) value.version = probe.version
+  if (probe.plugin) value.plugin = probe.plugin
+  if (probe.error) value.error = probe.error
+  return value
 }
 
 function readSkill(file) {
@@ -67,10 +183,11 @@ function readDashboardState() {
 
 function dashboardUnavailable(message) {
   const text = escapeHtml(message || 'dashboard is not running')
-  const page = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>HG-KDA</title>
+  const page = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="refresh" content="3"><title>HG-KDA</title>
 <body style="margin:0;padding:32px;font:14px/1.6 system-ui,sans-serif;background:#f4f1ea;color:#201c17">
 <h1 style="font-size:18px">HG-KDA dashboard 尚未运行</h1>
-<p>MCP server 启动时会自动启动 dashboard；也可以在会话中调用 <code>kda_dashboard</code>（action=ensure）后刷新。</p>
+<p>MCP server 启动时会自动启动 dashboard，本页每 3 秒重试；也可以在会话中调用 <code>kda_dashboard</code>（action=ensure）。</p>
 <p style="color:#6d655a">${text}</p></body></html>`
   return new Response(page, {
     status: 503,
@@ -80,6 +197,9 @@ function dashboardUnavailable(message) {
 
 async function dashboardResource(request) {
   const url = new URL(request.url)
+  if (url.pathname === DASHBOARD_ROUTE || url.pathname === DASHBOARD_ROUTE + '/') {
+    return Response.redirect(url.origin + DASHBOARD_BASE + '/' + url.search, 308)
+  }
   if (url.pathname === DASHBOARD_BASE) {
     return Response.redirect(url.origin + DASHBOARD_BASE + '/' + url.search, 308)
   }
@@ -124,26 +244,71 @@ function jsonResponse(value, status = 200) {
   })
 }
 
-async function hostHealth() {
+function mcpStatus(manager) {
+  if (!manager || typeof manager.list !== 'function') return { name: 'hgkda', state: 'unknown' }
+  try {
+    const row = manager.list().find(item => item.name === 'hgkda')
+    if (!row) return { name: 'hgkda', state: 'unregistered' }
+    const status = row.status || {}
+    return {
+      name: 'hgkda',
+      configured: row.configured,
+      state: status.state || 'unknown',
+      reason: status.reason,
+      lastError: status.lastError,
+    }
+  } catch (error) {
+    return { name: 'hgkda', state: 'unknown', error: String((error && error.message) || error) }
+  }
+}
+
+function mcpStartupLog() {
+  try {
+    const path = join(tmpdir(), 'hgkda-mcp-startup.log')
+    const stat = statSync(path)
+    if (Date.now() - stat.mtimeMs > 10 * 60 * 1000) return null
+    return readFileSync(path, 'utf8').slice(-4000)
+  } catch (error) {
+    return null
+  }
+}
+
+function hostEnvironment() {
+  // /hgkda/healthz is reachable without the dashboard token; report only
+  // whether each override exists, never its absolute path.
+  return {
+    distribution: Boolean(process.env.HGKDA_DISTRIBUTION || process.env.HGKDA_ROOT),
+    environment: Boolean(process.env.HGKDA_ENVIRONMENT),
+    python: Boolean(process.env.HGKDA_PYTHON),
+    stateHome: Boolean(process.env.KDA_HOME),
+  }
+}
+
+async function hostHealth(manager) {
+  const base = {
+    status: 'ok',
+    plugin: 'hgkda-kernel-design',
+    mcp: { ...mcpStatus(manager), startupLog: mcpStartupLog() },
+    python: pythonHealth(),
+    config: hostEnvironment(),
+  }
   let state
   try {
     state = readDashboardState()
   } catch (error) {
-    return jsonResponse({ status: 'ok', plugin: 'hgkda-kernel-design', dashboard: { running: false, error: error.message } })
+    return jsonResponse({ ...base, dashboard: { running: false, error: error.message } })
   }
   try {
     const response = await fetch(`http://127.0.0.1:${state.port}/healthz`, { method: 'GET' })
     if (!response.ok) throw new Error(`dashboard health HTTP ${response.status}`)
     const health = await response.json()
     return jsonResponse({
-      status: 'ok',
-      plugin: 'hgkda-kernel-design',
+      ...base,
       dashboard: { running: true, port: Number(state.port), health },
     })
   } catch (error) {
     return jsonResponse({
-      status: 'ok',
-      plugin: 'hgkda-kernel-design',
+      ...base,
       dashboard: { running: false, port: Number(state.port), error: error.message },
     })
   }
@@ -159,11 +324,7 @@ export function apply(ctx) {
     webCtx.effect(() => {
       const register = route => webCtx.webServer.register(route)
       const disposers = [
-        register({ kind: 'exact', path: '/hgkda/healthz', resource: hostHealth }),
-        register({ kind: 'exact', path: DASHBOARD_BASE, resource: dashboardResource }),
-        register({ kind: 'exact', path: DASHBOARD_BASE + '/', resource: dashboardResource }),
-        register({ kind: 'exact', path: DASHBOARD_BASE + '/style.css', resource: dashboardResource }),
-        register({ kind: 'exact', path: DASHBOARD_BASE + '/app.js', resource: dashboardResource }),
+        register({ kind: 'exact', path: '/hgkda/healthz', resource: () => hostHealth(ctx.mcpManager) }),
         register({ kind: 'prefix', path: DASHBOARD_ROUTE, resource: dashboardResource }),
       ]
       if (webCtx.logger && typeof webCtx.logger.info === 'function') webCtx.logger.info('hgkda: dashboard proxy registered at /hgkda/')
@@ -171,26 +332,28 @@ export function apply(ctx) {
     }, 'hgkda: dashboard proxy')
   })
 
-  ctx.mcpManager.register('hgkda', {
+  const launch = pythonLaunch()
+  ctx.effect(() => ctx.mcpManager.register('hgkda', {
     transport: 'stdio',
-    command: pythonCommand(),
-    args: [join(root, 'server', 'kda_mcp.py')],
+    command: launch.command,
+    args: [...launch.args, join(root, 'server', 'kda_mcp.py')],
+    // The manager schema defaults cwd to ""; Node's spawn treats an empty
+    // cwd as ENOENT, which surfaces as "Connection closed" in the panel.
+    cwd: root,
     env: { ...inheritedEnvironment(), KDA_PLUGIN_ROOT: root },
     startupTimeoutMs: 120000,
     toolCallTimeoutMs: 3600000,
-  })
+  }), 'hgkda: mcp server')
 
   const skillDir = join(root, 'skills', 'kernel-design')
   const skillFile = join(skillDir, 'SKILL.md')
   const skill = readSkill(skillFile)
-  ctx.skills.register({
+  ctx.effect(() => ctx.skills.register({
     name: 'kernel-design',
     description: skill.description,
     content: skill.content,
     source: 'bundled',
     path: skillFile,
     resourceBase: { kind: 'directory', path: skillDir },
-  })
-
-
+  }), 'hgkda: skill')
 }

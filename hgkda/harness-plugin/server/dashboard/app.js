@@ -7,6 +7,7 @@
   var state = {
     runs: [],
     operators: [],
+    doctor: null,
     runId: null,
     roundId: null,
     run: null,
@@ -153,6 +154,15 @@
     });
   }
 
+  function loadDoctor() {
+    return api("/api/doctor").then(function (doctor) {
+      state.doctor = doctor;
+      renderOnboarding();
+    }).catch(function () {
+      // 旧版 dashboard 没有 /api/doctor；保留可用界面。
+    });
+  }
+
   function selectRun(runId) {
     hideOverview();
     state.runId = runId;
@@ -190,6 +200,7 @@
 
   function refresh() {
     if (document.hidden || state.loading) return;
+    loadRuns().catch(function () {});
     if (state.overviewActive) { loadOverview(); return; }
     if (!state.runId) return;
     api("/api/state", { run: state.runId }).then(function (run) {
@@ -479,6 +490,69 @@
     });
   }
 
+  // ------------------------------------------------------------ 环境引导
+
+  function renderOnboarding() {
+    var box = document.getElementById("onboarding");
+    clear(box);
+    var doctor = state.doctor;
+    if (!doctor) { box.hidden = true; return; }
+    var checks = doctor.checks || {};
+    var distribution = checks.distribution || {};
+    var importCheck = checks.hgkda_import || {};
+    var operators = checks.operators || {};
+    var environment = checks.environment || {};
+    var blockers = [];
+    var warnings = [];
+    if (!distribution.ok) {
+      blockers.push(["分发根", distribution.detail || "未找到包含 hgkda/ 与 operators/ 的目录"]);
+    }
+    if (!importCheck.ok) {
+      blockers.push(["hgkda 导入", importCheck.error || ("解释器 " + (importCheck.interpreter || "—"))]);
+    }
+    if (!operators.ok) {
+      blockers.push(["算子交付", operators.path ? (operators.path + " 缺少 index.json") : "未找到 operators/index.json"]);
+    }
+    if (!environment.present && !state.runs.length) {
+      warnings.push(["设备环境", "未找到环境文件；执行 kda_advance 的设备动作前必须提供。"]);
+    }
+    if (!blockers.length && !warnings.length) { box.hidden = true; return; }
+    box.hidden = false;
+
+    box.appendChild(el("h2", { text: blockers.length ? "还需要配置 HG-KDA" : "设备环境尚未配置" }));
+    box.appendChild(el("p", {
+      text: blockers.length
+        ? "dashboard 已经可以打开，但以下检查未通过。修改文件或运行状态后点击“重新检查”；如果改的是 Host 环境变量，需要重启 Host 或 MCP 会话。"
+        : "浏览交付与历史不需要设备；开始预检或正式评测前，需要提供设备环境 JSON。"
+    }));
+    var list = el("ul");
+    blockers.concat(warnings).forEach(function (row) {
+      list.appendChild(el("li", null,
+        el("strong", { text: row[0] + "：" }),
+        el("span", { text: row[1] })
+      ));
+    });
+    box.appendChild(list);
+    if (blockers.length || warnings.length) {
+      box.appendChild(el("pre", {
+        text: `# Linux / macOS
+export HGKDA_DISTRIBUTION=/path/to/Ascend-Optimization
+export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json
+
+# Windows PowerShell
+$env:HGKDA_DISTRIBUTION = "D:/path/to/Ascend-Optimization"
+$env:HGKDA_ENVIRONMENT = "D:/path/to/ascend-910b.json"`
+      }));
+      box.appendChild(el("p", { text: "设置后重启 DSH Host（或 MCP 会话），再回到这里检查。也可以先在会话中调用 kda_doctor 查看完整结果。" }));
+    }
+    box.appendChild(el("div", { class: "onboarding-actions" },
+      el("button", {
+        class: "button", type: "button", text: "重新检查",
+        on: { click: function () { reload(); } }
+      })
+    ));
+  }
+
   // ------------------------------------------------------------ 顶部与流程
 
   function renderHeader() {
@@ -509,6 +583,7 @@
         el("div", { class: "operator", text: "选择运行或算子" }),
         el("div", { class: "sub", text: "左侧列出已登记运行；算子视图展示交付起点与历史。" })
       ));
+      box.appendChild(el("p", { class: "muted", text: "还没有运行：在会话中调用 kda_operators 选择算子，再调用 kda_start 建立运行。" }));
       return;
     }
     var run = state.run.run || {};
@@ -856,6 +931,10 @@
         el("dt", { text: "选中源码" }), el("dd", { class: "mono", text: (detail.source || {}).path || "—" }),
         el("dt", { text: "源码 SHA" }), el("dd", { class: "mono", text: (detail.source || {}).sha256 || "—" })
       ));
+      box.appendChild(el("div", { class: "note" },
+        "下一步：在会话中调用 kda_start(operator=\"" + (detail.operator || state.operatorView.name) + "\") 建立新运行；" +
+        "随后按 kda_status → kda_advance → kda_record 的顺序推进。"
+      ));
       if (detail.readme) {
         box.appendChild(el("h3", { text: "交付说明" }));
         box.appendChild(el("pre", { class: "diff", text: detail.readme }));
@@ -1112,6 +1191,7 @@
   // ------------------------------------------------------------ 渲染入口
 
   function renderAll() {
+    renderOnboarding();
     if (state.overviewActive) {
       renderOverview();
       renderSidebar();
@@ -1129,13 +1209,20 @@
     showError(null);
   }
 
+  function reload() {
+    return Promise.all([loadRuns(), loadDoctor()]).then(function () {
+      if (state.overviewActive) return loadOverview();
+      if (state.runId) return loadRun();
+      if (state.operatorView) return showOperator(state.operatorView.name);
+      renderAll();
+    }).catch(function (error) {
+      showError(error);
+    });
+  }
+
   function bind() {
     document.getElementById("refresh").addEventListener("click", function () {
-      loadRuns().then(function () {
-        if (state.overviewActive) loadOverview();
-        else if (state.runId) loadRun();
-        else if (state.operatorView) showOperator(state.operatorView.name);
-      });
+      reload();
     });
     document.getElementById("overview-entry").addEventListener("click", showOverview);
     document.getElementById("open-dash").addEventListener("click", function () {
@@ -1168,13 +1255,12 @@
         state.runId = state.runs[0].id;
       }
       if (state.runId) loadRun();
-      else {
-        renderAll();
-        if (state.operators.length) showOperator(state.operators[0].operator);
-      }
+      else if (state.operators.length) showOverview();
+      else renderAll();
     }).catch(function (error) {
       showError(error);
     });
+    loadDoctor();
     state.timer = setInterval(refresh, 3000);
   }
 

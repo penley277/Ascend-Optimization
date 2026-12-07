@@ -125,6 +125,7 @@ omp --plugin-dir ./Ascend-Optimization/hgkda/harness-plugin
 `kda_start` 与 `kda_dashboard` 会启动本地 dashboard。页面包含：
 
 - **流程阶段**：准备、证据上下文、基线采集、候选设计、源码审查、设备预检、完整评测、性能反馈。
+- **环境引导**：分发根、hgkda 导入、算子交付或设备环境缺失时，页面顶部列出失败项、设置命令和“重新检查”按钮。
 - **优化历史**：交付起点、正式评测点、最佳包络、未计分尝试；点击点跳转对应运行和轮次。
 - **优化轮次**：状态、方法、源码 SHA、预检、正式分数、是否保留。
 - **轮次详情**：决策证据与 finding、预期、预检补测、正式评测 checks 与逐 case 加速比、源码 diff。
@@ -168,8 +169,8 @@ cd Ascend-Optimization
 python3 -m unittest discover -s hgkda/harness-plugin/tests -v
 
 git add hgkda/harness-plugin .omp-plugin .claude-plugin README.md hgkda/README.md
-git commit -m "harness-plugin: release v0.3.1"
-git tag v0.3.1
+git commit -m "harness-plugin: release v0.3.2"
+git tag v0.3.2
 git push origin main --tags
 ```
 
@@ -223,24 +224,31 @@ python3 /opt/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py doctor -
 
 - `package.json` 的 `dsh.bundle` 指向 `cordis.patch.yml`；`index.js` 注册 `hgkda` MCP server 与 `kernel-design` skill。
 - `package.json` 的 `dsh.client` 与 `exports["./client"]` 指向 `client.cjs`；浏览器半区在 DSH 左侧栏注册 `HG-KDA` 全局面板，主区域以同源 iframe 打开 `/hgkda/dashboard/`。
-- `index.js` 在 Host 的 `webServer` 上注册 `/hgkda/` 前缀路由，把面板代理到 MCP server 内的 dashboard。面板不直接访问 dashboard 端口。
+- `index.js` 在 Host 的 `webServer` 上注册 `/hgkda` 前缀路由（路由路径不带尾部斜杠），覆盖 `/hgkda/dashboard/` 页面、`/hgkda/dashboard/api/*` 与静态资源，把面板代理到 MCP server 内的 dashboard。面板不直接访问 dashboard 端口。
 
 打包（无编译步骤）：
 
 ```bash
 cd hgkda/harness-plugin
 npm pack --pack-destination ../../dist
-# -> ../../dist/hgkda-kernel-design-0.3.1.tgz
+# -> ../../dist/hgkda-kernel-design-0.3.2.tgz
 ```
 
 本地桌面版：先启动一次 Desktop 初始化 `desktop` profile，完全退出后安装，再重新打开：
 
 ```bash
-dsh plugin --profile desktop add dist/hgkda-kernel-design-0.3.1.tgz
+dsh plugin --profile desktop add ../../dist/hgkda-kernel-design-0.3.2.tgz
 dsh plugin --profile desktop list
 ```
 
 重新打开后，左侧栏出现 `HG-KDA` 面板；Host 同时注册 MCP 工具 `mcp__hgkda__kda_*` 与 skill `kernel-design`（可直接 `/kernel-design` 调起）。
+
+首次使用：
+
+1. 在启动 DSH（Linux 本地或 Windows 桌面）的环境中设置 `HGKDA_DISTRIBUTION` 与 `HGKDA_ENVIRONMENT`，然后完全重启 Host。Windows PowerShell 可以使用正斜杠路径。
+2. 打开左侧 `HG-KDA` 面板。面板会自动检查 Host 与 MCP server；dashboard 尚未启动或 MCP 仍在连接时会在几秒后自动重试，无需手动刷新。
+3. 如果分发根或设备环境缺失，dashboard 顶部会显示“还需要配置 HG-KDA”，列出失败项和可直接复制的设置命令。修复后点“重新检查”。
+4. 在会话中依次调用 `kda_doctor`、`kda_operators`、`kda_start`。算子视图也会提示对应的 `kda_start` 调用。
 
 #### Windows 桌面远程 SSH 运行
 
@@ -248,18 +256,21 @@ dsh plugin --profile desktop list
 
 1. 插件安装到**远端** profile，而不是 Windows 的 `desktop` profile。连上远端后，插件页操作的就是远端 Host；也可以在远端执行：
    ```bash
-   dsh plugin --profile <远端 profile> add /path/to/hgkda-kernel-design-0.3.1.tgz
+   dsh plugin --profile <远端 profile> add /path/to/hgkda-kernel-design-0.3.2.tgz
    ```
 2. 在**远端**启动 dsh 的环境中设置 `HGKDA_DISTRIBUTION`、`HGKDA_ENVIRONMENT`、`HGKDA_PYTHON`（如需要），不是 Windows 环境变量。
 3. Desktop 内置 Remote 插件的“同步”只接受可解析的 npm/Git 依赖；本地 tgz 或 `file:`/`link:` 安装会显示 `local-path dependency; it cannot be resolved on the remote`。要用同步，请把插件发布到 npm 或独立 Git 仓库后再安装；否则直接把 tgz 拷到远端安装。
 4. 面板通过远端 Host 的 `/hgkda/dashboard/` 加载，走现有 Remote 隧道，不需要额外 `ssh -L`。只有想在 Windows 浏览器单独打开完整 dashboard 时，才需要把远端 dashboard 端口转发到本地。
 
-MCP server 启动时会自动启动 dashboard；若端口被占用或 Python 不可用，面板会显示“HG-KDA dashboard 尚未运行”，在会话中调用 `kda_dashboard`（action=ensure）后刷新即可。
+MCP server 启动时会自动启动 dashboard。面板会显示当前 MCP 状态：`failed` 时给出启动错误，`unregistered` 时提示插件未启用；dashboard 尚未就绪时自动重试。也可以在会话中调用 `kda_dashboard`（action=ensure）单独启动。
 
-#### 面板 404 / 左栏不出现
+#### 面板 404 / 连接失败 / 左栏不出现
 
-- `dashboard/` 或 `/hgkda/dashboard/` 返回 404：Host 半区没有注册代理。确认当前 profile 的 `hgkda-kernel-design` 是 0.3.1，并完整重启 Host；远端模式必须在远端 profile 安装，不能只装在 Windows 本地。
-- 在 Host 上打开 `http://127.0.0.1:3080/hgkda/healthz`：应返回 `{"status":"ok","plugin":"hgkda-kernel-design","dashboard":{"running":true,...}}`。404 表示代理未注册；`running:false` 表示 dashboard 未启动（看 `dashboard.error`）。
+- `dashboard/` 或 `/hgkda/dashboard/` 返回 404：Host 半区没有注册代理。确认当前 profile 的 `hgkda-kernel-design` 是 0.3.2，并完整重启 Host；远端模式必须在远端 profile 安装，不能只装在 Windows 本地。
+- 在 Host 上打开 `http://127.0.0.1:3080/hgkda/healthz`：应返回 `{"status":"ok","plugin":"hgkda-kernel-design","python":{"ok":true,...},"mcp":{...},"dashboard":{"running":true,...}}`。404 表示代理未注册；`running:false` 表示 dashboard 未启动（看 `dashboard.error`）；`mcp.state=failed` 时看 `mcp.lastError`。
+- 面板显示 `MCP ... Connection closed`：0.3.1 注册 MCP server 时没有设置 `cwd`，DSH 的 schema 会把它填成空字符串，Node 对空 `cwd` 的 `spawn` 返回 `ENOENT`，最终表现为连接关闭。0.3.2 显式设置 `cwd` 为插件目录；确认安装的是 0.3.2 并完整重启 Host。
+- 面板显示 `python.ok=false`：Host 找不到可用的 Python 3.10+。Windows 优先使用 `py -3`，其次 `python`、`python3`；也可以设置 `HGKDA_PYTHON` 指向 `python.exe` 的绝对路径后重启 Host。`python.error` 会给出实际启动错误。
+- 面板能打开但一直显示“连接失败”或没有数据：常见原因是旧版本只注册了 `/hgkda/` 前缀，导致 `/hgkda/dashboard/api/*` 404。升级到包含当前路由修复的版本并重启 Host。
 - `plugins/events` 的 `ERR_FAILED`、`dsh-market/update` 的 502 通常来自 Remote 隧道或第三方插件市场，不是 HG-KDA；重连 SSH/重启远端 Host 后再看面板。
 
 ### 本地开发
@@ -287,7 +298,7 @@ omp --plugin-dir ./hgkda/harness-plugin
   "plugins": [
     {
       "name": "hgkda-kernel-design",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "source": "./"
     }
   ]
@@ -306,7 +317,7 @@ omp --plugin-dir ./hgkda/harness-plugin
     "source": "git-subdir",
     "url": "https://github.com/<owner>/Ascend-Optimization.git",
     "path": "hgkda/harness-plugin",
-    "ref": "v0.3.1"
+    "ref": "v0.3.2"
   }
 }
 ```

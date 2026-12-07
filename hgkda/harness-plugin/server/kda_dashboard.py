@@ -170,6 +170,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/version":
             self._json(200, {"version": core.PLUGIN_VERSION, "schema": core.SCHEMA_VERSION})
             return
+        if path == "/api/doctor":
+            self._json(200, core.doctor())
+            return
         if path == "/api/runs":
             payload = core.list_runs(params.get("operator"))
             payload["dashboard"] = dashboard_status()
@@ -252,12 +255,12 @@ def _shutdown():
 
 
 def _cleanup():
-    state = read_state()
-    if state and state.get("pid") == os.getpid():
-        try:
+    try:
+        state = read_state()
+        if state and state.get("pid") == os.getpid():
             state_file().unlink(missing_ok=True)
-        except OSError:
-            pass
+    except Exception:  # noqa: BLE001
+        pass
 
 
 atexit.register(_cleanup)

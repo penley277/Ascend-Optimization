@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import sys
 import traceback
 from pathlib import Path
@@ -82,7 +83,7 @@ TOOLS = [
     ),
     _tool(
         "kda_status", "运行状态与流程",
-        "返回当前运行的阶段、轮次、正式评测、决策、事件与作业。省略 run 时汇总全部运行。",
+        "返回当前或最近运行的阶段、轮次、正式评测、决策、事件与作业；all=true 只列出登记运行。尚无运行时返回空列表和首次使用提示。",
         {
             "type": "object",
             "properties": {
@@ -270,9 +271,12 @@ def summarize(name: str, result: dict) -> str:
     if name == "kda_status":
         if "runs" in result:
             rows = result.get("runs") or []
-            return "\n".join([f"{len(rows)} 个已登记运行"] + [
+            lines = [f"{len(rows)} 个已登记运行"] + [
                 f"- {row.get('id')} · {row.get('operator')} · {row.get('policy')}" for row in rows[:30]
-            ])
+            ]
+            if result.get("guidance"):
+                lines.append(result["guidance"])
+            return "\n".join(lines)
         run = result.get("run") or {}
         summary = result.get("summary") or {}
         best = summary.get("best") or {}
@@ -358,7 +362,15 @@ def call_tool(name: str, args: dict) -> dict:
     if name == "kda_status":
         if args.get("all"):
             return core.list_runs()
-        return core.state_summary(default_run(args))
+        run = default_run(args)
+        if run:
+            return core.state_summary(run)
+        rows = core.list_runs()
+        latest = rows["runs"][0] if rows["runs"] else None
+        if not latest:
+            rows["guidance"] = "尚无运行。先调用 kda_operators 选择算子，再调用 kda_start。"
+            return rows
+        return core.state_summary(latest["id"])
     if name == "kda_advance":
         return core.run_action(
             run_reference=default_run(args),
@@ -476,8 +488,9 @@ def handle(request: dict) -> dict | None:
             },
             "serverInfo": {"name": SERVER_NAME, "version": core.PLUGIN_VERSION},
             "instructions": (
-                "HG-KDA kernel design 控制面。候选源码由模型生成；工具只执行显式 hgkda 动作、"
-                "保存决策/审查并读取证据。性能结论只来自绑定当前源码的正式 KGS 评测。"
+                "HG-KDA kernel design 控制面。首次使用按 kda_doctor → kda_operators → kda_start 建立运行；"
+                "候选源码由模型生成；工具只执行显式 hgkda 动作、保存决策/审查并读取证据。"
+                "性能结论只来自绑定当前源码的正式 KGS 评测。"
             ),
         })
     if method in {"notifications/initialized", "notifications/cancelled"}:
@@ -549,8 +562,32 @@ def write_message(message: dict) -> None:
     sys.stdout.buffer.flush()
 
 
+def probe() -> int:
+    """Startup self-check used by the dsh Host before registering the server."""
+    payload = {
+        "ok": True,
+        "server": SERVER_NAME,
+        "version": core.PLUGIN_VERSION,
+        "python": platform.python_version(),
+        "executable": sys.executable,
+    }
+    try:
+        core.state_home()
+    except Exception as error:  # noqa: BLE001
+        payload["ok"] = False
+        payload["error"] = f"state directory unavailable: {type(error).__name__}: {error}"
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+    return 0 if payload["ok"] else 1
+
+
 def main() -> int:
-    core.log_line(f"mcp server started pid={os.getpid()}")
+    if "--probe" in sys.argv[1:]:
+        return probe()
+    try:
+        core.log_line(f"mcp server started pid={os.getpid()}")
+    except Exception:  # noqa: BLE001
+        pass
     try:
         dashboard.ensure()
     except Exception as error:  # noqa: BLE001
@@ -574,4 +611,16 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except SystemExit:
+        raise
+    except BaseException:  # noqa: BLE001
+        try:
+            import tempfile
+            Path(tempfile.gettempdir(), "hgkda-mcp-startup.log").write_text(
+                traceback.format_exc(), encoding="utf8")
+        except OSError:
+            pass
+        traceback.print_exc()
+        raise

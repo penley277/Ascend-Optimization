@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -253,6 +255,37 @@ class PluginTests(unittest.TestCase):
         })
         self.assertTrue(missing["result"]["isError"])
 
+    def test_status_without_runs_returns_guidance(self):
+        old_home = os.environ.get("KDA_HOME")
+        old_run = os.environ.get("KDA_RUN")
+        os.environ.pop("KDA_RUN", None)
+        with tempfile.TemporaryDirectory() as temp:
+            os.environ["KDA_HOME"] = temp
+            try:
+                result = mcp.call_tool("kda_status", {})
+            finally:
+                if old_home is None:
+                    os.environ.pop("KDA_HOME", None)
+                else:
+                    os.environ["KDA_HOME"] = old_home
+                if old_run is not None:
+                    os.environ["KDA_RUN"] = old_run
+        self.assertEqual(result["runs"], [])
+        self.assertIn("kda_start", result["guidance"])
+        self.assertIn("kda_start", mcp.summarize("kda_status", result))
+
+    def test_mcp_probe(self):
+        import contextlib
+        import io
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            code = mcp.probe()
+        payload = json.loads(buffer.getvalue())
+        self.assertEqual(code, 0)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["server"], "hgkda-kernel-design")
+        self.assertEqual(payload["version"], core.PLUGIN_VERSION)
+
     def test_dashboard_api_and_token(self):
         status = dashboard.ensure()
         self.assertTrue(status.get("running"))
@@ -270,6 +303,11 @@ class PluginTests(unittest.TestCase):
             overview = json.loads(response.read())
         self.assertEqual(overview["operators"][0]["operator"], "demo")
         self.assertEqual(overview["operators"][0]["best_score"], 0.9)
+        with urllib.request.urlopen(base + "/api/doctor?token=" + token, timeout=30) as response:
+            doctor = json.loads(response.read())
+        self.assertEqual(doctor["status"], "ready")
+        self.assertTrue(doctor["checks"]["distribution"]["ok"])
+        self.assertTrue(doctor["checks"]["operators"]["ok"])
         with urllib.request.urlopen(base + "/?token=" + token, timeout=3) as response:
             html = response.read().decode("utf8")
         self.assertIn("HG-KDA", html)
@@ -324,6 +362,55 @@ class PackageTests(unittest.TestCase):
         self.assertTrue(client.is_file())
         self.assertIn("sidebar.panellist", client.read_text(encoding="utf8"))
         self.assertIn("/hgkda/dashboard/", client.read_text(encoding="utf8"))
+
+    def test_dsh_proxy_routes_cover_dashboard_api(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        script = r"""
+const routes = []
+let registration = null
+const noop = () => () => {}
+const ctx = {
+  inject: (deps, cb) => cb({ effect: (fn) => fn(), webServer: { register: (route) => { routes.push(route); return () => {} } }, logger: { info() {} } }),
+  effect: (fn) => fn(),
+  mcpManager: { register: (name, entry) => { registration = entry; return () => {} }, list: () => [] },
+  skills: { register: noop },
+}
+const matches = path => {
+  for (const route of routes) if (route.kind === "exact" && path === route.path) return route
+  let best = null
+  for (const route of routes) {
+    if (route.kind !== "prefix") continue
+    if (path !== route.path && !path.startsWith(route.path + "/")) continue
+    if (!best || route.path.length > best.path.length) best = route
+  }
+  return best
+}
+import(process.env.PLUGIN_INDEX).then(mod => {
+  mod.apply(ctx)
+  const paths = routes.map(route => route.kind + " " + route.path)
+  const covered = ["/hgkda/dashboard/", "/hgkda/dashboard/api/state", "/hgkda/dashboard/style.css"].every(path => !!matches(path))
+  console.log(JSON.stringify({
+    routes: paths,
+    covered,
+    mcp: registration && {
+      command: registration.command,
+      cwd: registration.cwd,
+      script: registration.args[registration.args.length - 1],
+    },
+  }))
+}).catch(error => { console.error(error); process.exit(1) })
+"""
+        env = dict(os.environ, PLUGIN_INDEX=str(PLUGIN / "index.js"))
+        result = subprocess.run([node, "-e", script], cwd=str(PLUGIN), capture_output=True, text=True, env=env, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["routes"], ["exact /hgkda/healthz", "prefix /hgkda"])
+        self.assertTrue(payload["covered"])
+        self.assertTrue(payload["mcp"]["command"])
+        self.assertEqual(payload["mcp"]["cwd"], str(PLUGIN))
+        self.assertEqual(payload["mcp"]["script"], str(PLUGIN / "server/kda_mcp.py"))
 
     def test_skill_and_command_exist(self):
         self.assertTrue((PLUGIN / "skills/kernel-design/SKILL.md").is_file())

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -123,7 +124,17 @@ def main(argv=None) -> int:
                 label=args.label,
             ), args.pretty)
         if args.command == "status":
-            return emit(core.list_runs() if args.all else core.state_summary(args.run), args.pretty)
+            if args.all:
+                return emit(core.list_runs(), args.pretty)
+            run = args.run or os.environ.get("KDA_RUN")
+            if run:
+                return emit(core.state_summary(run), args.pretty)
+            rows = core.list_runs()
+            latest = rows["runs"][0] if rows["runs"] else None
+            if latest:
+                return emit(core.state_summary(latest["id"]), args.pretty)
+            rows["guidance"] = "尚无运行。先调用 kda_operators 选择算子，再调用 kda_start。"
+            return emit(rows, args.pretty)
         if args.command == "advance":
             return emit(core.run_action(
                 run_reference=args.run,

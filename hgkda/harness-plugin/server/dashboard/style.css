@@ -112,6 +112,32 @@ button { font: inherit; }
   white-space: pre-wrap;
 }
 
+.onboarding {
+  margin-bottom: 18px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-left: 4px solid var(--warn);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 7%, var(--surface));
+}
+.onboarding h2 { font-size: 16px; }
+.onboarding p { margin: 6px 0 0; color: var(--muted); max-width: 900px; }
+.onboarding ul { margin: 10px 0 0; padding-left: 20px; }
+.onboarding li { margin: 3px 0; }
+.onboarding li strong { color: var(--fg); }
+.onboarding code {
+  font-family: var(--mono); font-size: 12px;
+  padding: 1px 5px; border-radius: 4px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.onboarding pre {
+  margin: 10px 0 0; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 7px;
+  background: var(--surface-2); font-family: var(--mono); font-size: 12px;
+  white-space: pre-wrap; overflow-x: auto;
+}
+.onboarding .onboarding-actions { margin-top: 12px; display: flex; gap: 8px; }
+
 .layout {
   display: grid;
   grid-template-columns: 268px minmax(0, 1fr);

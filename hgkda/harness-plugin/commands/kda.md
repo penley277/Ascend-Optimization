@@ -9,7 +9,7 @@ argument-hint: "[status|operators|start|dashboard|history|launch|job] ..."
 
 映射规则：
 
-- 无参数或 `status`：调用 `kda_status`，返回运行阶段、最佳合格版本与 dashboard URL；若没有运行，调用 `kda_dashboard` 并说明如何用 `kda_start` 建立运行。
+- 无参数或 `status`：调用 `kda_status`，返回最近运行阶段、最佳合格版本与 dashboard URL；没有运行时返回空列表和首次使用提示，再调用 `kda_dashboard` 并说明如何用 `kda_start` 建立运行。
 - `operators [name]`：调用 `kda_operators`，有名字时返回该算子的交付清单、选中源码 SHA、合同与已有成绩。
 - `start <operator>`：先 `kda_doctor`，再调用 `kda_start`。设备环境缺失时要求用户提供路径，不猜测容器、设备号或 KGS 地址。
 - `dashboard`：调用 `kda_dashboard(action="ensure")`，把 URL 原样返回；不要修改运行数据。

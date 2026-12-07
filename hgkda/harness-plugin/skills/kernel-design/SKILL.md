@@ -25,6 +25,8 @@ description: 在 DeepSeek harness（omp 与桌面版 dsh）中驱动 HG-KDA 完�
 3. `operators.rows` 覆盖目标算子。
 4. 设备环境文件包含 `container`、`device`、`device_python`、`sdk`、`lock`、`kgs_server`。环境缺失时不要猜测容器、设备号或服务地址。
 
+缺失分发根或环境文件时，直接告诉用户设置 `HGKDA_DISTRIBUTION`、`HGKDA_ENVIRONMENT` 并重启 DSH Host 或 MCP 会话；dashboard 顶部会显示同样的失败项和设置命令。
+
 调用 `kda_operators` 读取目标算子的交付清单、选中源码 SHA、正式用例数、补测项与既有成绩。选中源码必须与清单 SHA 一致。
 
 ## 运行目录

@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SCHEMA_VERSION = "kda.plugin/v1"
-PLUGIN_VERSION = "0.3.1"
+PLUGIN_VERSION = "0.3.2"
 REQUIRED_ENVIRONMENT = ("container", "device", "device_python", "sdk", "lock", "kgs_server")
 CORE_ACTIONS = {"context", "pair", "simulate", "preflight", "evaluate", "generate"}
 LONG_ACTIONS = {"generate", "evaluate", "upstream-test", "simulate", "capture-compiled"}
