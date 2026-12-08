@@ -28,7 +28,7 @@ promoting each read into decisive evidence.
     rounds/<invocation>/round.json model-call summary and references
   agent-calls/<invocation>/        original model logs and method identities
   attempts/<SHA>/                  device preflight originals
-  formal-<SHA-prefix>/             KGS and supplementary originals
+  formal-<SHA-prefix>/             formal evaluation and supplementary originals
 ```
 
 Start/end share event IDs. Explicit `trace_parent_round_id` selects ancestry; otherwise
@@ -67,8 +67,12 @@ edits for one mechanism need not repeat a long analysis each time.
 ```
 
 Categories: `paired_profiling/simulator/source_ir/roofline/knowledge/evaluation/probe/other`.
-Roles: `trigger/disambiguation/mechanism/background`. Full per-case scores are evaluation,
-not paired hardware profiling. Cite only tools actually used and only real disambiguation.
+`simulator` is valid only when the active backend declares simulator capability.
+Profiler sampling and replay are `paired_profiling` or `source_ir`, never `evaluation`.
+Record the backend, device family, tool versions, and declared capabilities in the run
+identity. Roles: `trigger/disambiguation/mechanism/background`. Full per-case scores are
+evaluation, not paired hardware profiling. Cite only tools actually used and only real
+disambiguation.
 Cross-version evidence uses `background` and its original source SHA. Current failures
 can trigger current edits; old feedback is not current-source measurement.
 

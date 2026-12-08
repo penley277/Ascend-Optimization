@@ -13,15 +13,33 @@ python -m hgkda timeline --listing <listing.json> --trace <raw-trace.json> --bin
 python -m hgkda knowledge --operator expm1_
 ```
 
-On Windows replace `/tmp/` with a new external output directory. Outputs never overwrite
-existing evidence. The `hgkda.result/v1` envelope includes `operation`, `status`, `inputs`,
-`result`, and SHA-256 for every input. See the [schema](../../../schemas/result.schema.json).
+These examples use the packaged Ascend fixtures. On Windows replace `/tmp/` with a new
+external output directory. Outputs never overwrite existing evidence. The
+`hgkda.result/v1` envelope includes `operation`, `status`, `inputs`, `result`, and SHA-256
+for every input. See the [schema](../../../schemas/result.schema.json).
 
-`compare` reads both sides' `collection.json` and CSV under the same `spec.json`.
-`hotspots` requires `source_sha256` in the listing. Import historical listings explicitly
-after verifying capture requests/source, never by filename alone. `context` separates
-`facts` (comparison, source/IR, Roofline, hotspots, regions), `hypotheses` (heuristics),
-and versioned `knowledge`. It neither invokes the model nor asserts optimization occurred.
+## Backends and evidence
+
+The workflow is shared; backend adapters own collection and parsing. A backend declares
+its capabilities and maps raw artifacts to the normalized evidence described in the
+[backend contract](backends/README.md). Packaged commands currently implement the
+Ascend parsers; see [Ascend](backends/ascend.md) and [NVIDIA](backends/nvidia.md).
+
+Core commands operate on source identity or normalized evidence:
+`knowledge`, `gate`, `curate`, `retrieve`, `context` (with a valid comparison),
+`feedback` (with a matching result schema), and `roofline` (with documented facts).
+
+Backend commands supply evidence: `collect`, `pair`, `simulate`, `preflight`,
+`evaluate`, `upstream-test`. Availability follows the backend declaration. Never pass
+one backend's raw report to another backend's parser, and never relabel pipeline lanes,
+wait tokens, or IR kinds.
+
+The packaged Ascend `compare` reads both sides' `collection.json` and CSV under the same
+`spec.json`. `hotspots` requires `source_sha256` in the listing. Import historical
+listings explicitly after verifying capture requests/source, never by filename alone.
+`context` separates `facts` (comparison, source/IR, Roofline, hotspots, regions),
+`hypotheses` (heuristics), and versioned `knowledge`. It neither invokes the model nor
+asserts optimization occurred.
 
 ## Timelines and regions
 
@@ -33,6 +51,10 @@ format, not `displayTimeUnit`. For each pipeline, interval unions partition the 
 window into `productive_union`, `wait_only_union`, and `idle_union`. Different pipelines
 can overlap; do not add them into total runtime.
 
+The lane names and wait semantics belong to the active backend. Ascend uses
+`VECTOR`/`CUBE`/`MTE*` and `WAIT`/`BAR`; another backend must declare its own lanes and
+tokens rather than reusing these labels.
+
 Send the result through `context --listing <listing.json> --regions <regions.json>`
 with same-source/case profiling and IR. Idle means no observed execution in the window;
 it does not alone establish stall causality or a critical path.
@@ -41,10 +63,10 @@ it does not alone establish stall causality or a critical path.
 The binding declares `source_sha256`, `case`, `kernel`, `core`, `raw_trace_sha256`,
 verified against the raw trace and listing. Output uses `time_unit=fraction`,
 `clock_qualification=relative_only`, `absolute_time_qualified=false`, and window [0,1].
-Fractions are invariant to positive clock scaling. Execution, explicit WAIT/BAR waits,
-and observed idle partition each reported lane. Metadata-only lanes retain idle;
-unreported lanes remain unknown. Preserve partial captures and clock qualifications.
-Use `context --regions` to pass normalized results; verify absolute durations separately.
+Fractions are invariant to positive clock scaling. Execution, explicit wait tokens, and
+observed idle partition each reported lane. Metadata-only lanes retain idle; unreported
+lanes remain unknown. Preserve partial captures and clock qualifications. Use
+`context --regions` to pass normalized results; verify absolute durations separately.
 
 Synchronization CSV cumulative time and trace intervals have different scopes. Use
 non-synchronization instructions for clock checks; keep waits in region/timeline analysis.
@@ -54,6 +76,8 @@ non-synchronization instructions for clock checks; keep waits in region/timeline
 `roofline --input <json>` accepts verified GEMM work and matching collection/reference:
 `facts`, `shape` (M,N,K), `dtype`, `empirical`, with `source_sha256` and `case`.
 Without a workload contract, use paired profiling rather than estimated substitutes.
+The documented facts use the packaged Ascend PMU model; another backend must supply a
+compatible, explicitly named envelope or report its own roofline separately.
 
 ## Knowledge and screening
 
@@ -71,7 +95,7 @@ revalidates evidence and retrieves scoped whole records without truncating indiv
 entries. These are deterministic rules, not automatically learned successful methods.
 
 `gate --source <candidate.py>` screens known paths; `--review` binds an existing review.
-KGS evaluation also needs a frozen request/review and fresh output directory. See
+Formal evaluation also needs a frozen request/review and fresh output directory. See
 [backends](../../../docs/backends.md).
 
 ## Feedback and runtime
@@ -82,7 +106,10 @@ and case identity, reconstructs geometric mean, selects loss cases, and covers t
 largest input per dtype. `continue_optimization` returns case feedback; `target_met`
 requires exceeding the threshold (default 0.8x) and required checks. Offset/stream
 checks remain separate. Feedback does not invoke models/devices or replace host review.
+Its result/audit shape is the packaged formal-evaluation schema; another backend must
+produce that schema or keep its evaluation separate.
 
 `python -m hgkda.runtime --help` exposes configured prepare/context/preflight/generate/
-pair/simulate/evaluate actions. The host owns orchestration and stop conditions.
-See [public runtime](../../../docs/runtime.md).
+pair/simulate/evaluate actions. These packaged actions currently target Ascend; other
+backends use their adapter or external collector. The host owns orchestration and stop
+conditions. See [public runtime](../../../docs/runtime.md).

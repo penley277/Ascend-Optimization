@@ -1,4 +1,4 @@
 interface:
   display_name: "HG-KDA Performance Diagnostics"
-  short_description: "Analyze Ascend evidence and design verifiable strict Triton optimizations"
-  default_prompt: "Use $hgkda to verify candidate/reference evidence, localize mechanisms, and design strict Triton optimization experiments."
+  short_description: "Analyze Ascend NPU, NVIDIA GPU, and additional backend evidence with a shared evidence contract"
+  default_prompt: "Use $hgkda to select a backend, verify candidate/reference evidence, localize mechanisms, and design strict Triton optimization experiments."

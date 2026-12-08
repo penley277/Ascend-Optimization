@@ -2,14 +2,19 @@
 
 Install `hgkda/`, then use `python -m hgkda` for offline analysis and
 `python -m hgkda.runtime` for device/model actions. These interfaces are packaged;
-they do not locate scripts inside a development checkout.
+they do not locate scripts inside a development checkout. Backend capabilities and
+normalized evidence are defined in the
+[backend contract](../skills/hgkda/references/backends/README.md); the packaged runtime
+actions below are Ascend-configured.
 
 ## Prepare and evaluate
 
 Provide explicit environment JSON with `container`, `device`, `device_python`, `sdk`,
 `lock`, `kgs_server`, shared run directories, package path, and device configuration.
-The device needs matching Triton, torch_npu, and CANN. KGS is an external configured
-service; public commands do not start unrelated infrastructure.
+On Ascend the device needs matching Triton, torch_npu, and CANN. On NVIDIA it needs
+matching Triton and CUDA, with `ncu`/`nsys` and a pinned native full-call contract;
+the packaged runtime device actions remain Ascend-configured. KGS is an external
+configured service; public commands do not start unrelated infrastructure.
 
 ```sh
 python -m hgkda.runtime prepare --operator-directory /path/operators/log10_ --package /path/hgkda --environment /path/environment.json --run-directory /path/runs/new-run
@@ -75,13 +80,15 @@ provenance identifiers without depending on their original files at runtime.
 
 | Layer | Entry point | Scope |
 | --- | --- | --- |
-| Full KGS contract | `runtime evaluate` -> external KGS | Frozen correctness, special values, and full-call timing |
+| Full KGS contract | `runtime evaluate` -> external KGS | Frozen correctness, special values, and full-call timing on Ascend |
 | HG-KDA supplementary | Same evaluate action -> bound `operators/<name>/checks/` | Dual references, source paths, special values, required semantics |
 | Native FlagGems | `runtime upstream-test` -> external pinned workspace | Import/dispatch, native accuracy, native benchmark |
+| Native NVIDIA contract | host-provided pinned harness | Frozen correctness, special values, and full-call timing on NVIDIA |
 
 `validation.py` interprets results rather than executing every test. Bind each layer
 to the same integrated source; rerun after changes. Native benchmark scores do not
-replace KGS scores. Software unit tests in `development/tests` are separate.
+replace KGS scores, and NVIDIA native scores do not replace Ascend KGS scores. Software
+unit tests in `development/tests` are separate.
 
 ## Native upstream acceptance
 

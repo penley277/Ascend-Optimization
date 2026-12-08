@@ -1,14 +1,23 @@
 # Optional backends
 
+## Backend contract
+
+The skill defines one evidence workflow and a backend adapter contract: capabilities,
+raw artifacts, normalized evidence, command boundaries, and formal evaluation. See
+[backend contract](../skills/hgkda/references/backends/README.md). Packaged collection
+and parsing currently target Ascend; other backends use their own adapters and produce
+the same normalized evidence.
+
 ## Model host and KernelGen
 
-Offline compare, diagnose, hotspots, regions, roofline, context, and knowledge use
-only the standard library. They do not start models/devices or depend on KG/KGS.
-The skill guides interpretation; the host supplies the model. KG may consume context
-JSON and use its Coder role to generate candidates. No KG internal patch is required;
-other hosts can invoke the same interfaces.
+Offline evidence commands (`compare` for the packaged Ascend schema, `diagnose`,
+`hotspots`, `regions`, `roofline`, `context`, and `knowledge`) use only the standard
+library. They do not start models/devices or depend on KG/KGS. The skill guides
+interpretation; the host supplies the model. KG may consume context JSON and use its
+Coder role to generate candidates. No KG internal patch is required; other hosts can
+invoke the same interfaces.
 
-## KGS evaluation
+## KGS evaluation (Ascend)
 
 Adapters use the public HTTP protocol and preserve raw requests/results. Supply the
 service address explicitly; there is no private-machine default.
@@ -33,7 +42,7 @@ Screen known paths and review all code/fallback paths before submission. After a
 query the original `operation_id` before deciding to retry; never replay automatically.
 Static screening is not a full strict-Triton audit or formal performance acceptance.
 
-## Hardware collection
+## Hardware collection (Ascend)
 
 Collection reads explicit JSON: `argv`, `source`, `source_sha256`, and optional `cwd`,
 `environment`, `timeout_seconds`. `argv` is an argument array for `msprof op`;
@@ -41,10 +50,20 @@ Collection reads explicit JSON: `argv`, `source`, `source_sha256`, and optional 
 
 Initialize CANN, device ownership/locks, and the target environment before collection.
 Keep target work unchanged. Collection/evaluation use exclusive device access;
-logs, environments, and caches live outside the repository.
+logs, environments, and caches live outside the repository. See the
+[Ascend backend](../skills/hgkda/references/backends/ascend.md).
+
+### NVIDIA collection
+
+NVIDIA runs use external `ncu` and `nsys` collection with a pinned native full-call
+contract. The packaged `collect` adapter is still an explicit `msprof op` adapter; do
+not pass ncu/nsys exports to it, to `compare`, or to the simulator listing/trace parsers.
+Keep raw reports and source/case/GPU/toolkit identity. See the
+[NVIDIA backend](../skills/hgkda/references/backends/nvidia.md).
 
 ## Measurement scopes
 
-KGS full-call timing is the formal score. Hardware profiling and simulation have
-separate costs. CANN/Ascend C and PyTorch references remain distinct; do not switch
-reference scope to inflate candidate speedup.
+Formal performance is backend-defined: KGS full-call timing on Ascend; the pinned native
+full-call contract on NVIDIA. Hardware profiling, simulation, and profiler replay have
+separate costs. CANN/Ascend C, CUDA libraries, and PyTorch references remain distinct;
+do not switch reference scope or compare scores across backends to inflate speedup.

@@ -18,17 +18,13 @@ input/output values or old streams. Keep verified ordinary-Triton fallbacks for
 misalignment, tails, noncontiguous layout, and debug/profiling modes. In-place cold
 starts execute once, without retrying an operation that may already have run.
 
+Backend-specific launcher details belong to [Ascend](backends/ascend.md) and
+[NVIDIA](backends/nvidia.md). The principles below are shared.
+
 Direct launchers may retain Python slots for explicit `tl.constexpr` arguments.
 The observed `make_launcher` maps these to `O`; verify added compile-time argument
 slots rather than copying another kernel's count. Do not guess ABI positions or
 catch/reissue failed in-place launches.
-
-Historical SELU launch caching reached about 1.039x CANN, while an independent ordinary
-launch start achieved 0.210x. Subsequent launch/queue/tiling work reached 0.887x, with
-36/36 formal, 42/42 checks on each side, and 33/33 targeted checks. The faster historical
-source remains retained. These implementation-level observations do not establish
-single-variable causality. Use `knowledge --operator selu_` for bound method evidence;
-do not present copied historical source as newly generated model output.
 
 ## Continue using feedback
 

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hgkda"
 version = "0.1.0"
-description = "Structured performance diagnostics and strict Triton optimization workflows for Ascend operators"
+description = "Structured performance diagnostics and strict Triton optimization workflows for Ascend NPU and NVIDIA GPU operators"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
