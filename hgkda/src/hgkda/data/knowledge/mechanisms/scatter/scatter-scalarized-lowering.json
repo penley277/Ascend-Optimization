@@ -1,0 +1,20 @@
+{
+  "id": "scatter-scalarized-lowering",
+  "operators": [
+    "scatter_add"
+  ],
+  "types": [
+    "scatter"
+  ],
+  "status": "historically_observed",
+  "signal": "Conflict-free writes remain slow, with per-element loops appearing after TTIR lowering",
+  "mechanism": "A specific FP16 compilation lowered vector atomic writes into per-lane stores",
+  "action": "Inspect current candidate IR and indexing, then test grouping or output-block reductions",
+  "constraints": [
+    "Do not generalize to all dtypes/shapes",
+    "Full-call timing includes preprocessing, scratch work, and conversions",
+    "Validate atomic-accumulation accuracy independently"
+  ],
+  "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/算子类型/索引与采样.md",
+  "source_sha256": "4ad9c5ae6b3306ab3d2673d016c95fb680b36e7f07b8e1688f933d2fd880e8b7"
+}

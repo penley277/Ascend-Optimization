@@ -1,0 +1,20 @@
+{
+  "id": "expm1-precision-buffer",
+  "operators": [
+    "expm1_"
+  ],
+  "types": [
+    "pointwise"
+  ],
+  "status": "historically_observed",
+  "signal": "Total read/write volume matches, but Vector/movement instruction counts and candidate time are higher",
+  "mechanism": "Stable formulas, type widening, and buffer lifetimes jointly affect performance",
+  "action": "Inspect near-zero formulas, actual IR, tiles, and blocks per iteration by dtype; validate full calls",
+  "constraints": [
+    "Fewer IR conversions do not guarantee lower latency",
+    "Passing FP16 inputs does not replace BF16 range checks",
+    "Preserve near-zero error, negative zero, and first-call semantics"
+  ],
+  "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/性能指标/expm1精度与流式分块.md",
+  "source_sha256": "370f1784885e383ab400e6aeed1c94ba1912c7eca1ece347864295cfc4672214"
+}

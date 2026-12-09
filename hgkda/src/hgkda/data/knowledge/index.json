@@ -1,0 +1,1047 @@
+{
+  "schema": "hgkda.knowledge-index/v1",
+  "source_checkpoint": "f63e6c30a0d8583ba092844e57ab90c0f6d0349f",
+  "entries": [
+    {
+      "id": "normative/contract",
+      "kind": "normative",
+      "title": "Candidate and reference contract",
+      "summary": "Strict candidates use Triton for every device computation, copy, reduction, scan,",
+      "path": "normative/contract.md",
+      "sha256": "ac5b51a0b0f8bba20080d054053f4e78718bdd3d08b82ef1313c86fd340d810b",
+      "status": "stable",
+      "tags": [
+        "contract"
+      ],
+      "version": 1
+    },
+    {
+      "id": "normative/evidence",
+      "kind": "normative",
+      "title": "Evidence layers",
+      "summary": "First verify source, contract, device, software environment, and collection scope.",
+      "path": "normative/evidence.md",
+      "sha256": "ed996f74a9a8db10fecfa066687bfbb6bef5a0db846e54371f09b86b0a672a99",
+      "status": "stable",
+      "tags": [
+        "evidence"
+      ],
+      "version": 1
+    },
+    {
+      "id": "normative/rules/metrics",
+      "kind": "normative",
+      "title": "Metrics and optimization hypotheses",
+      "summary": "These thresholds are versioned heuristics, not learned universal laws.",
+      "path": "normative/rules/metrics.md",
+      "sha256": "f5d308ac2ea9efb582eb81101f8421edc26fc4584fc080bacbbc2588b8c5f8ec",
+      "status": "stable",
+      "tags": [
+        "rule"
+      ],
+      "version": 1
+    },
+    {
+      "id": "normative/rules/operator-types",
+      "kind": "normative",
+      "title": "Operator types and candidate experiments",
+      "summary": "- Pointwise/in-place: inspect launch paths, program coverage, address calculation,",
+      "path": "normative/rules/operator-types.md",
+      "sha256": "772fae334c6801e6e4fb7b7607483e9a116a7cbbe2ab6f6923de589a8cd0e69b",
+      "status": "stable",
+      "tags": [
+        "rule"
+      ],
+      "version": 1
+    },
+    {
+      "id": "backend/ascend",
+      "kind": "backend",
+      "title": "ascend · Ascend NPU",
+      "summary": "CANN_native_single_api",
+      "path": "backends/ascend/backend.json",
+      "sha256": "47cdf6d5e2086381aaa5969fdb860281dd829f6defa0e766272b87915dbfc7c4",
+      "status": "declared",
+      "tags": [
+        "backend",
+        "ascend"
+      ],
+      "applies_to": {
+        "backends": [
+          "ascend"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "backend/nvidia",
+      "kind": "backend",
+      "title": "nvidia · NVIDIA GPU",
+      "summary": "native_pytorch",
+      "path": "backends/nvidia/backend.json",
+      "sha256": "396a95de9699969578285d8d123fbe64615151c45a4c04c845bb0bda0f087731",
+      "status": "declared",
+      "tags": [
+        "backend",
+        "nvidia"
+      ],
+      "applies_to": {
+        "backends": [
+          "nvidia"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "backend/template",
+      "kind": "backend",
+      "title": "template · new vendor",
+      "summary": "template",
+      "path": "backends/template/backend.json",
+      "sha256": "917d9f2cf2f4fd1d2f94525e07be6c047d006623d1b8e627532ded71d88d195d",
+      "status": "declared",
+      "tags": [
+        "backend",
+        "template"
+      ],
+      "applies_to": {
+        "backends": [
+          "template"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/fused_pointwise/qkv-layout-precision",
+      "kind": "mechanism",
+      "title": "qkv-layout-precision",
+      "summary": "Flat indexing produces scattered read/write loops and many output instructions",
+      "path": "mechanisms/fused_pointwise/qkv-layout-precision.json",
+      "sha256": "5679d3adec59e47f350915ac5ab3fe50428ace9f9f0a5296cf2e61a0fdbff704",
+      "status": "historically_observed",
+      "tags": [
+        "fused_pointwise",
+        "historically_observed"
+      ],
+      "applies_to": {
+        "operators": [
+          "transform_bias_rescale_qkv"
+        ],
+        "operator_types": [
+          "fused_pointwise"
+        ],
+        "backends": []
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/gemm/gemm-reuse-direction",
+      "kind": "mechanism",
+      "title": "gemm-reuse-direction",
+      "summary": "GM/L1 totals are nearly unchanged while UB traffic and MTE instructions differ",
+      "path": "mechanisms/gemm/gemm-reuse-direction.json",
+      "sha256": "a1421b98e04d1c7ed7b9785b955e4c8240c8b14d48c43b06714f7d3de16494ad",
+      "status": "historically_observed",
+      "tags": [
+        "gemm",
+        "historically_observed"
+      ],
+      "applies_to": {
+        "operators": [
+          "matmul_bias_activation"
+        ],
+        "operator_types": [
+          "gemm"
+        ],
+        "backends": []
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/pointwise/expm1-precision-buffer",
+      "kind": "mechanism",
+      "title": "expm1-precision-buffer",
+      "summary": "Total read/write volume matches, but Vector/movement instruction counts and candidate time are higher",
+      "path": "mechanisms/pointwise/expm1-precision-buffer.json",
+      "sha256": "a4a65f2caf1e07be852f47ddeed95c2f48fc1b8049fce79e97449cf6e19046d4",
+      "status": "historically_observed",
+      "tags": [
+        "historically_observed",
+        "pointwise"
+      ],
+      "applies_to": {
+        "operators": [
+          "expm1_"
+        ],
+        "operator_types": [
+          "pointwise"
+        ],
+        "backends": []
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/pointwise/log10-layout-and-streaming",
+      "kind": "mechanism",
+      "title": "log10-layout-and-streaming",
+      "summary": "The fixed FlagGems starter falls back to PyTorch on non-CUDA devices and uses contiguous/copy_ for strided paths; the historical strict-Triton version passed all 36 formal cases and 66 supplementary cases per reference.",
+      "path": "mechanisms/pointwise/log10-layout-and-streaming.json",
+      "sha256": "d30e9fbdbd831c394f65e8e3273914ef1f2219a802dd73c405dcbac25b69018d",
+      "status": "historically_observed",
+      "tags": [
+        "historically_observed",
+        "pointwise"
+      ],
+      "applies_to": {
+        "operators": [
+          "log10_"
+        ],
+        "operator_types": [
+          "pointwise"
+        ],
+        "backends": []
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/pointwise/log10-regions-wait-transfer",
+      "kind": "mechanism",
+      "title": "log10-regions-wait-transfer",
+      "summary": "For the large FP16 input, adjacent double-block prefetch reduced Vector idle and MTE3 waits, but device-task latency rose from 39.26 to 49.64 us and the full score fell from 0.915250 to 0.750783 times CANN.",
+      "path": "mechanisms/pointwise/log10-regions-wait-transfer.json",
+      "sha256": "4ad793859407f29de9c71101934bb4da8247de529881801fdcce69d2e1c0bcd4",
+      "status": "observed_failure",
+      "tags": [
+        "observed_failure",
+        "pointwise"
+      ],
+      "applies_to": {
+        "operators": [
+          "log10_"
+        ],
+        "operator_types": [
+          "pointwise"
+        ],
+        "backends": []
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/pointwise/pointwise-signed-zero",
+      "kind": "mechanism",
+      "title": "pointwise-signed-zero",
+      "summary": "Ordinary values are correct but zero signs differ",
+      "path": "mechanisms/pointwise/pointwise-signed-zero.json",
+      "sha256": "dee3a64de1e3109afce372a797e0a1f42d460342e374fc336fb97a59966b54e6",
+      "status": "historically_observed",
+      "tags": [
+        "historically_observed",
+        "pointwise"
+      ],
+      "applies_to": {
+        "operators": [
+          "negative_"
+        ],
+        "operator_types": [
+          "pointwise"
+        ],
+        "backends": []
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/pointwise/selu-compiled-launch-path",
+      "kind": "mechanism",
+      "title": "selu-compiled-launch-path",
+      "summary": "Several small-input full calls take about 80-85 us versus about 13 us for CANN; large and small inputs have different performance losses.",
+      "path": "mechanisms/pointwise/selu-compiled-launch-path.json",
+      "sha256": "1792ab072a3eda0c9e3e5ea3fbf07ac92a890f0746f68e572740e58446cdcc33",
+      "status": "historically_observed",
+      "tags": [
+        "fused_pointwise",
+        "historically_observed",
+        "indexed_pointwise",
+        "pointwise"
+      ],
+      "applies_to": {
+        "operators": [
+          "selu_"
+        ],
+        "operator_types": [
+          "pointwise",
+          "fused_pointwise",
+          "indexed_pointwise"
+        ],
+        "backends": []
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/scan/reference-stability",
+      "kind": "mechanism",
+      "title": "reference-stability",
+      "summary": "Repeated reference results disagree or traces show CPU fallback",
+      "path": "mechanisms/scan/reference-stability.json",
+      "sha256": "2977e2062bbfabb6bff3b87d518aefa88b0addcebf3737d8dc885084722bf590",
+      "status": "historically_observed",
+      "tags": [
+        "historically_observed",
+        "sampling",
+        "scan"
+      ],
+      "applies_to": {
+        "operators": [
+          "cumulative_trapezoid",
+          "_conj_physical",
+          "fractional_max_pool3d"
+        ],
+        "operator_types": [
+          "scan",
+          "sampling"
+        ],
+        "backends": []
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/scatter/scatter-scalarized-lowering",
+      "kind": "mechanism",
+      "title": "scatter-scalarized-lowering",
+      "summary": "Conflict-free writes remain slow, with per-element loops appearing after TTIR lowering",
+      "path": "mechanisms/scatter/scatter-scalarized-lowering.json",
+      "sha256": "0c90c78b85e47900afd61f448560ca56be66fca3be98ba3f12b4529e8bcda2cc",
+      "status": "historically_observed",
+      "tags": [
+        "historically_observed",
+        "scatter"
+      ],
+      "applies_to": {
+        "operators": [
+          "scatter_add"
+        ],
+        "operator_types": [
+          "scatter"
+        ],
+        "backends": []
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/_conj_physical",
+      "kind": "operator",
+      "title": "_conj_physical",
+      "summary": "accepted · CANN 1.2344229083397662",
+      "path": "operators/_conj_physical.md",
+      "sha256": "c825d52d97409adb5958932e192a0851849caa232b7846df12497db96d163bc1",
+      "status": "accepted",
+      "tags": [
+        "operator",
+        "sampling",
+        "scan"
+      ],
+      "applies_to": {
+        "operators": [
+          "_conj_physical"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/amin",
+      "kind": "operator",
+      "title": "amin",
+      "summary": "historical_only · CANN None",
+      "path": "operators/amin.md",
+      "sha256": "3b113eb632063a7ae8f07c7c4abe9ef05f5c6b1dced930d6aa633efdccb4a57c",
+      "status": "historical_only",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "amin"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/batch_norm_backward",
+      "kind": "operator",
+      "title": "batch_norm_backward",
+      "summary": "historical_only · CANN None",
+      "path": "operators/batch_norm_backward.md",
+      "sha256": "ecbdbf626aac73308d80578b2b99aecae394eb02967beb2a2b93f740b78c6823",
+      "status": "historical_only",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "batch_norm_backward"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/batch_norm_with_update_functional",
+      "kind": "operator",
+      "title": "batch_norm_with_update_functional",
+      "summary": "accepted · CANN 1.7738854466758043",
+      "path": "operators/batch_norm_with_update_functional.md",
+      "sha256": "eeb0b1ad33bce017bec57e35fa80d20c8b55c76ba8230b3c64a7170c6f0a4c85",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "batch_norm_with_update_functional"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/cross_out",
+      "kind": "operator",
+      "title": "cross_out",
+      "summary": "accepted · CANN 3.8684420608103105",
+      "path": "operators/cross_out.md",
+      "sha256": "be76e769c245a8ec98189e91fac1437a0a82d78fd7ece3e4c1ce4b2a163c84a9",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "cross_out"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/cumulative_trapezoid",
+      "kind": "operator",
+      "title": "cumulative_trapezoid",
+      "summary": "original_contract_unresolved_mathematical_contract_passed · CANN None",
+      "path": "operators/cumulative_trapezoid.md",
+      "sha256": "ebc118901b49fdfddc8bc006264a200024dc7266642e21317e8ca036d121e051",
+      "status": "original_contract_unresolved_mathematical_contract_passed",
+      "tags": [
+        "operator",
+        "sampling",
+        "scan"
+      ],
+      "applies_to": {
+        "operators": [
+          "cumulative_trapezoid"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/expm1_",
+      "kind": "operator",
+      "title": "expm1_",
+      "summary": "reference_unqualified · CANN None",
+      "path": "operators/expm1_.md",
+      "sha256": "875482e5343987dab4bc3c4322435796d330fee0e1abde7968294ce674efa167",
+      "status": "reference_unqualified",
+      "tags": [
+        "operator",
+        "pointwise"
+      ],
+      "applies_to": {
+        "operators": [
+          "expm1_"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/fake_quantize_per_tensor_affine_cachemask_out",
+      "kind": "operator",
+      "title": "fake_quantize_per_tensor_affine_cachemask_out",
+      "summary": "accepted · CANN 8.154898905352212",
+      "path": "operators/fake_quantize_per_tensor_affine_cachemask_out.md",
+      "sha256": "2b28041783c3d58668e63fe2d667d810294b57a1f86b2682dfe383d1e2c7dcdb",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "fake_quantize_per_tensor_affine_cachemask_out"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/fix",
+      "kind": "operator",
+      "title": "fix",
+      "summary": "accepted · CANN 0.9693920988560041",
+      "path": "operators/fix.md",
+      "sha256": "00696c9b0cfc9850a1dfacb5d4de181ad4ae9718c353925355b8334b03f41d4d",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "fix"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/fmod_tensor_",
+      "kind": "operator",
+      "title": "fmod_tensor_",
+      "summary": "accepted · CANN 0.840686089752437",
+      "path": "operators/fmod_tensor_.md",
+      "sha256": "1626693815e7524547428fa0750bf66f88ca9ff102a3995cb0e090230258e7e2",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "fmod_tensor_"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/fractional_max_pool3d",
+      "kind": "operator",
+      "title": "fractional_max_pool3d",
+      "summary": "reference_unqualified · CANN None",
+      "path": "operators/fractional_max_pool3d.md",
+      "sha256": "81dc476d1e97b3251673a402889411a3bd056fad732112d483ad6d77eec2d1b1",
+      "status": "reference_unqualified",
+      "tags": [
+        "operator",
+        "sampling",
+        "scan"
+      ],
+      "applies_to": {
+        "operators": [
+          "fractional_max_pool3d"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/hardshrink_backward",
+      "kind": "operator",
+      "title": "hardshrink_backward",
+      "summary": "accepted · CANN 0.9985862160552831",
+      "path": "operators/hardshrink_backward.md",
+      "sha256": "34b9a4c763ba6e0267b72134ac0c6b962c2e89af97464aca78a86da5dfe097c4",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "hardshrink_backward"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/hardswish",
+      "kind": "operator",
+      "title": "hardswish",
+      "summary": "accepted · CANN 0.8492181060338365",
+      "path": "operators/hardswish.md",
+      "sha256": "a4bb62b03d8f24f9b77d812632f11914c2f09e32a1c22b6f120bc77cc4b0cf16",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "hardswish"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/hardswish_out",
+      "kind": "operator",
+      "title": "hardswish_out",
+      "summary": "accepted · CANN 0.8667879279612052",
+      "path": "operators/hardswish_out.md",
+      "sha256": "812fedfc7a94ffd369af7198312bd0602b3654805d5dece16c7155dc50632254",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "hardswish_out"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/linalg_inv_ex",
+      "kind": "operator",
+      "title": "linalg_inv_ex",
+      "summary": "reference_unqualified · CANN None",
+      "path": "operators/linalg_inv_ex.md",
+      "sha256": "0a4a5ea6c6f4d5179acc9d0e7805642570f0538c9797dcb019093f1a2d917bc0",
+      "status": "reference_unqualified",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "linalg_inv_ex"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/log10_",
+      "kind": "operator",
+      "title": "log10_",
+      "summary": "accepted · CANN 0.9409112764624419",
+      "path": "operators/log10_.md",
+      "sha256": "b30511f2d356e3e3ead7713473a3d79b31796f9af895931b52d70177ba0c051f",
+      "status": "accepted",
+      "tags": [
+        "operator",
+        "pointwise"
+      ],
+      "applies_to": {
+        "operators": [
+          "log10_"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/log2_",
+      "kind": "operator",
+      "title": "log2_",
+      "summary": "accepted · CANN 0.8797095024073558",
+      "path": "operators/log2_.md",
+      "sha256": "ba08ffb369a14feb93a4cb97e4d9cdf518d653e465de7a1f1e9276457924806e",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "log2_"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/logaddexp2",
+      "kind": "operator",
+      "title": "logaddexp2",
+      "summary": "historical_only · CANN None",
+      "path": "operators/logaddexp2.md",
+      "sha256": "0a5dee76e452c84ae1d73fa39014396736ceebcb77fb208932de9809a8e06a55",
+      "status": "historical_only",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "logaddexp2"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/matmul_bias_activation",
+      "kind": "operator",
+      "title": "matmul_bias_activation",
+      "summary": "historical_only · CANN None",
+      "path": "operators/matmul_bias_activation.md",
+      "sha256": "b0ef0b74959ae7cba1219a2a6eb161901450af431c2fdf7aa85eee995c8a42f1",
+      "status": "historical_only",
+      "tags": [
+        "operator",
+        "gemm"
+      ],
+      "applies_to": {
+        "operators": [
+          "matmul_bias_activation"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/mse_loss_backward",
+      "kind": "operator",
+      "title": "mse_loss_backward",
+      "summary": "historical_only · CANN None",
+      "path": "operators/mse_loss_backward.md",
+      "sha256": "2d84a30218e1dfdd0c64d23f030c55e7a0324ceffc969b7a2eade94c4d232287",
+      "status": "historical_only",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "mse_loss_backward"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/nan_to_num_",
+      "kind": "operator",
+      "title": "nan_to_num_",
+      "summary": "accepted · CANN 0.8632075997255874",
+      "path": "operators/nan_to_num_.md",
+      "sha256": "205c2c76c9a3ae23aa3d4ed3c555381d6600137a9a3bd8bec8ad0d9f2333c848",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "nan_to_num_"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/narrow_copy",
+      "kind": "operator",
+      "title": "narrow_copy",
+      "summary": "historical_only · CANN None",
+      "path": "operators/narrow_copy.md",
+      "sha256": "b1aefe59734bafc406a59b1c7cc37d204db7e96cecab36322c469697ade1c2b5",
+      "status": "historical_only",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "narrow_copy"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/native_group_norm",
+      "kind": "operator",
+      "title": "native_group_norm",
+      "summary": "accepted · CANN 1.0038243214549267",
+      "path": "operators/native_group_norm.md",
+      "sha256": "b7d70c7fb443079e406fb99dabed7c4e28088e018dd3aa9ae4f3daf4ad0b20c4",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "native_group_norm"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/negative_",
+      "kind": "operator",
+      "title": "negative_",
+      "summary": "accepted · CANN 0.8056990223175148",
+      "path": "operators/negative_.md",
+      "sha256": "779f17976e3a95286fa0631a25817598ea5b1697aa07369c15efde7c3c5e77a7",
+      "status": "accepted",
+      "tags": [
+        "operator",
+        "pointwise"
+      ],
+      "applies_to": {
+        "operators": [
+          "negative_"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/prelu_kernel_backward",
+      "kind": "operator",
+      "title": "prelu_kernel_backward",
+      "summary": "historical_only · CANN None",
+      "path": "operators/prelu_kernel_backward.md",
+      "sha256": "5ed0c21e7cc99adabae4628125e4908b9f5375a03637dc22d180838a3d626b92",
+      "status": "historical_only",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "prelu_kernel_backward"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/rad2deg_",
+      "kind": "operator",
+      "title": "rad2deg_",
+      "summary": "accepted · CANN 0.8343653412234063",
+      "path": "operators/rad2deg_.md",
+      "sha256": "d6b69b86ab40fbe52e043aa4fb7c27d0977a4178d5360af6f51873f04780b9ad",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "rad2deg_"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/round_out",
+      "kind": "operator",
+      "title": "round_out",
+      "summary": "accepted · CANN 0.9164535037019819",
+      "path": "operators/round_out.md",
+      "sha256": "61cf1c2a59af44cee4b61c55d4107e7f665e468486f55bc5c2a59e4708d9e9d9",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "round_out"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/scatter_add",
+      "kind": "operator",
+      "title": "scatter_add",
+      "summary": "accepted · CANN 1.8918747719680011",
+      "path": "operators/scatter_add.md",
+      "sha256": "c4e83e668fd63d76ed7ea50e06326c863bf8e00a0039a61a06e3dda7914be642",
+      "status": "accepted",
+      "tags": [
+        "operator",
+        "scatter"
+      ],
+      "applies_to": {
+        "operators": [
+          "scatter_add"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/selu_",
+      "kind": "operator",
+      "title": "selu_",
+      "summary": "accepted · CANN 1.0392916039566351",
+      "path": "operators/selu_.md",
+      "sha256": "b3b7576b8c9bce33b75d302192bd0de81f64886134b7c6ef6e40b488abf3a4d2",
+      "status": "accepted",
+      "tags": [
+        "operator",
+        "fused_pointwise",
+        "indexed_pointwise",
+        "pointwise"
+      ],
+      "applies_to": {
+        "operators": [
+          "selu_"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/smooth_l1_loss_backward",
+      "kind": "operator",
+      "title": "smooth_l1_loss_backward",
+      "summary": "historical_only · CANN None",
+      "path": "operators/smooth_l1_loss_backward.md",
+      "sha256": "7c126cf9e17a20757104ee04765c977029202a00fecd11f2dbb411e6faa50311",
+      "status": "historical_only",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "smooth_l1_loss_backward"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/special_round_out",
+      "kind": "operator",
+      "title": "special_round_out",
+      "summary": "accepted · CANN 0.9997129567523506",
+      "path": "operators/special_round_out.md",
+      "sha256": "02009cfa4ba19e176ac2ece8512f223981f43440b7eb5afd441fb51e9882e5b1",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "special_round_out"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/special_xlogy_",
+      "kind": "operator",
+      "title": "special_xlogy_",
+      "summary": "accepted · CANN 1.0710401123466489",
+      "path": "operators/special_xlogy_.md",
+      "sha256": "c486caabe15960512ead0a02cd75350af2c50617c1705a8b7ae575afb16fffa0",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "special_xlogy_"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/subtract_",
+      "kind": "operator",
+      "title": "subtract_",
+      "summary": "accepted · CANN 1.6585932548729845",
+      "path": "operators/subtract_.md",
+      "sha256": "c23db710f478f40b8147acdf057ed8fc47ba37250d1982dfdfe8e75dea2c5aec",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "subtract_"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/t_copy",
+      "kind": "operator",
+      "title": "t_copy",
+      "summary": "historical_only · CANN None",
+      "path": "operators/t_copy.md",
+      "sha256": "6e090ad2b6c35906a15f9f489909d237173407365d92c50cacd281eccddd76ad",
+      "status": "historical_only",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "t_copy"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/transform_bias_rescale_qkv",
+      "kind": "operator",
+      "title": "transform_bias_rescale_qkv",
+      "summary": "accepted · CANN 0.941332756642375",
+      "path": "operators/transform_bias_rescale_qkv.md",
+      "sha256": "bc144d32dbe3a2d80b6e6b08b5e4b2519041a8ac2aff8d7b2401af4ca0bf49f1",
+      "status": "accepted",
+      "tags": [
+        "operator",
+        "fused_pointwise"
+      ],
+      "applies_to": {
+        "operators": [
+          "transform_bias_rescale_qkv"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/uniform",
+      "kind": "operator",
+      "title": "uniform",
+      "summary": "accepted · CANN 2.3985263267957606",
+      "path": "operators/uniform.md",
+      "sha256": "66974ee8b70d662de8d634e90cede8228c589a09dbd74439cd683eb7858bba78",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "uniform"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/upsample_bilinear2d",
+      "kind": "operator",
+      "title": "upsample_bilinear2d",
+      "summary": "accepted · CANN 1.1423301437571975",
+      "path": "operators/upsample_bilinear2d.md",
+      "sha256": "c0bb4b6a05749895b961a2a216b185a7a8bed9f8b5937e285f5aa9d495d01e08",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "upsample_bilinear2d"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/value_selecting_reduction_backward",
+      "kind": "operator",
+      "title": "value_selecting_reduction_backward",
+      "summary": "accepted · CANN 1.3492307218562967",
+      "path": "operators/value_selecting_reduction_backward.md",
+      "sha256": "c3d610d7280362699a9049b11a2eae6fdc2cc5132cb40a80b64f291ba7ae99f9",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "value_selecting_reduction_backward"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "operator/xlogy_scalar_tensor",
+      "kind": "operator",
+      "title": "xlogy_scalar_tensor",
+      "summary": "accepted · CANN 1.5355652255472225",
+      "path": "operators/xlogy_scalar_tensor.md",
+      "sha256": "0bb483362d715c3f010024c17b1fdc27c702a89d4a133d56421bb89378360246",
+      "status": "accepted",
+      "tags": [
+        "operator"
+      ],
+      "applies_to": {
+        "operators": [
+          "xlogy_scalar_tensor"
+        ]
+      },
+      "version": 1
+    }
+  ]
+}

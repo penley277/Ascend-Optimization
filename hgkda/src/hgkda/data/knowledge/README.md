@@ -1,0 +1,46 @@
+# HG-KDA knowledge
+
+This directory is the canonical knowledge tree. It separates normative rules,
+backend capability contracts, operator pages, and evidence-bound mechanism records.
+
+```text
+knowledge/
+├── index.json                 # generated retrieval index
+├── schema/                    # JSON schemas for records/contracts/index
+├── normative/                 # contracts, evidence rules, metric/type rules
+├── backends/<name>/backend.json
+├── operators/<name>.md        # generated operator pages
+└── mechanisms/<type>/<id>.json
+```
+
+Authority order:
+
+1. `normative/` — stable contracts and rules.
+2. `backends/<name>/backend.json` — machine-readable capability/environment matrix.
+3. `operators/<name>.md` — generated delivery/mechanism index for one operator.
+4. `mechanisms/<type>/<id>.json` — evidence-bound observations and failures.
+
+Rules:
+
+- One mechanism per file. Do not edit the root `mechanisms.json` or `index.json` by hand.
+- Evidence remains in run/development directories; knowledge records store paths and SHA-256 only.
+- Backend prose stays in `hgkda/skills/hgkda/references/backends/`; `backend.json` is the
+  machine contract. Do not duplicate capability facts in prose.
+- `mechanisms/legacy/mechanisms.json` preserves the pre-migration bytes; see
+  `migration-manifest.json`.
+- Statuses: `draft`, `validated`, `historically_observed`, `observed_failure`, `deprecated`.
+  Keep failures and deprecations; use `superseded_by` rather than deleting history.
+
+Build and verify:
+
+```bash
+cd hgkda
+PYTHONPATH=src python3 -m hgkda.knowledge_build
+PYTHONPATH=src python3 -m hgkda.knowledge_build --check
+```
+
+Retrieval:
+
+- `hgkda.context.knowledge(operator)` selects exact operator records first, then records
+  explicitly marked `transferable_by_type`, and includes normative documents.
+- The MCP plugin exposes the index through `kda_wiki_search` and `kda://wiki/...` resources.

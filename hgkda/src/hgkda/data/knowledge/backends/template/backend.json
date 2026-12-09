@@ -1,0 +1,25 @@
+{
+  "schema": "hgkda.backend/v1",
+  "name": "template",
+  "device_family": "new vendor",
+  "capabilities": {
+    "paired_profiling": "declare collector and artifact",
+    "instruction_listing": "declare collector and artifact",
+    "timeline": "declare collector and artifact",
+    "simulator": "declare supported or unsupported",
+    "compiled_ir": ["declare emitted forms"],
+    "roofline": "declare input schema",
+    "formal_evaluation": "host-provided pinned harness or service",
+    "upstream": "declare native commands"
+  },
+  "environment": {
+    "required": ["backend", "device", "device_python", "reference_kind"],
+    "optional": ["lock", "native_harness", "harness_version"]
+  },
+  "actions": {
+    "supported": ["context", "preflight", "evaluate"],
+    "unsupported": []
+  },
+  "reference_kind": "template",
+  "docs": {"skill": "references/backends/template.md", "contract": "references/backends/README.md"}
+}

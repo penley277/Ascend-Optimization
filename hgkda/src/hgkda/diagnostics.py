@@ -40,7 +40,7 @@ TYPES = {
 }
 
 
-KNOWLEDGE = {kind: 'operators.md' for kind in set(TYPES.values())}
+KNOWLEDGE = {kind: 'normative/rules/operator-types.md' for kind in set(TYPES.values())}
 
 
 METRICS = {
@@ -112,7 +112,7 @@ def diagnose_case(case: dict, *, levels=('metrics',), capabilities=()) -> dict:
         'hypotheses': hypotheses, 'requested_collections': requested,
         'execution_path_status': 'provided' if case.get('execution_path') else 'needs_reference_comparison',
         'execution_path_action': 'Check candidate/reference kernels, DMA, temporary tensors, and launch counts; ratios alone do not identify the reference path',
-        'knowledge': ['operators.md', 'evidence.md'] if has_knowledge else [],
+        'knowledge': ['normative/rules/operator-types.md', 'normative/evidence.md'] if has_knowledge else [],
         'instruction_supported': 'instruction' in levels,
         'capabilities': list(capabilities),
         'roofline': {'status': 'not_established', 'reason': 'Physical work and verified hardware limits for the same scope are unavailable'},

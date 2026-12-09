@@ -1,0 +1,25 @@
+{
+  "id": "log10-regions-wait-transfer",
+  "operators": [
+    "log10_"
+  ],
+  "types": [
+    "pointwise"
+  ],
+  "status": "observed_failure",
+  "signal": "For the large FP16 input, adjacent double-block prefetch reduced Vector idle and MTE3 waits, but device-task latency rose from 39.26 to 49.64 us and the full score fell from 0.915250 to 0.750783 times CANN.",
+  "mechanism": "Waiting may shift to MTE2 or Vector; input transfer granularity also fell from about 16.48 KB to 5.41 KB. Source prefetch does not prove compiled overlap, and reduced idle/wait in one component cannot replace whole-call validation.",
+  "action": "Compare productive/wait-only/idle intervals for the same source, case, and core window; correlate actual IR loop-carried values and transfer organization, then return full performance failures to the generator. A later loop-carried revision recovered to 0.833512 times CANN but remained below the starter; retain the existing delivery.",
+  "constraints": [
+    "Observations apply to log10_, FP16, 4096x4096, and this compiler environment, not all elementwise operators.",
+    "Loop-carried tensors in IR establish value dependencies, not physical double buffering or the critical path.",
+    "Simulator and hardware activate different core counts. Use the simulator for within-model region comparisons and full KGS device results for gains."
+  ],
+  "source": "development/experiments/skill-validation/20261110-regions/log10-regions/formal-25e8b11f2c2f/operators/log10_/candidate.py",
+  "source_sha256": "25e8b11f2c2f8e40e2637b0fdd981c1f18b813d04b9d9f1f7d8cddec63cc05fe",
+  "evidence": [
+    "development/experiments/skill-validation/20261110-regions/log10-regions/method-validation.json",
+    "development/experiments/skill-validation/20261110-regions/log10-regions/knowledge-records.json",
+    "development/experiments/skill-validation/20261110-regions/verification/knowledge-replay.json"
+  ]
+}

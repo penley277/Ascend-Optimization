@@ -1,0 +1,19 @@
+{
+  "id": "qkv-layout-precision",
+  "operators": [
+    "transform_bias_rescale_qkv"
+  ],
+  "types": [
+    "fused_pointwise"
+  ],
+  "status": "historically_observed",
+  "signal": "Flat indexing produces scattered read/write loops and many output instructions",
+  "mechanism": "Explicit sequence-by-head_dim tiling improves compiled transfer organization",
+  "action": "Compare actual ttadapter scattered-access markers, device stores, and latency; use sufficient precision for Q and bias before addition",
+  "constraints": [
+    "Validate layout and numerical changes separately",
+    "Prior-candidate captures cannot stand in for new-candidate measurements"
+  ],
+  "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/算子类型/融合与执行路径.md",
+  "source_sha256": "d7f3cb7051eed4a0511d01782418c1447abf641874e8268a4f6d586146be9e26"
+}

@@ -1,3 +1,3 @@
 """HG-KDA offline diagnostic core and optional execution adapters."""
 
-__version__ = "0.1.0"
+__version__ = "0.1.2"

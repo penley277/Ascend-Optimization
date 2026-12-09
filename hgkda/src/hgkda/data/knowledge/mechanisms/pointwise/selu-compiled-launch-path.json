@@ -1,0 +1,93 @@
+{
+  "id": "selu-compiled-launch-path",
+  "operators": [
+    "selu_"
+  ],
+  "types": [
+    "pointwise",
+    "fused_pointwise",
+    "indexed_pointwise"
+  ],
+  "transferable_by_type": true,
+  "status": "historically_observed",
+  "signal": "Several small-input full calls take about 80-85 us versus about 13 us for CANN; large and small inputs have different performance losses.",
+  "mechanism": "Historical implementations cached compiled launchers, function handles, packed metadata, and metadata, launching Triton artifacts with current pointers/streams. Regenerated versions used ordinary JIT dispatch without this path. Comparing the two full implementations is not a single-variable causal experiment.",
+  "action": "Cover small and largest inputs by geometric-mean loss. Verify current launcher ABI/constexpr slots and cache compiled handles/host metadata. When JIT hits still leave a small-input plateau, use current host stacks to reduce Python layers and repeated metadata queries. A proven contiguous flat path may cache dtype, numel, actual alignment class, and device without rebuilding full shapes/strides every call; strided paths retain full layout identity. Query raw stream/addresses dynamically under the local backend contract and retain ordinary Triton fallback when conditions fail.",
+  "constraints": [
+    "Read the current stream and verify device, dtype, numel, stride, and pointer alignment on each call; never cache tensor results or stale streams.",
+    "Cold calls execute in-place computation exactly once; handle unaligned inputs, strided layouts, tails, and profiling modes correctly.",
+    "Launcher ABI follows current compiled artifacts; Python/C++ host bridges cannot perform target device computation.",
+    "Historical 1.039292 times CANN versus ordinary-dispatch 0.210037 describes two implementations; new candidates need full evaluation and inherit no speedup.",
+    "Report ordinary call time, device-event span, and device-task duration separately; event span is not automatically device-only execution time.",
+    "Query function objects may be cached, but dynamic current-device, stream, and pointer values cannot.",
+    "Fast-path tables accept only ordinary compiled artifacts after excluding compile-only, debug, and capture-specific modes. Do not mix artifacts across modes. Check at the actual lifecycle stage: NPULauncher fixes compile_only, tensor registration, and metadata at construction, while active HookChain callbacks vary at runtime.",
+    "Do not share mutable launch-argument arrays or fall back by resubmitting in-place computation after a launch exception.",
+    "NoWait applicability follows the current Triton backend queue contract and stream tests, not its interface name.",
+    "Compiled-artifact cache keys include device identity. Query current stream/pointers dynamically; never reuse the first device handle unconditionally on another device.",
+    "Cold calls may start before a cache container exists, so old-dictionary key differences alone cannot identify new artifacts. Register the actually used object from current JIT return values/artifact interfaces and verify real cache hits in diagnostics.",
+    "Locate debug/capture hooks from current API facts. Report import failures causing permanent ordinary dispatch; source-level cache structures do not prove a working fast path.",
+    "Direct compiled-launcher calls must retain every argument slot defined by the current generator. constexpr values may retain PyObject placeholders in the Python ABI even when omitted from device arguments. Do not build ABI from dynamic arguments alone or mistake permanent TypeError fallback for fast-path success.",
+    "A debug hook may be an always-present HookChain container. A non-None object does not mean active callbacks; use current empty-chain semantics and respect real callbacks. Verify fast paths using cold/warm JIT counts and cache size, not cache existence alone.",
+    "If JIT counts are zero but full calls remain slow, sample warm-call host stacks for layout merging, specialization strings, backend strategy registries, and Python launch wrappers. cProfile cumulative time includes callees and sampling overhead; it is not additive or formal performance. Confirm gains with fixed KGS evaluation.",
+    "Common contiguous paths may check contiguity first and then use immutable layout/grid/full-ABI metadata caches, avoiding repeated dimension merging/string construction. Keys cover dtype, device, numel, actual alignment, and specialization class. Do not cache tensors, pointers, or dynamic streams; retain correct generic paths for strided/unaligned inputs.",
+    "Verify current NPULauncher.__call__ and native launch entry. Lightweight launch is allowed only for ordinary artifacts excluding compile-only, tensor registration, hidden debug arguments, and active hooks. Cache query functions/immutable metadata, but read current device/pointers/raw stream dynamically. Removing strategy-dispatch layers must preserve stream correctness.",
+    "If a cold in-place call registers artifacts via ordinary JIT, it already executed computation and must not execute the plan again. Validate exactly-once computation for cold and warm paths. Active-hook branches must actually enter ordinary JIT rather than a nominal slow function still calling the native entry directly.",
+    "Cached plans follow current compile/debug lifecycles: exclude nonordinary launchers at construction and respect active callbacks at runtime. Register new-mode artifacts separately; preserve hidden debug arguments. Do not assume ordinary JIT rereads environment variables on existing instances each call. torch_npu may wrap environ.get, making repeated queries host overhead. Never resubmit an entire multi-operation in-place plan after partial launch.",
+    "If native launch stays slow, inspect current getPointer: Tensor inputs call data_ptr then aclrtPointerGetAttributes each time, while integer addresses parse directly. A validated ordinary warm path may use dynamically queried integer addresses after checking device, dtype, layout, actual alignment, and specialization; compilation/ordinary JIT retain Tensors for proper specialization. Reject blind integer-pointer use for CPU/mismatched devices, never cache addresses, and respect debug/capture paths. This optimizes host parsing for the same Triton artifact; full evaluation determines gains.",
+    "Counterexample from log10_ source 69699663: across 50 small-input calls, _plan_key accumulated 0.000204970 seconds, about 4.10 sampled cumulative us per call; run and _run_one self time totaled about 9.71 us per call. Do not misread this as about 1 us total Python time or formal performance. This source reads full shape/stride every call; a lightweight N key for contiguous flat paths remains independently testable. Later math-dtype-only source 8600ce070318 exceeded 0.8 under the same formal contract. Under that target-only experiment, retain/freeze accepted bytes instead of applying every possible method."
+  ],
+  "source": "development/experiments/operators/selu_/candidate.py",
+  "source_sha256": "8764018cfb2cab9444a34caf7a171f7eac7395656631698ce491e676557462f0",
+  "evidence_checkpoint": "d33cd2b55dd51d8bab732025409f52f916976370",
+  "evidence": [
+    "development/experiments/regressions/20261109/fixed-25/operators/selu_/evaluation/result.json",
+    "development/experiments/skill-validation/20261109-selu/formal-3cec1212c3b7/operators/selu_/evaluation/result.json",
+    "development/experiments/skill-validation/20261109-selu-recovery/formal-5e9e4d482620/operators/selu_/evaluation/result.json",
+    "development/experiments/skill-validation/20261109-selu-recovery/formal-5e9e4d482620/audit-final.json"
+  ],
+  "current_validation": {
+    "date": "2026-11-09",
+    "source": {
+      "path": "development/experiments/skill-validation/20261109-selu-recovery/formal-5e9e4d482620/operators/selu_/candidate.py",
+      "sha256": "5e9e4d4826207ea03e70d01e871c71220e40f9097ad0a0f87da977f793573115"
+    },
+    "formal_result": {
+      "path": "development/experiments/skill-validation/20261109-selu-recovery/formal-5e9e4d482620/operators/selu_/evaluation/result.json",
+      "sha256": "e3a00612be5e3ef603875444734eeeb5ad45c29e908b474c23a1b2ba635e91f2"
+    },
+    "audit": {
+      "path": "development/experiments/skill-validation/20261109-selu-recovery/formal-5e9e4d482620/audit-final.json",
+      "sha256": "68e93d77e1b29ddf618870704889a0fb49f3aa86a6bfce79366affc5009c0eb2"
+    },
+    "summary": {
+      "path": "development/experiments/skill-validation/20261109-selu-recovery/summary.json",
+      "sha256": "b5a7cfca07a34210ec005a290937f2ffcfd41f44e088fd83c4b264a776c6d96a"
+    },
+    "cann_score": 0.8870103232338551,
+    "formal_cases": 36,
+    "supplementary_each": 42,
+    "offset_checks": 9,
+    "runtime_checks": 24,
+    "accepted": true,
+    "historical_best_retained": true,
+    "findings": [
+      "After large-input tiling changes, latencies were about 45.5/83.2/82.5 us; small-input calls recovered from ordinary-dispatch about 80 us to about 13-15 us.",
+      "Investigate high-level stream construction, synchronizing queries, and repeated host checks separately; empty-queue query microbenchmarks do not represent alternating-launch costs."
+    ],
+    "diagnostics": [
+      {
+        "path": "development/experiments/skill-validation/20261109-selu-recovery/host-probe-c625.json",
+        "sha256": "c0cb790c2e28ca019107c0b1587501565b32979b06ce4a54a4dba780ea784756"
+      },
+      {
+        "path": "development/experiments/skill-validation/20261109-selu-recovery/host-probe-0fed8d43398d.json",
+        "sha256": "f65c9c1962044da7a4299ab824420e12cd74fa0f2e51d0ca7bf15901aac3c5ed"
+      },
+      {
+        "path": "development/experiments/skill-validation/20261109-selu-recovery/runtime-abi-provenance.json",
+        "sha256": "f9c484a629437d9b8c95fd529101274863e5f9b90dcded058c8ad262654198d8"
+      }
+    ],
+    "attribution": "CC/DeepSeek generated source; Codex supplied historical methods, diagnostics, and implementation guidance, then performed review and formal evaluation."
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "HG-KDA backend capability contract",
+  "type": "object",
+  "required": ["schema", "name", "device_family", "capabilities", "environment", "actions", "reference_kind"],
+  "properties": {
+    "schema": {"const": "hgkda.backend/v1"},
+    "name": {"type": "string", "minLength": 1},
+    "device_family": {"type": "string"},
+    "capabilities": {"type": "object"},
+    "environment": {"type": "object", "required": ["required"]},
+    "actions": {"type": "object", "required": ["supported", "unsupported"]},
+    "reference_kind": {"type": "string"},
+    "docs": {"type": "object"}
+  },
+  "additionalProperties": true
+}

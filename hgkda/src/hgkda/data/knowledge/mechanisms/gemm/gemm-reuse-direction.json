@@ -1,0 +1,19 @@
+{
+  "id": "gemm-reuse-direction",
+  "operators": [
+    "matmul_bias_activation"
+  ],
+  "types": [
+    "gemm"
+  ],
+  "status": "historically_observed",
+  "signal": "GM/L1 totals are nearly unchanged while UB traffic and MTE instructions differ",
+  "mechanism": "Reuse direction across adjacent output blocks changes internal organization; gains need not come from reduced HBM traffic",
+  "action": "Compare shared A/B, K tiling, and interleaving using actual bcmlir, transfer granularity, and full evaluation",
+  "constraints": [
+    "Static copy counts are not dynamic transfer counts",
+    "Hotspot source mapping does not assign exclusive elapsed time to a Python expression"
+  ],
+  "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/性能指标/成对证据到优化动作的闭环.md",
+  "source_sha256": "63a1eca1a23edb2f184e4bed2f7c6e3c2035d4b8c3e4fae3fb66f643a0fc868e"
+}

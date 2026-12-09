@@ -1,0 +1,44 @@
+{
+  "id": "log10-layout-and-streaming",
+  "operators": [
+    "log10_"
+  ],
+  "types": [
+    "pointwise"
+  ],
+  "status": "historically_observed",
+  "signal": "The fixed FlagGems starter falls back to PyTorch on non-CUDA devices and uses contiguous/copy_ for strided paths; the historical strict-Triton version passed all 36 formal cases and 66 supplementary cases per reference.",
+  "mechanism": "log10 uses natural logarithm times a base-conversion constant. Explicit FP32 promotion and input-dtype math produce different actual IR and must be compared under fixed precision requirements. Inspect host launch for small inputs, concurrent programs/UB footprint/contiguous transfers for large inputs, and real-stride in-place access for strided inputs.",
+  "action": "The generator must remove device-side PyTorch fallbacks and implement contiguous, uniform-stride, and general multidimensional paths. Check continuous-path payloads and loop geometry first: historical methods use large direct tiles for medium inputs and adjacent paired streaming on a bounded grid for the largest input, rather than universally limiting work to 4096 elements and 40 programs. Try larger contiguous payloads fitting UB; verify compile-time loop bounds/steps. Exactly divisible paired payloads may remove dynamic masks. Reuse launcher caching while validating current stream and per-call pointer alignment.",
+  "constraints": [
+    "All candidate computation, copies, and layout handling use strict Triton; contiguous, copy_, or CANN cannot implement strided paths.",
+    "Preserve negative inputs, signed zero, NaN, Inf, and FP16/BF16/FP32 semantics; ordinary positive-input checks cannot replace special-value validation.",
+    "Validated in development: with unchanged layout, tiles, and launch path, removing only explicit FP32 casts from the math helper kept log and base-conversion multiplication in input dtype and improved the formal score from 0.761426 to 0.851055 times CANN. TTIR/bcmlir changed FP16/BF16 extf->FP32 log/mul->truncf into input-dtype log/mul; FP32 was unchanged. All 36 formal, 66 supplementary per reference, and 15 tiny-value/nondivisible-tail checks passed. This is a mechanism to test under the fixed contract, not relaxed tolerances or a universal reduced-precision rule. Regeneration must recheck negatives, signed zero, NaN, Inf, tiny positives, values near one, and all layouts.",
+    "The reduced-precision observation binds source 8600ce07031842c6bed467ea5ebe1f0a66d265e864b171e4176c1f0b6b318324 and comparison 69699663ecc7. Originals are formal-8600ce070318, edge-checks-8600ce070318.json, and compiler-comparison-8600ce070318.json under log10-method-transfer-20261110-development-v2. Gains come from formal timing; IR type changes alone do not establish an arithmetic-only bottleneck or exclude host/movement effects.",
+    "Nested JIT dependency checks compare captured module globals. Floating-point module-level NaN may falsely trigger conflicts because NaN differs from itself. For explicit Global variable...nan...conflicting value nan errors, the generator must change device-side special-constant construction without deleting NaN semantics or bypassing checks. This compile error says nothing about approximation accuracy or performance.",
+    "The compiler forbids direct JIT reads of ordinary module scalars. Use actual tl.constexpr objects or local literals as required by errors; a constexpr type annotation alone is insufficient. Do not bypass this with TRITON_ALLOW_NON_CONSTEXPR_GLOBALS. Verify all constants captured by new device functions rather than patching omissions one by one.",
+    "Pointer alignment belongs to the current input, not just its shape. Identical-shape offsets 0/1/3/0 must pass without corrupting adjacent storage.",
+    "Use real shape/stride for strided layouts. Merge contiguous dimensions to reduce dynamic elementwise division, but do not assume every view has a uniform stride.",
+    "Dimension merging must retain the innermost stride. Shape [2,3], stride [3,1] becomes shape [6], stride [1]; retaining the outer stride causes out-of-bounds access. Prefer flat addressing for contiguous inputs instead of scattered access caused by incorrect merged metadata.",
+    "UB overflow may result from scattered buffers inflated by wrong strides. Verify address mappings before shrinking tiles blindly; perform read-only execution-path/boundary review for the current SHA before device preflight.",
+    "Bounded-grid loops and double-block prefetch require validation on current source and do not inherit historical gains. Oversized tiles may fail UB allocation at compile time.",
+    "TTIR load/compute/store order does not prove absent hardware overlap, and two source loads do not guarantee concurrent in-flight work. If double-block edits do not improve full performance, do not claim memory latency is solved; inspect masks, buffer footprint, and host argument parsing while retaining the prior plan.",
+    "If actual IR still creates per-element dynamic masks for the second load/store in a full-block branch, inspect pairing and loop steps. Cross-grid pairing can leave the second block invalid even when total size divides one tile. Adjacent pairs with paired loop steps may remove masks under divisibility, but recheck tails, disjoint program coverage, UB, and full performance rather than merely deleting masks.",
+    "When large-input timings are similar across dtypes, test per-program iteration count as a hypothesis. For 16777216 elements, 40 programs, and 4096 elements per iteration, about 102-103 iterations are needed. Larger contiguous payloads may reduce loop/task overhead. Test 8192 or more within UB and verify compile-time bounds/steps. Coverage arithmetic does not prove a Scalar bottleneck; gains require full performance validation.",
+    "Read-only historical-source observation: medium contiguous inputs used at most 32768 elements per total tile; the largest input used 40 programs and two adjacent 8192-element payloads, with constexpr loop length/subtile size. This is a fact about bound historical source, not current-candidate gains or a complete transferable implementation. The generator receives geometry/mechanism information only and must implement/revalidate tails, UB, dtypes, and layouts. Failure of current 4096-element dynamic loops does not refute larger contiguous payloads.",
+    "Development failure: ninth-order Taylor replacement of tl.log in candidate 81e71eae required 4194560 bits of UB versus 1572864 available during layout-path compilation; it never reached formal performance evaluation. Native tl.log had passed fully but did not yet restore historical payload geometry. Revert unvalidated math approximations, restore validated math, then implement scale-specific paths and larger contiguous payloads. Do not shrink every path and increase iterations merely to fit complex unvalidated approximations. This recommendation follows compile failure and missing method components, not proof of a unique transcendental or memory bottleneck.",
+    "Unmasked paired main-loop counts must use genuinely full blocks. Ceiling block counts may include incomplete tails: N=65535, subtile=8192, grid=4 gives 8 total blocks, but block 8 lacks one element and cannot be included in an unmasked 8-block round. Full main loops and masked tails must cover all elements without overlap. Repair statically proven out-of-bounds access before running on hardware.",
+    "Formal feedback covers small inputs and the largest input per dtype; device profiling cannot replace full KGS call scores."
+  ],
+  "source": "development/experiments/operators/log10_/candidate.py",
+  "source_sha256": "d5ba772425b156c2f9377b8c07ceb338c5045024f81169042d76690645c5f049",
+  "evidence_checkpoint": "8c26d796ad1beaf099216d527e2a17045537c83c",
+  "evidence": [
+    "development/experiments/operators/log10_/review.json",
+    "development/experiments/operators/log10_/evidence/cann.json",
+    "development/experiments/operators/log10_/evidence/supplementary.json",
+    "development/experiments/operators/log10_/evidence/cann_supplementary.json",
+    "development/experiments/regressions/20261109/fixed-25/operators/log10_/evaluation/result.json"
+  ],
+  "attribution": "Codex extracted methods from historical diagnostics, source, and full results; only CC/DeepSeek generates and edits subsequent candidates."
+}

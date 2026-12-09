@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "HG-KDA knowledge index",
+  "type": "object",
+  "required": ["schema", "source_checkpoint", "entries"],
+  "properties": {
+    "schema": {"const": "hgkda.knowledge-index/v1"},
+    "source_checkpoint": {"type": "string"},
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "title", "summary", "path", "sha256"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"enum": ["mechanism", "normative", "backend", "operator"]},
+          "title": {"type": "string"},
+          "summary": {"type": "string"},
+          "path": {"type": "string"},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "status": {"type": "string"},
+          "tags": {"type": "array", "items": {"type": "string"}},
+          "applies_to": {"type": "object"},
+          "version": {"type": "integer"}
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

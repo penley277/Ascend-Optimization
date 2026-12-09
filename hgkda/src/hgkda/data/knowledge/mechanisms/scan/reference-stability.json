@@ -1,0 +1,23 @@
+{
+  "id": "reference-stability",
+  "operators": [
+    "cumulative_trapezoid",
+    "_conj_physical",
+    "fractional_max_pool3d"
+  ],
+  "types": [
+    "scan",
+    "sampling"
+  ],
+  "status": "historically_observed",
+  "signal": "Repeated reference results disagree or traces show CPU fallback",
+  "mechanism": "Reference paths, precision ordering, and runtime conditions affect comparability",
+  "action": "Fix inputs, inspect allowed reference intervals, actual leaf operators/task paths, and report determinism conditions separately",
+  "constraints": [
+    "Do not silently change global determinism or original tolerances",
+    "Slow CPU fallback does not establish the device optimization ceiling",
+    "Mixed CANN paths support reference analysis only and cannot enter Triton candidates"
+  ],
+  "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/性能指标/参考可信性与NPU分解.md",
+  "source_sha256": "100fd8a3ccf13c73bc24b7fcaba08f0feda48e5b96910110cd9820f3ee0d0d0c"
+}

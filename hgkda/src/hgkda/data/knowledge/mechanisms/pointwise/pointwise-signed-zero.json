@@ -1,0 +1,19 @@
+{
+  "id": "pointwise-signed-zero",
+  "operators": [
+    "negative_"
+  ],
+  "types": [
+    "pointwise"
+  ],
+  "status": "historically_observed",
+  "signal": "Ordinary values are correct but zero signs differ",
+  "mechanism": "Historical Triton negation lowered to 0-x and could lose required negative-zero semantics",
+  "action": "Check actual TTIR; test sign-bit flipping and revalidate zeros, NaN/Inf, all dtypes, and layouts",
+  "constraints": [
+    "Ordinary-value tests do not establish special-value correctness",
+    "Larger tiles require a new UB check"
+  ],
+  "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/算子类型/逐元素与原地.md",
+  "source_sha256": "63881dea0fd3354eff97b1afc51b6a0c58ddf041157aef2f6d93f5b981a496ed"
+}

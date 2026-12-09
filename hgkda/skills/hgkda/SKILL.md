@@ -111,7 +111,9 @@ FlagGems workspace. Use the packaged upstream adapter where the backend supports
 the workspace's native commands; report all three layers separately. See
 [upstream validation](references/upstream-validation.md).
 
-Read versioned knowledge with `knowledge --operator <name>`. Keep facts, hypotheses, and
+Read versioned knowledge with `knowledge --operator <name>` or `kda_wiki_search`; the
+index is generated from `data/knowledge/{normative,backends,operators,mechanisms}`.
+Keep facts, hypotheses, and
 validated findings distinct. Packaged Ascend device/model entry points live in
 `python -m hgkda.runtime`; other backends use their adapter or external collector.
 Delivery contracts and checks come from `operators/`. Installed operation must not

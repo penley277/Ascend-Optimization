@@ -16,25 +16,62 @@ def knowledge(operator, hypotheses=()):
     from .diagnostics import TYPES
     kind = TYPES.get(operator, "unknown")
     root = files("hgkda").joinpath("data", "knowledge")
-    names = ["contract.md", "evidence.md", "operators.md"]
-    if hypotheses:
-        names.append("rules.md")
-    library = json.loads(root.joinpath("mechanisms.json").read_text(encoding="utf8"))
+    index_path = root.joinpath("index.json")
+    mechanism_records = {}
+    if index_path.is_file():
+        index = json.loads(index_path.read_text(encoding="utf8"))
+        entries = index.get("entries") or []
+        checkpoint = index.get("source_checkpoint", "")
+        for entry in entries:
+            if entry.get("kind") == "mechanism" and entry.get("path"):
+                mechanism_records[entry["id"]] = json.loads(root.joinpath(entry["path"]).read_text(encoding="utf8"))
+    else:
+        # Compatibility for an older package: the aggregate remains readable.
+        library = json.loads(root.joinpath("mechanisms.json").read_text(encoding="utf8"))
+        mechanism_records = {item["id"]: item for item in library.get("records", [])}
+        entries = []
+        for record in library.get("records", []):
+            entries.append(dict(id=record["id"], kind="mechanism", path=None,
+                                applies_to={"operators": record.get("operators") or [],
+                                            "operator_types": record.get("types") or []},
+                                status=record.get("status"), version=record.get("version", 1)))
+        checkpoint = library.get("source_checkpoint", "")
     selected = []
-    for record in library["records"]:
+    status_rank = {"validated": 0, "historically_observed": 1, "observed_failure": 2,
+                   "draft": 3, "deprecated": 4}
+    for entry in entries:
+        if entry.get("kind") != "mechanism":
+            continue
+        record = mechanism_records.get(entry.get("id"))
+        if record is None:
+            continue
         exact = operator in record.get("operators", [])
         transferable = record.get("transferable_by_type") is True and kind in record.get("types", [])
-        if exact or transferable:
-            selected.append(dict(record, match="operator" if exact else "explicit_type_transfer",
-                application='Observed method; new source, shapes, and compiler versions require independent validation'))
-    return {"operator_type": kind, "mechanisms": selected, "source_checkpoint": library["source_checkpoint"], "documents": [
-        {"id": name, "sha256": hashlib.sha256(root.joinpath(name).read_bytes()).hexdigest(),
-         "text": root.joinpath(name).read_text(encoding="utf8")} for name in names],
-        "retrieval": {"exact": sum(r["match"] == "operator" for r in selected),
-                      "type_transfer": sum(r["match"] == "explicit_type_transfer" for r in selected),
-                      "empty": not selected,
-                      "policy": 'Prefer exact operator records; supplement by type only for explicitly transferable records, retaining applicability constraints'},
-        "update_policy": 'Treat new records as unverified hypotheses; bind source, contract, and complete results before review and conditional deduplication'}
+        if not (exact or transferable):
+            continue
+        selected.append(dict(record, match="operator" if exact else "explicit_type_transfer",
+            application='Observed method; new source, shapes, and compiler versions require independent validation'))
+    selected.sort(key=lambda record: (0 if record["match"] == "operator" else 1,
+                                      status_rank.get(record.get("status"), 9), record["id"]))
+    names = ["normative/contract.md", "normative/evidence.md", "normative/rules/operator-types.md"]
+    if hypotheses:
+        names.append("normative/rules/metrics.md")
+    documents = []
+    for name in names:
+        path = root.joinpath(name)
+        documents.append({"id": name,
+                          "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                          "text": path.read_text(encoding="utf8")})
+    return {"operator_type": kind, "mechanisms": selected, "source_checkpoint": checkpoint,
+            "index": {"schema": "hgkda.knowledge-index/v1",
+                      "sha256": hashlib.sha256(index_path.read_bytes()).hexdigest() if index_path.is_file() else None,
+                      "entries": len(entries)},
+            "documents": documents,
+            "retrieval": {"exact": sum(r["match"] == "operator" for r in selected),
+                          "type_transfer": sum(r["match"] == "explicit_type_transfer" for r in selected),
+                          "empty": not selected,
+                          "policy": 'Prefer exact operator records; supplement by type only for explicitly transferable records, retaining applicability constraints'},
+            "update_policy": 'Treat new records as unverified hypotheses; bind source, contract, and complete results before review and conditional deduplication'}
 
 
 def build_context(operator, source, comparison, *, listing=None, ir_manifest=None, roofline=None, regions=None):

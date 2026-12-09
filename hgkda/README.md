@@ -50,6 +50,7 @@ regions. Existing outputs are not overwritten. See [examples](docs/examples.md),
 | Staged diagnosis | Mechanism hypotheses, missing evidence, and next investigations |
 | Instruction and region analysis | Hotspot rankings, source regions, execution/wait/idle intervals |
 | Roofline reference | Contract-matched work, traffic, empirical envelopes, and physical peaks |
+| [Knowledge index](src/hgkda/data/knowledge/README.md) | Structured normative, backend, operator, and mechanism records with a generated index |
 | Context and knowledge | Source-bound evidence, scoped retrieval, and validated deduplication |
 | Evaluation | Strict Triton screening, reviewed formal requests, full results, and performance feedback |
 | Upstream acceptance | Explicit external FlagGems import checks, native correctness tests, and benchmarks |

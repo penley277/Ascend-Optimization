@@ -1,0 +1,25 @@
+{
+  "schema": "hgkda.backend/v1",
+  "name": "nvidia",
+  "device_family": "NVIDIA GPU",
+  "capabilities": {
+    "paired_profiling": "ncu per-kernel metrics",
+    "instruction_listing": "SASS/PTX plus ncu --page source",
+    "timeline": "nsys GPU trace; ncu sampling",
+    "simulator": false,
+    "compiled_ir": ["ttir", "ttgir", "llir", "ptx", "cubin"],
+    "roofline": "SpeedOfLight plus empirical envelope",
+    "formal_evaluation": "pinned native full-call harness",
+    "upstream": "native workspace commands"
+  },
+  "environment": {
+    "required": ["backend", "device", "device_python", "native_harness", "reference_kind"],
+    "optional": ["lock", "harness_version", "device_pythonpath", "device_environment"]
+  },
+  "actions": {
+    "supported": ["context", "preflight", "evaluate"],
+    "unsupported": ["pair", "simulate"]
+  },
+  "reference_kind": "native_pytorch",
+  "docs": {"skill": "references/backends/nvidia.md", "contract": "references/backends/README.md"}
+}

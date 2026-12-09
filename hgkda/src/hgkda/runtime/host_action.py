@@ -35,12 +35,23 @@ def main():
         digest=sha(source)
         review=run/'source-reviews'/(digest+'.json')
         assert review.exists(),'Missing read-only review record for current source'
+        backend=str(c.get('backend') or 'ascend').lower()
         if a.action=='preflight':
-            command=[sys.executable,str(tools/'agent_tools.py'),'--config',str(a.config),'preflight','--source',str(source)]
+            module='nvidia_preflight.py' if backend=='nvidia' else 'agent_tools.py'
+            if backend=='nvidia':
+                command=[sys.executable,str(tools/module),'--config',str(a.config),'--source',str(source)]
+            else:
+                command=[sys.executable,str(tools/module),'--config',str(a.config),'preflight','--source',str(source)]
         elif a.action=='evaluate':
-            command=[sys.executable,str(tools/'evaluate.py'),'--config',str(a.config),
-                '--source',str(source),'--review',str(review),'--port',str(a.port)]
+            module='nvidia_evaluate.py' if backend=='nvidia' else 'evaluate.py'
+            if backend=='nvidia':
+                command=[sys.executable,str(tools/module),'--config',str(a.config),
+                    '--source',str(source),'--review',str(review)]
+            else:
+                command=[sys.executable,str(tools/module),'--config',str(a.config),
+                    '--source',str(source),'--review',str(review),'--port',str(a.port)]
         else:
+            assert backend!='nvidia','pair is not available on the native NVIDIA path; collect ncu/nsys evidence separately'
             assert a.case
             command=[sys.executable,str(tools/'collect_pair.py'),'--config',str(a.config),
                 '--source',str(source),'--case',a.case,'--output',str(run/('paired-'+digest[:12]+'-'+a.case))]

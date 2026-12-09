@@ -12,9 +12,10 @@ actions below are Ascend-configured.
 Provide explicit environment JSON with `container`, `device`, `device_python`, `sdk`,
 `lock`, `kgs_server`, shared run directories, package path, and device configuration.
 On Ascend the device needs matching Triton, torch_npu, and CANN. On NVIDIA it needs
-matching Triton and CUDA, with `ncu`/`nsys` and a pinned native full-call contract;
-the packaged runtime device actions remain Ascend-configured. KGS is an external
-configured service; public commands do not start unrelated infrastructure.
+matching Triton and CUDA plus a pinned native full-call harness; the packaged runtime
+runs that harness for NVIDIA `preflight` and `evaluate` without docker, CANN, or KGS.
+KGS is an external configured service; public commands do not start unrelated
+infrastructure.
 
 ```sh
 python -m hgkda.runtime prepare --operator-directory /path/operators/log10_ --package /path/hgkda --environment /path/environment.json --run-directory /path/runs/new-run
@@ -22,6 +23,11 @@ python -m hgkda.runtime context --config /path/runs/new-run/config.json
 python -m hgkda.runtime preflight --config /path/runs/new-run/config.json
 python -m hgkda.runtime evaluate --config /path/runs/new-run/config.json
 ```
+
+NVIDIA runs set `backend` to `nvidia` and provide `device`, `device_python`,
+`native_harness`, and `reference_kind=native_pytorch` (plus optional `lock` and
+`harness_version`). The harness is pinned by SHA in the run config; its scores are
+only relative to the delivered PyTorch reference and never comparable to CANN.
 
 `prepare` copies the selected delivery source exactly and marks
 `prior_best_source_provided=true`. This is a prior-best regression start, not generation
@@ -73,6 +79,10 @@ to an internal FlagGems snapshot.
 Actions automatically record events and source/artifact bindings. Before changing a
 candidate, submit `python -m hgkda.runtime decision`; export with
 `python -m hgkda.runtime trace`. See [continuous trace](../skills/hgkda/references/trace.md).
+Knowledge retrieval reads `data/knowledge/index.json`, which is generated from
+`normative/`, `backends/<name>/backend.json`, `operators/`, and one-record-per-file
+`mechanisms/`. Run `python -m hgkda.knowledge_build --check` after editing knowledge.
+
 Original agent logs remain immutable. Public packaged knowledge retains historical
 provenance identifiers without depending on their original files at runtime.
 

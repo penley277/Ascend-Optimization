@@ -27,6 +27,40 @@ are met. The packaged collection actions and the `compare`/simulator parsers exp
 Ascend `msprof` formats; do not feed ncu/nsys exports into them or relabel NVIDIA
 artifacts as Ascend evidence. See [interfaces](../interface.md) for the exact schemas.
 
+## Packaged native evaluation
+
+The packaged runtime can drive a host-provided, pinned native harness for NVIDIA
+`preflight` and `evaluate`. It performs no docker, CANN, or KGS action.
+
+Environment JSON:
+
+```json
+{
+  "backend": "nvidia",
+  "device": "0",
+  "device_python": "/path/to/python",
+  "native_harness": "/path/to/nvidia-native-harness/harness.py",
+  "harness_version": "nvidia-native-harness/1",
+  "reference_kind": "native_pytorch",
+  "lock": "/path/to/device.lock"
+}
+```
+
+`prepare` records the harness version and SHA; a changed harness is rejected.
+`preflight` runs the harness `verify` layer. `evaluate` runs `verify` plus the
+delivered full-call timing contract and writes `performance-feedback.json`,
+`audit-final.json`, and the raw harness result under `formal-<sha>/`.
+
+The formal reference is the delivered `references/pytorch/oracle.py` CUDA/PyTorch
+implementation. Scores are only comparable within `reference_kind=native_pytorch`;
+they never enter CANN/Ascend records and must not be shown against a CANN score.
+`pair` and `simulate` remain Ascend-only; ncu/nsys evidence is diagnostic.
+
+Device nodes must be visible to the process that runs the harness. A bwrap-style
+sandbox with no `/dev/nvidia*` or `CapEff=0` produces a driver-communication error
+even when the kernel driver is healthy; that is a sandbox boundary, not a driver
+failure.
+
 ## Tools and scope
 
 - `ncu` (Nsight Compute) profiles one kernel launch with hardware counters and replay.

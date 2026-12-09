@@ -4,9 +4,12 @@
 
 The skill defines one evidence workflow and a backend adapter contract: capabilities,
 raw artifacts, normalized evidence, command boundaries, and formal evaluation. See
-[backend contract](../skills/hgkda/references/backends/README.md). Packaged collection
-and parsing currently target Ascend; other backends use their own adapters and produce
-the same normalized evidence.
+[backend contract](../skills/hgkda/references/backends/README.md). Machine-readable
+capability and environment facts live in
+[`data/knowledge/backends/<name>/backend.json`](../src/hgkda/data/knowledge/backends/README.md);
+operational prose remains in the skill references. Packaged collection and parsing
+currently target Ascend; other backends use their own adapters and produce the same
+normalized evidence.
 
 ## Model host and KernelGen
 

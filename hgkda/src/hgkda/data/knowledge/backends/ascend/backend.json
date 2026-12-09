@@ -1,0 +1,24 @@
+{
+  "schema": "hgkda.backend/v1",
+  "name": "ascend",
+  "device_family": "Ascend NPU",
+  "capabilities": {
+    "paired_profiling": "msprof op CSV",
+    "instruction_listing": "simulator instruction listing",
+    "timeline": "simulator trace plus CSV",
+    "simulator": true,
+    "compiled_ir": ["ttir", "bcmlir", "npubin"],
+    "roofline": "PMU-derived curves",
+    "formal_evaluation": "KGS plus supplementary checks",
+    "upstream": "packaged runtime upstream-test"
+  },
+  "environment": {
+    "required": ["container", "device", "device_python", "sdk", "lock", "kgs_server"]
+  },
+  "actions": {
+    "supported": ["context", "pair", "simulate", "preflight", "evaluate"],
+    "unsupported": []
+  },
+  "reference_kind": "CANN_native_single_api",
+  "docs": {"skill": "references/backends/ascend.md", "contract": "references/backends/README.md"}
+}

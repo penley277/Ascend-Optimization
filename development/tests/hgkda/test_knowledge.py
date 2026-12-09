@@ -8,6 +8,7 @@ from pathlib import Path
 
 from hgkda.curation import organize, retrieve
 from hgkda.context import knowledge
+from hgkda.knowledge_build import build, default_root
 
 
 class KnowledgeTests(unittest.TestCase):
@@ -54,6 +55,35 @@ class KnowledgeTests(unittest.TestCase):
         result=organize([first,latest])
         self.assertEqual(result['active'][0]['id'],'new')
         self.assertEqual(result['superseded'][0]['id'],'old')
+
+
+    def test_knowledge_tree_is_generated_and_consistent(self):
+        root = default_root()
+        outputs = build(root)
+        for relative, expected in outputs.items():
+            self.assertEqual((root / relative).read_text(encoding="utf8"), expected, relative)
+        index = json.loads((root / "index.json").read_text(encoding="utf8"))
+        self.assertEqual(index["schema"], "hgkda.knowledge-index/v1")
+        ids = [entry["id"] for entry in index["entries"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        kinds = {entry["kind"] for entry in index["entries"]}
+        self.assertEqual(kinds, {"normative", "backend", "mechanism", "operator"})
+        for entry in index["entries"]:
+            path = root / entry["path"]
+            self.assertTrue(path.is_file(), entry["path"])
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), entry["sha256"])
+        legacy = root / "mechanisms/legacy/mechanisms.json"
+        manifest = json.loads((root / "migration-manifest.json").read_text(encoding="utf8"))
+        self.assertEqual(hashlib.sha256(legacy.read_bytes()).hexdigest(),
+                         manifest["original_mechanisms_sha256"])
+        mechanisms = json.loads((root / "mechanisms.json").read_text(encoding="utf8"))
+        files = [path for path in (root / "mechanisms").glob("*/*.json")
+                 if path.parent.name != "legacy"]
+        self.assertEqual(len(mechanisms["records"]), 9)
+        self.assertEqual(len(files), 9)
+        result = knowledge("log10_")
+        self.assertEqual(result["index"]["schema"], "hgkda.knowledge-index/v1")
+        self.assertTrue(all(document["id"].startswith("normative/") for document in result["documents"]))
 
     def test_operator_knowledge_is_scoped(self):
         result=knowledge('expm1_')
