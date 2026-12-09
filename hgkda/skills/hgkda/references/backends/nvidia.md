@@ -268,6 +268,7 @@ NVIDIA scores, KGS scores, and profiler measurements remain separate layers.
 | `hgkda context` | Needs a valid paired comparison envelope; do not synthesize one from ncu CSVs |
 | `hgkda compare`, `hotspots`, `regions`, `timeline` | Ascend `msprof`/simulator schemas; do not pass ncu/nsys exports |
 | `hgkda collect` | Requires an explicit `msprof op` command; not an ncu collector |
+| `hgkda hardware` | Optional HG-Profiler SMI telemetry (utilization, memory, thermal, power); ambient context only, not ncu counters or timing |
 | `runtime prepare/pair/simulate/preflight/evaluate` | Ascend `torch_npu`/CANN actions; do not run on NVIDIA |
 | `runtime decision/trace` | Reusable with a compatible workspace; recording does not execute a device |
 

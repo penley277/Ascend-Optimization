@@ -90,6 +90,13 @@ Rules:
 - One source/case/backend identity per comparison. Historical or cross-backend evidence
   is `background` with its original identity.
 
+Cross-vendor device telemetry is separate from these backend schemas. `hgkda hardware`
+uses the external HG-Profiler CLI to retain vendor SMI output and emit
+`hgkda.hardware/v1`: devices, metric catalog, timestamped samples, and per-device metric
+summaries. It is ambient observation only: it does not pair kernels, prove workload
+attribution, or provide formal timing, and it must not be mapped into `paired/v1` or
+passed to the backend parsers.
+
 ## Command boundary
 
 Core commands consume normalized evidence or source identity: `knowledge`, `gate`,

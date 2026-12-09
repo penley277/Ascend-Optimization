@@ -62,7 +62,10 @@ profiling remains explicitly unknown.
    instruction listings only when bound and available.
 3. **Resolve ambiguity.** Use the backend's instruction, source, and timeline evidence.
    Examine data movement, compute, writeback, and IR on every backend; a high-cost
-   instruction or sampled stall alone does not establish cause. Keep immutable captures
+   instruction or sampled stall alone does not establish cause. When the external
+   HG-Profiler CLI is available, `hgkda hardware` can record ambient utilization,
+   memory, thermal, power, and clock telemetry bound to the same source; treat it as
+   context, never as paired evidence or timing. Keep immutable captures
    and raw formats, and normalize only through the backend contract; never relabel
    lanes, wait tokens, or IR kinds. After simulation or profiling is introduced, inspect
    both hotspot and pipeline evidence after each complete candidate, recording when

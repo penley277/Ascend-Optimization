@@ -62,6 +62,11 @@ not substitute historical filenames or reuse a prediction from a different sourc
 Do not fill absent evidence. Counters and ratios are observations, not causes; differing
 program counts require scope inspection.
 
+Optional ambient telemetry from `npu-smi` (utilization, HBM/memory, temperature, power)
+can be sampled with `hgkda hardware` through the external HG-Profiler CLI. It is bound
+to the same source in its own `hgkda.hardware/v1` envelope; it is not `msprof` paired
+evidence, does not attribute usage to a kernel, and does not replace kernel metrics.
+
 ## Instruction and timeline semantics
 
 Ascend hardware pipelines are named `VECTOR`, `CUBE`, `MTE1`, `MTE2`, `MTE3`, `FIXP`,

@@ -34,6 +34,23 @@ Backend commands supply evidence: `collect`, `pair`, `simulate`, `preflight`,
 one backend's raw report to another backend's parser, and never relabel pipeline lanes,
 wait tokens, or IR kinds.
 
+## Hardware telemetry
+
+`hgkda hardware --config <hardware.json> --run-directory <new-directory>` probes and
+optionally samples cross-vendor device telemetry through the external HG-Profiler CLI
+(`nvidia-smi`, `npu-smi`, `rocm-smi`/`hy-smi`). Configuration binds `source` and
+`source_sha256`, an explicit `target` (`local`, `ssh`, or `container`), optional
+`sampling` (`interval_seconds`, `duration_seconds`, `count`), and `tool`. Outputs keep
+the raw probe JSON and sample NDJSON plus `hgkda.hardware/v1` normalization and
+per-device metric summaries. `collection.json` records status, counts, return codes,
+and raw SHAs; degraded sampling keeps its samples and error events, while invalid or
+missing samples fail.
+
+This is ambient observation, not the backend's paired profiling: it does not prove a
+workload ran, does not attribute utilization to a kernel, and must not feed `compare`,
+`diagnose`, `roofline`, `regions`, or `timeline`. See
+[hardware telemetry](../../../docs/backends.md#hardware-telemetry-cross-backend).
+
 The packaged Ascend `compare` reads both sides' `collection.json` and CSV under the same
 `spec.json`. `hotspots` requires `source_sha256` in the listing. Import historical
 listings explicitly after verifying capture requests/source, never by filename alone.

@@ -71,6 +71,10 @@ def parser():
     p.add_argument("--config", type=Path, required=True)
     p.add_argument("--run-directory", type=Path, required=True)
     p.add_argument("--output", type=Path)
+    p = commands.add_parser("hardware")
+    p.add_argument("--config", type=Path, required=True)
+    p.add_argument("--run-directory", type=Path, required=True)
+    p.add_argument("--output", type=Path)
     p = commands.add_parser("curate")
     p.add_argument("--records", type=Path, required=True)
     p.add_argument("--root", type=Path, required=True)
@@ -183,6 +187,9 @@ def dispatch(args):
     if cmd == "collect":
         from .adapters.msprof import collect
         return collect(args.config, args.run_directory), [identity(args.config)]
+    if cmd == "hardware":
+        from .adapters.hg_profiler import collect as collect_hardware
+        return collect_hardware(args.config, args.run_directory), [identity(args.config)]
     if cmd == "curate":
         from .curation import organize
         return organize(read_json(args.records), root=args.root), [identity(args.records)]

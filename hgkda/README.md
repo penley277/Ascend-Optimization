@@ -18,7 +18,8 @@ python -m hgkda doctor
 ```
 
 LFS supplies original example archives. Installation does not install KG/KGS,
-FlagGems, a model client, or the device stack. See [optional backends](docs/backends.md).
+FlagGems, a model client, the device stack, or the external HG-Profiler CLI. See
+[optional backends](docs/backends.md).
 
 ## Skill deployment
 
@@ -50,6 +51,7 @@ regions. Existing outputs are not overwritten. See [examples](docs/examples.md),
 | Staged diagnosis | Mechanism hypotheses, missing evidence, and next investigations |
 | Instruction and region analysis | Hotspot rankings, source regions, execution/wait/idle intervals |
 | Roofline reference | Contract-matched work, traffic, empirical envelopes, and physical peaks |
+| Hardware telemetry | Optional cross-vendor HG-Profiler probe/sample of utilization, memory, thermal, power, and clocks, kept separate from paired evidence |
 | [Knowledge index](src/hgkda/data/knowledge/README.md) | Structured normative, backend, operator, and mechanism records with a generated index |
 | Context and knowledge | Source-bound evidence, scoped retrieval, and validated deduplication |
 | Evaluation | Strict Triton screening, reviewed formal requests, full results, and performance feedback |
@@ -77,6 +79,9 @@ hardware. NVIDIA collection uses Nsight Compute and Nsight Systems with a pinned
 full-call contract; packaged collection adapters remain Ascend-specific. See the
 [NVIDIA backend](skills/hgkda/references/backends/nvidia.md). Strict candidates use Triton
 throughout; CANN/Ascend C, CUDA libraries, and PyTorch references are recorded separately.
+Optional cross-vendor device telemetry is collected with `hgkda hardware` through the
+external HG-Profiler CLI and stays separate from profiling and timing; see
+[optional backends](docs/backends.md#hardware-telemetry-cross-backend).
 Full-call KGS timing, native NVIDIA timing, hardware profiling, simulator costs, and
 profiler replay have separate scopes. Overlapping pipeline and instruction durations are
 not summed into latency. Delivery status lives in the sibling `operators/index.json`.
