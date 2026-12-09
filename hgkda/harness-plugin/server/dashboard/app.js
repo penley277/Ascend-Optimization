@@ -522,7 +522,7 @@
     box.appendChild(el("h2", { text: blockers.length ? "还需要配置 HG-KDA" : "设备环境尚未配置" }));
     box.appendChild(el("p", {
       text: blockers.length
-        ? "dashboard 已经可以打开，但以下检查未通过。修改文件或运行状态后点击“重新检查”；如果改的是 Host 环境变量，需要重启 Host 或 MCP 会话。"
+        ? "以下检查未通过。在会话中调用 kda_configure 保存分发根或设备环境，配置写入插件状态目录并立即生效；修改后点击“重新检查”。环境变量仍可作为临时覆盖。"
         : "浏览交付与历史不需要设备；开始预检或正式评测前，需要提供设备环境 JSON。"
     }));
     var list = el("ul");
@@ -535,15 +535,18 @@
     box.appendChild(list);
     if (blockers.length || warnings.length) {
       box.appendChild(el("pre", {
-        text: `# Linux / macOS
-export HGKDA_DISTRIBUTION=/path/to/Ascend-Optimization
-export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json
+        text: `# 会话中（推荐，立即生效）
+kda_configure(distribution="/path/to/Ascend-Optimization")
+kda_configure(environment="/path/to/ascend-910b.json")
 
-# Windows PowerShell
-$env:HGKDA_DISTRIBUTION = "D:/path/to/Ascend-Optimization"
-$env:HGKDA_ENVIRONMENT = "D:/path/to/ascend-910b.json"`
+# 或命令行
+python3 server/kda_cli.py configure --distribution /path/to/Ascend-Optimization --environment /path/to/ascend-910b.json
+
+# 或环境变量（需要重启 Host）
+export HGKDA_DISTRIBUTION=/path/to/Ascend-Optimization
+export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       }));
-      box.appendChild(el("p", { text: "设置后重启 DSH Host（或 MCP 会话），再回到这里检查。也可以先在会话中调用 kda_doctor 查看完整结果。" }));
+      box.appendChild(el("p", { text: "保存配置后点击“重新检查”，无需重启；只有修改 Host 环境变量才需要重启 Host 或 MCP 会话。也可以先在会话中调用 kda_doctor 查看完整结果。" }));
     }
     box.appendChild(el("div", { class: "onboarding-actions" },
       el("button", {
@@ -597,12 +600,14 @@ $env:HGKDA_ENVIRONMENT = "D:/path/to/ascend-910b.json"`
         el("span", { text: run.id }),
         el("span", { class: "pill " + statusKlass, text: status.label || status.code }),
         el("span", { text: "阶段：" + (status.stage || "—") }),
-        el("span", { text: "策略：" + (run.policy || "—") })
+        el("span", { text: "策略：" + (run.policy || "—") }),
+        el("span", { text: "后端：" + (run.backend || "ascend") })
       )
     ));
     box.appendChild(el("div", { class: "facts" },
       fact("最佳合格", best ? fmtScore(best.score) : "—", "big"),
       fact("当前源码", shortSha(run.source_sha256)),
+      fact("参考", run.reference_kind || "—"),
       fact("轮次", String(summary.rounds || 0)),
       fact("正式评测", String(summary.formals || 0))
     ));
@@ -693,17 +698,23 @@ $env:HGKDA_ENVIRONMENT = "D:/path/to/ascend-910b.json"`
     var baseline = history && history.baseline;
     var rows = points.slice();
     var caption = document.getElementById("history-caption");
+    var kinds = (history && history.reference_kinds) || [];
+    var kindName = kinds.length === 1 ? kinds[0]
+      : (kinds.length > 1 ? "各 reference_kind" : "参考");
+    var captionText = kinds.length > 1
+      ? "不同 reference_kind 分段显示，不互相连比"
+      : "正式评测相对 " + kindName + " 参考的几何平均加速比";
     if (baseline && baseline.score !== null && baseline.score !== undefined) {
-      caption.textContent = "正式评测相对同轮 CANN 参考的几何平均加速比 · 交付起点 " +
-        fmtScore(baseline.score) + "（独立参考，不连入曲线）";
-    } else {
-      caption.textContent = "正式评测相对同轮 CANN 参考的几何平均加速比";
+      captionText += " · 交付起点 " + fmtScore(baseline.score) + "（" +
+        (baseline.reference_kind || "独立参考") + "，独立参考，不连入曲线）";
     }
+    caption.textContent = captionText;
     if (!rows.length) {
       empty.hidden = false;
       box.hidden = true;
       if (baseline && baseline.score !== null && baseline.score !== undefined) {
-        empty.textContent = "尚无正式评测点；交付起点分数 " + fmtScore(baseline.score) + "，参考不同，未连入曲线。";
+        empty.textContent = "尚无正式评测点；交付起点分数 " + fmtScore(baseline.score) + "（" +
+          (baseline.reference_kind || "独立参考") + "），参考不同，未连入曲线。";
       } else {
         empty.textContent = "尚无正式评测点。";
       }
@@ -739,21 +750,34 @@ $env:HGKDA_ENVIRONMENT = "D:/path/to/ascend-910b.json"`
       svg.appendChild(label);
     }
 
-    // 最佳包络
-    var bestPath = "";
+    // 参考类别变化处断线：不同 reference_kind 的分数不连续比较。
+    var segments = [];
     rows.forEach(function (row, index) {
-      var value = row.best_so_far;
-      if (value === null || value === undefined) value = row.score;
-      bestPath += (bestPath ? " L " : "M ") + x(index).toFixed(2) + " " + y(value).toFixed(2);
+      var kind = row.reference_kind || "unknown";
+      var last = segments[segments.length - 1];
+      if (!last || last.kind !== kind) { last = { kind: kind, items: [] }; segments.push(last); }
+      last.items.push({ row: row, index: index });
     });
-    if (rows.length > 1) svg.appendChild(svgEl("path", { d: bestPath, class: "series-best" }));
+    function segmentPath(field) {
+      var path = "";
+      segments.forEach(function (segment) {
+        if (segment.items.length < 2) return;
+        segment.items.forEach(function (item, position) {
+          var value = field === "best" ? item.row.best_so_far : item.row.score;
+          if (value === null || value === undefined) value = item.row.score;
+          path += (position === 0 ? "M " : " L ") + x(item.index).toFixed(2) + " " + y(value).toFixed(2);
+        });
+      });
+      return path;
+    }
+
+    // 最佳包络
+    var bestPath = segmentPath("best");
+    if (bestPath) svg.appendChild(svgEl("path", { d: bestPath, class: "series-best" }));
 
     // 正式评测线
-    var line = "";
-    rows.forEach(function (row, index) {
-      line += (line ? " L " : "M ") + x(index).toFixed(2) + " " + y(row.score).toFixed(2);
-    });
-    if (rows.length > 1) svg.appendChild(svgEl("path", { d: line, class: "series" }));
+    var line = segmentPath("score");
+    if (line) svg.appendChild(svgEl("path", { d: line, class: "series" }));
 
     rows.forEach(function (row, index) {
       var isBaseline = row.kind === "delivered" || row.kind === "baseline";
@@ -843,6 +867,8 @@ $env:HGKDA_ENVIRONMENT = "D:/path/to/ascend-910b.json"`
     if (row.score !== null && row.score !== undefined) lines.push("分数 " + fmtScore(row.score));
     if (row.method) lines.push(row.method.replace(/\n/g, " · "));
     if (row.hypothesis) lines.push(row.hypothesis.slice(0, 160));
+    if (row.reference_kind) lines.push("参考 " + row.reference_kind);
+    if (row.backend) lines.push("后端 " + row.backend);
     if (row.source_sha256) lines.push("源码 " + shortSha(row.source_sha256));
     if (row.run_id) lines.push("运行 " + row.run_id);
     if (row.reason) lines.push("原因 " + row.reason);

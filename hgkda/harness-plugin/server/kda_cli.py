@@ -36,12 +36,21 @@ def parser() -> argparse.ArgumentParser:
 
     commands.add_parser("doctor", help="检查安装、交付、dashboard 与设备环境")
 
+    configure = commands.add_parser("configure", help="持久化分发根与设备环境")
+    configure.add_argument("--distribution")
+    configure.add_argument("--environment")
+    configure.add_argument("--environment-json")
+    configure.add_argument("--runs-root")
+    configure.add_argument("--show", action="store_true")
+
     operators = commands.add_parser("operators", help="列出算子或读取单个算子交付")
     operators.add_argument("--operator")
     operators.add_argument("--accepted-only", action="store_true")
 
-    start = commands.add_parser("start", help="prepare 新运行")
-    start.add_argument("--operator", required=True)
+    start = commands.add_parser("start", help="prepare 新运行（交付算子或通用任务）")
+    start.add_argument("--operator")
+    start.add_argument("--task", help="task.json 或任务目录")
+    start.add_argument("--trusted", action="store_true", help="确认通用任务的评测命令可信")
     start.add_argument("--environment")
     start.add_argument("--environment-json")
     start.add_argument("--run-directory")
@@ -104,6 +113,13 @@ def main(argv=None) -> int:
     try:
         if args.command == "doctor":
             return emit(core.doctor(), args.pretty)
+        if args.command == "configure":
+            if args.show or not (args.distribution or args.environment or args.environment_json or args.runs_root):
+                return emit({"config": str(core.config_path()), "values": core.read_config()}, args.pretty)
+            environment = (read_json_argument(args.environment_json)
+                           if args.environment_json else args.environment)
+            return emit(core.configure(distribution=args.distribution, environment=environment,
+                                       runs_root=args.runs_root), args.pretty)
         if args.command == "operators":
             distribution = core.resolve_distribution()
             if args.operator:
@@ -113,6 +129,17 @@ def main(argv=None) -> int:
                 rows = [row for row in rows if row.get("accepted")]
             return emit({"distribution": str(distribution) if distribution else None, "rows": rows}, args.pretty)
         if args.command == "start":
+            if args.task:
+                return emit(core.prepare_task_run(
+                    args.task,
+                    run_directory=args.run_directory,
+                    optimization_policy=args.policy,
+                    threshold=args.threshold,
+                    label=args.label,
+                    trusted=args.trusted,
+                ), args.pretty)
+            if not args.operator:
+                raise core.KdaError("start 需要 --operator 或 --task")
             environment = (read_json_argument(args.environment_json)
                            if args.environment_json else args.environment)
             return emit(core.prepare_run(

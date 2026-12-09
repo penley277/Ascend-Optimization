@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -26,8 +27,31 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SCHEMA_VERSION = "kda.plugin/v1"
-PLUGIN_VERSION = "0.3.2"
+PLUGIN_VERSION = "0.5.0"
 REQUIRED_ENVIRONMENT = ("container", "device", "device_python", "sdk", "lock", "kgs_server")
+NVIDIA_ENVIRONMENT = ("device", "device_python", "native_harness", "reference_kind")
+NVIDIA_REFERENCE_KINDS = {"native_pytorch", "pytorch"}
+
+
+def required_environment(document: dict) -> tuple[str, ...]:
+    backend = str(document.get("backend") or "ascend").lower()
+    return NVIDIA_ENVIRONMENT if backend == "nvidia" else REQUIRED_ENVIRONMENT
+
+
+def validate_environment(document: dict) -> str:
+    backend = str(document.get("backend") or "ascend").lower()
+    if backend not in {"ascend", "nvidia"}:
+        raise KdaError("环境 backend 必须是 ascend 或 nvidia")
+    missing = [key for key in required_environment(document) if key not in document]
+    if missing:
+        raise KdaError(f"{backend} 环境缺少字段：" + ", ".join(missing))
+    if backend == "nvidia":
+        if str(document.get("reference_kind")) not in NVIDIA_REFERENCE_KINDS:
+            raise KdaError("NVIDIA 正式评测只接受 native_pytorch 参考")
+        harness = Path(str(document["native_harness"])).expanduser()
+        if not harness.is_file():
+            raise KdaError(f"native_harness 不存在：{harness}")
+    return backend
 CORE_ACTIONS = {"context", "pair", "simulate", "preflight", "evaluate", "generate"}
 LONG_ACTIONS = {"generate", "evaluate", "upstream-test", "simulate", "capture-compiled"}
 ACTION_LABELS = {
@@ -175,6 +199,81 @@ def state_home() -> Path:
     return root.resolve()
 
 
+def config_path() -> Path:
+    return state_home() / "config.json"
+
+
+def read_config() -> dict:
+    value = read_json(config_path(), default={})
+    return value if isinstance(value, dict) else {}
+
+
+def default_runs_root() -> Path:
+    value = os.environ.get("KDA_RUNS_ROOT") or read_config().get("runs_root")
+    return Path(str(value)).expanduser() if value else state_home() / "runs"
+
+
+def configure(
+    *,
+    distribution: str | Path | None = None,
+    environment: str | Path | dict | None = None,
+    runs_root: str | Path | None = None,
+) -> dict:
+    """持久化分发根与设备环境。
+
+    安装后的插件位于 profile 的 node_modules 下，不能从插件根或 cwd
+    找到只存在于分发目录中的 hgkda 源码与 operators。把用户确认过的路径
+    写入状态目录，后续调用即可脱离 Host 环境变量工作。
+    """
+    current = read_config()
+    if distribution is not None:
+        candidate = Path(distribution).expanduser()
+        try:
+            candidate = candidate.resolve()
+        except OSError:
+            candidate = candidate.absolute()
+        if not ((candidate / "hgkda/src/hgkda/__init__.py").is_file()
+                and (candidate / "operators/index.json").is_file()):
+            raise KdaError(f"分发根缺少 hgkda/ 或 operators/：{candidate}")
+        current["distribution"] = str(candidate)
+    if environment is not None:
+        if isinstance(environment, dict):
+            document = dict(environment)
+            validate_environment(document)
+            target = state_home() / "environments" / (
+                sha256_bytes(json.dumps(document, sort_keys=True).encode("utf8"))[:16] + ".json")
+            write_json(target, document)
+            current["environment"] = str(target)
+        else:
+            path = Path(environment).expanduser()
+            if not path.is_file():
+                raise KdaError(f"环境文件不存在：{path}")
+            document = read_json(path, default=None)
+            if not isinstance(document, dict):
+                raise KdaError(f"环境文件不是 JSON 对象：{path}")
+            validate_environment(document)
+            current["environment"] = str(path.resolve())
+    if runs_root is not None:
+        candidate = Path(runs_root).expanduser()
+        try:
+            candidate = candidate.resolve()
+        except OSError:
+            candidate = candidate.absolute()
+        if not candidate.is_dir():
+            raise KdaError(f"运行根不存在：{candidate}")
+        current["runs_root"] = str(candidate)
+    if not current:
+        raise KdaError("没有可保存的配置；提供 distribution、environment 或 runs_root")
+    write_json(config_path(), current)
+    return {
+        "status": "configured",
+        "config": str(config_path()),
+        "distribution": current.get("distribution"),
+        "environment": current.get("environment"),
+        "runs_root": current.get("runs_root"),
+    }
+
+
 def resolve_distribution(explicit: str | None = None) -> Path | None:
     """定位包含 hgkda 包与 operators 目录的分发根。"""
     candidates: list[Path] = []
@@ -183,7 +282,20 @@ def resolve_distribution(explicit: str | None = None) -> Path | None:
     env = os.environ.get("HGKDA_DISTRIBUTION") or os.environ.get("HGKDA_ROOT")
     if env:
         candidates.append(Path(env).expanduser())
-    seed = [find_plugin_root(), Path.cwd()]
+    persisted = read_config().get("distribution")
+    if persisted:
+        candidates.append(Path(str(persisted)).expanduser())
+    seed: list[Path] = []
+    try:
+        seed.append(find_plugin_root())
+    except OSError:
+        pass
+    try:
+        # 升级插件时安装目录可能被替换，进程 cwd 随之消失；
+        # 此时 getcwd 会抛 OSError，不能让它中断检查。
+        seed.append(Path.cwd())
+    except OSError:
+        pass
     for start in seed:
         try:
             start = start.resolve()
@@ -287,9 +399,9 @@ def resolve_run(reference: str | None = None) -> dict:
                 if Path(row.get("run_directory", "")).resolve() == directory:
                     return row
             allowed = [state_home() / "runs"]
-            env_root = os.environ.get("KDA_RUNS_ROOT")
+            env_root = os.environ.get("KDA_RUNS_ROOT") or read_config().get("runs_root")
             if env_root:
-                allowed.append(Path(env_root).expanduser())
+                allowed.append(Path(str(env_root)).expanduser())
             if os.environ.get("KDA_ALLOW_ANY_RUN") == "1" or any(
                 directory == root.resolve() or directory.is_relative_to(root.resolve()) for root in allowed
             ):
@@ -352,18 +464,145 @@ def operator_rows(distribution: Path | None) -> list[dict]:
             "manifest": row.get("manifest"),
             "source": row.get("source"),
         })
+    known = {row.get("operator") for row in rows}
+    for entry in load_registry():
+        name = entry.get("operator")
+        if not name or name in known:
+            continue
+        config = read_json(Path(entry.get("run_directory", "")) / "config.json", default={}) or {}
+        rows.append({
+            "operator": name,
+            "scope": "task",
+            "group": "task",
+            "order": None,
+            "status": "task",
+            "accepted": False,
+            "cann_score": None,
+            "manifest": None,
+            "source": (config.get("workspace", "") + "/candidate.py") if config.get("workspace") else None,
+            "task": (config.get("task") or {}).get("path"),
+        })
+        known.add(name)
     return rows
 
 
-def operator_detail(distribution: Path | None, name: str) -> dict:
-    root = operators_root(distribution)
+def knowledge_root(distribution: Path | None = None) -> Path | None:
+    distribution = distribution or resolve_distribution()
+    if not distribution:
+        return None
+    root = distribution / "hgkda/src/hgkda/data/knowledge"
+    return root if (root / "index.json").is_file() else None
+
+
+def wiki_index(distribution: Path | None = None) -> tuple[Path, dict]:
+    root = knowledge_root(distribution)
     if not root:
-        raise KdaError("未找到 operators 目录；设置 HGKDA_DISTRIBUTION")
+        raise KdaError("未找到知识索引；设置 HGKDA_DISTRIBUTION 指向含 hgkda/ 的分发根")
+    value = read_json(root / "index.json", default=None)
+    if not isinstance(value, dict) or not isinstance(value.get("entries"), list):
+        raise KdaError("知识索引格式无效：" + str(root / "index.json"))
+    return root, value
+
+
+def wiki_search(*, query: str | None = None, kind: str | None = None,
+                operator: str | None = None, operator_type: str | None = None,
+                backend: str | None = None, status: str | None = None,
+                limit: int = 20, distribution: Path | None = None) -> dict:
+    root, index = wiki_index(distribution)
+    terms = [term for term in (query or "").lower().split() if term]
+    items = []
+    for entry in index["entries"]:
+        applies = entry.get("applies_to") or {}
+        tags = entry.get("tags") or []
+        if kind and entry.get("kind") != kind:
+            continue
+        if operator and operator not in (applies.get("operators") or []):
+            continue
+        if operator_type and operator_type not in (applies.get("operator_types") or []):
+            continue
+        if status and entry.get("status") != status:
+            continue
+        if backend and (backend not in (applies.get("backends") or [])
+                        and backend not in tags and backend not in str(entry.get("id", ""))):
+            continue
+        haystack = " ".join([str(entry.get("id", "")), str(entry.get("title", "")),
+                             str(entry.get("summary", "")), " ".join(tags)]).lower()
+        if terms and not all(term in haystack for term in terms):
+            continue
+        score = 0
+        if operator and operator in (applies.get("operators") or []):
+            score += 3
+        if terms:
+            score += sum(2 if term in str(entry.get("id", "")).lower()
+                         or term in str(entry.get("title", "")).lower() else 1
+                         for term in terms)
+        items.append(dict(entry, score=score))
+    items.sort(key=lambda item: (-item["score"], item["id"]))
+    limit = max(1, min(int(limit or 20), 50))
+    return {
+        "schema": "hgkda.wiki-search/v1",
+        "index": str(root / "index.json"),
+        "source_checkpoint": index.get("source_checkpoint"),
+        "total": len(items),
+        "items": items[:limit],
+        "policy": "Exact operator matches rank first; filters apply before the text match. Knowledge is evidence-bound; missing records stay missing.",
+    }
+
+
+def wiki_read(identifier: str, distribution: Path | None = None) -> dict:
+    root, index = wiki_index(distribution)
+    wanted = (identifier or "").strip().lstrip("/")
+    entry = next((item for item in index["entries"] if item.get("id") == wanted), None)
+    if not entry:
+        raise KdaError("未知知识条目：" + wanted)
+    path = (root / entry["path"]).resolve()
+    if not path.is_relative_to(root.resolve()) or not path.is_file():
+        raise KdaError("知识条目路径无效：" + entry["path"])
+    mime = "text/markdown" if path.suffix == ".md" else "application/json"
+    return {"uri": "kda://wiki/" + wanted, "id": wanted, "kind": entry.get("kind"),
+            "status": entry.get("status"), "path": entry["path"], "mimeType": mime,
+            "sha256": sha256_file(path), "text": path.read_text(encoding="utf8")}
+
+
+def operator_detail(distribution: Path | None, name: str) -> dict:
     if not SAFE_NAME.match(name or ""):
         raise KdaError("算子名只允许字母、数字、点、下划线和连字符")
-    directory = (root / name).resolve()
-    if not directory.is_relative_to(root.resolve()) or not directory.is_dir():
-        raise KdaError(f"未知算子：{name}")
+    registered = [item for item in load_registry() if item.get("operator") == name]
+    root = operators_root(distribution)
+    directory = (root / name).resolve() if root else None
+    if directory is None or not directory.is_relative_to(root.resolve()) or not directory.is_dir():
+        if not registered:
+            if not root:
+                raise KdaError("未找到 operators 目录；设置 HGKDA_DISTRIBUTION")
+            raise KdaError(f"未知算子：{name}")
+        latest = max(registered, key=lambda item: item.get("created_at") or "")
+        config = read_json(Path(latest.get("run_directory", "")) / "config.json", default={}) or {}
+        source_path = Path(config.get("workspace", "")) / "candidate.py"
+        return {
+            "operator": name,
+            "directory": None,
+            "index": None,
+            "manifest": {
+                "operator": name,
+                "reference_kind": config.get("reference_kind"),
+                "formal_cases": config.get("formal_cases"),
+                "selected": {},
+                "checks": [],
+                "special_checks": [],
+            },
+            "source": {
+                "path": str(source_path),
+                "sha256": sha256_file(source_path),
+                "matches_manifest": None,
+            } if source_path.is_file() else None,
+            "readme": "",
+            "task": config.get("task"),
+            "runs": [
+                {"id": item.get("id"), "run_directory": item.get("run_directory"),
+                 "created_at": item.get("created_at")}
+                for item in registered
+            ],
+        }
     row = next((item for item in operator_rows(distribution) if item.get("operator") == name), None)
     manifest = read_json(directory / "manifest.json", default={}) or {}
     readme = directory / "README.md"
@@ -379,7 +618,6 @@ def operator_detail(distribution: Path | None, name: str) -> dict:
     summary = ""
     if readme.is_file():
         summary = readme.read_text(encoding="utf8", errors="replace")[:6000]
-    registered = [item for item in load_registry() if item.get("operator") == name]
     return {
         "operator": name,
         "directory": str(directory),
@@ -494,6 +732,9 @@ def environment_document(path: str | Path | dict | None, distribution: Path | No
     env = os.environ.get("HGKDA_ENVIRONMENT")
     if env:
         candidates.append(Path(env).expanduser())
+    persisted = read_config().get("environment")
+    if persisted:
+        candidates.append(Path(str(persisted)).expanduser())
     if distribution:
         candidates.append(distribution / "environment.json")
     candidates.append(state_home() / "environment.json")
@@ -507,6 +748,413 @@ def environment_document(path: str | Path | dict | None, distribution: Path | No
         raise KdaError("缺少设备环境；提供 environment 路径或对象，或设置 HGKDA_ENVIRONMENT")
     raise KdaError("未找到设备环境文件；已尝试：" + ", ".join(str(item) for item in candidates))
 
+
+
+# ---------------------------------------------------------------- 通用任务模式
+
+TASK_SCHEMA = "hgkda.task/v1"
+TASK_GATES = {"none", "strict_triton"}
+TASK_SNAPSHOT_IGNORE_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv",
+                             "runs", "outputs", ".mypy_cache", ".pytest_cache", ".idea"}
+TASK_SNAPSHOT_IGNORE_FILES = {".env", ".netrc", ".credentials", ".credentials.yaml",
+                              "id_rsa", "id_ed25519", "credentials.json"}
+TASK_SNAPSHOT_IGNORE_SUFFIXES = {".pyc", ".pem", ".key", ".p12", ".pfx"}
+TASK_SNAPSHOT_MAX_FILES = 20000
+TASK_SNAPSHOT_MAX_BYTES = 512 * 1024 * 1024
+
+
+def _task_snapshot(task_directory: Path, document: dict, snapshot: Path) -> list[dict]:
+    """Copy a task tree without caches/credentials, rejecting escapes and huge inputs."""
+    options = document.get("snapshot") if isinstance(document.get("snapshot"), dict) else {}
+    ignored_dirs = set(TASK_SNAPSHOT_IGNORE_DIRS) | {str(item).strip("/") for item in (options.get("exclude") or [])}
+    max_files = int(options.get("max_files") or TASK_SNAPSHOT_MAX_FILES)
+    max_bytes = int(options.get("max_bytes") or TASK_SNAPSHOT_MAX_BYTES)
+    files = []
+    total = 0
+    for path in task_directory.rglob("*"):
+        if path.is_symlink():
+            continue
+        if not path.is_file():
+            continue
+        relative = path.relative_to(task_directory)
+        if any(part in ignored_dirs for part in relative.parts):
+            continue
+        if path.name in TASK_SNAPSHOT_IGNORE_FILES or path.name.startswith(".env"):
+            continue
+        if path.suffix in TASK_SNAPSHOT_IGNORE_SUFFIXES:
+            continue
+        size = path.stat().st_size
+        total += size
+        if total > max_bytes:
+            raise KdaError(f"任务快照超过大小上限（{max_bytes} 字节）；在 task.json 的 snapshot 中排除大文件")
+        if len(files) >= max_files:
+            raise KdaError(f"任务快照文件数超过上限（{max_files}）；在 task.json 的 snapshot 中排除无关目录")
+        destination = snapshot / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, destination)
+        files.append(dict(path=relative.as_posix(), sha256=sha256_file(destination), bytes=size))
+    return files
+
+
+def load_task(task_reference: str | Path) -> tuple[dict, Path]:
+    path = Path(task_reference).expanduser()
+    if path.is_dir():
+        path = path / "task.json"
+    if not path.is_file():
+        raise KdaError(f"任务定义不存在：{path}")
+    path = path.resolve()
+    document = read_json(path, default=None)
+    if not isinstance(document, dict):
+        raise KdaError(f"任务定义不是 JSON 对象：{path}")
+    if document.get("schema") not in (None, TASK_SCHEMA):
+        raise KdaError(f"任务 schema 必须是 {TASK_SCHEMA}")
+    operator = str(document.get("operator") or "")
+    if not SAFE_NAME.match(operator):
+        raise KdaError("任务 operator 只允许字母、数字、点、下划线和连字符")
+    source = document.get("source")
+    if not isinstance(source, str) or not source:
+        raise KdaError("任务需要 source（相对任务目录的初始候选文件）")
+    source_path = (path.parent / source).resolve()
+    if not source_path.is_file() or not source_path.is_relative_to(path.parent):
+        raise KdaError(f"任务 source 不存在或不在任务目录内：{source_path}")
+    gate = str(document.get("gate") or "none")
+    if gate not in TASK_GATES:
+        raise KdaError("任务 gate 只能是 none 或 strict_triton")
+    evaluate = document.get("evaluate")
+    if not isinstance(evaluate, dict) or not isinstance(evaluate.get("command"), list) or not evaluate["command"]:
+        raise KdaError("任务需要非空 evaluate.command 数组")
+    for label in ("preflight", "evaluate"):
+        spec = document.get(label)
+        if spec is None:
+            continue
+        if not isinstance(spec, dict) or not isinstance(spec.get("command"), list) or not spec["command"]:
+            raise KdaError(f"任务 {label} 需要非空 command 数组")
+        if not all(isinstance(token, str) for token in spec["command"]):
+            raise KdaError(f"任务 {label}.command 必须是字符串数组")
+    reference = document.get("reference")
+    if reference is not None and not isinstance(reference, dict):
+        raise KdaError("任务 reference 必须是对象")
+    return document, path
+
+
+def prepare_task_run(
+    task_reference: str | Path,
+    *,
+    run_directory: str | None = None,
+    optimization_policy: str = "performance_first",
+    threshold: float | None = None,
+    label: str | None = None,
+    trusted: bool = False,
+) -> dict:
+    document, task_path = load_task(task_reference)
+    if not trusted:
+        raise KdaError("任务模式会执行 task.json 中的评测命令并可能跳过静态筛查；确认任务目录可信后显式传入 trusted=True")
+    task_directory = task_path.parent
+    operator = str(document["operator"])
+    source_path = (task_directory / str(document["source"])).resolve()
+    policy = optimization_policy if optimization_policy in {"performance_first", "target_only"} else "performance_first"
+    run_id = f"{safe_name(operator)}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}"
+    target = Path(run_directory).expanduser().resolve() if run_directory else default_runs_root() / run_id
+    if target.exists():
+        raise KdaError(f"运行目录已存在：{target}")
+    roots = [task_directory.resolve()]
+    distribution = resolve_distribution()
+    if distribution:
+        roots.append(distribution.resolve())
+    for root in roots:
+        if target == root or target.is_relative_to(root):
+            raise KdaError("任务运行目录必须位于任务目录与分发仓库之外")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.mkdir()
+    snapshot = target / "task-snapshot"
+    snapshot.mkdir()
+    workspace = target / "workspace"
+    workspace.mkdir()
+    (workspace / "starter.py").write_bytes(source_path.read_bytes())
+    (workspace / "candidate.py").write_bytes(source_path.read_bytes())
+    write_json(workspace / "task.json", document, mode=0o644)
+    files = _task_snapshot(task_directory, document, snapshot)
+    if not (snapshot / str(document["source"])).is_file():
+        raise KdaError("任务 source 未进入快照；检查 snapshot.exclude 或凭据过滤规则")
+    write_json(target / "task-manifest.json", dict(schema="hgkda.task-manifest/v1", files=files), mode=0o644)
+    reference = document.get("reference") or {}
+    reference_kind = str(reference.get("kind") or document.get("reference_kind") or "task")
+    baseline = document.get("baseline") if isinstance(document.get("baseline"), dict) else None
+    threshold_value = float(threshold if threshold is not None else document.get("threshold", .8))
+    evaluate = document["evaluate"]
+    config = {
+        "schema": "hgkda.task-run/v1",
+        "mode": "task",
+        "backend": str(document.get("backend") or "generic"),
+        "operator": operator,
+        "run_directory": str(target),
+        "workspace": str(workspace),
+        "active_source": "candidate.py",
+        "optimization_policy": policy,
+        "threshold": threshold_value,
+        "reference_kind": reference_kind,
+        "reference": reference,
+        "baseline": baseline,
+        "formal_cases": int(evaluate.get("formal_cases") or 0),
+        "gate": str(document.get("gate") or "none"),
+        "trusted": True,
+        "snapshot": {"files": len(files), "bytes": sum(item["bytes"] for item in files)},
+        "task": {
+            "path": str(task_path),
+            "directory": str(task_directory),
+            "snapshot": str(snapshot),
+            "preflight": document.get("preflight") or {},
+            "evaluate": evaluate,
+        },
+    }
+    write_json(target / "config.json", config, mode=0o644)
+    write_json(workspace / "agent-config.json", dict(config, trace_round_id="host"), mode=0o644)
+    write_json(target / "controller-state.json", {"status": "prepared"}, mode=0o644)
+    entry = {
+        "id": run_id,
+        "operator": operator,
+        "run_directory": str(target),
+        "created_at": utcnow(),
+        "policy": policy,
+        "threshold": threshold_value,
+        "label": label or operator,
+        "mode": "task",
+        "backend": config["backend"],
+        "reference_kind": reference_kind,
+        "baseline": baseline,
+        "task": str(task_path),
+        "trusted": True,
+        "snapshot": {"files": len(files), "bytes": sum(item["bytes"] for item in files)},
+        "starter_sha256": sha256_file(workspace / "candidate.py"),
+    }
+    register_run(entry)
+    return {
+        "status": "prepared",
+        "run": entry,
+        "source_sha256": entry["starter_sha256"],
+        "config": str(target / "config.json"),
+        "workspace": str(workspace),
+        "task": str(task_path),
+        "dashboard": ensure_dashboard(),
+    }
+
+
+def _task_command(spec: dict, config: dict, source: Path, output: Path) -> list[str]:
+    values = {
+        "source": str(source),
+        "output": str(output),
+        "run": str(config["run_directory"]),
+        "workspace": str(config["workspace"]),
+        "config": str(Path(config["run_directory"]) / "config.json"),
+        "operator": str(config.get("operator") or ""),
+    }
+    command = []
+    for token in spec.get("command") or []:
+        text = str(token)
+        for key, value in values.items():
+            text = text.replace("{" + key + "}", value)
+        command.append(text)
+    return command
+
+
+def _task_execute(config: dict, spec: dict, source: Path, output: Path) -> dict:
+    if not config.get("trusted"):
+        raise KdaError("任务未标记 trusted；拒绝执行任务命令")
+    output.mkdir(parents=True, exist_ok=True)
+    command = _task_command(spec, config, source, output)
+    timeout = int(spec.get("timeout_seconds") or config.get("device_timeout") or 1800)
+    log = output / "command.log"
+    env = dict(os.environ)
+    env.update({
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "KDA_RUN": str(config.get("run_id") or Path(config["run_directory"]).name),
+        "KDA_OPERATOR": str(config.get("operator") or ""),
+        "KDA_BACKEND": str(config.get("backend") or "generic"),
+        "KDA_SOURCE_SHA256": sha256_file(source) or "",
+    })
+    with log.open("xb") as stream:
+        completed = subprocess.run(command, cwd=config["task"]["snapshot"], env=env,
+                                   stdout=stream, stderr=subprocess.STDOUT, timeout=timeout)
+    return {"command": command, "returncode": completed.returncode, "log": str(log)}
+
+
+def _task_result(config: dict, spec: dict, output: Path, default: str) -> Path:
+    name = str(spec.get("result") or default)
+    path = (output / name).resolve()
+    output = output.resolve()
+    if not path.is_relative_to(output):
+        raise KdaError(f"任务结果路径必须位于输出目录内：{name}")
+    return path
+
+
+def task_context(config: dict) -> dict:
+    run = Path(config["run_directory"])
+    source = current_source(run)
+    digest = sha256_file(source)
+    brief = {
+        "schema": "hgkda.task-context/v1",
+        "operator": config.get("operator"),
+        "source_sha256": digest,
+        "source": source.name,
+        "backend": config.get("backend"),
+        "reference_kind": config.get("reference_kind"),
+        "reference": config.get("reference"),
+        "baseline": config.get("baseline"),
+        "threshold": config.get("threshold"),
+        "task": {
+            "path": (config.get("task") or {}).get("path"),
+            "evaluate": (config.get("task") or {}).get("evaluate"),
+            "preflight": (config.get("task") or {}).get("preflight"),
+        },
+        "instructions": [
+            "只修改 workspace/candidate.py；任务快照保持只读。",
+            "先登记决策与逐路径审查，再执行 preflight/evaluate。",
+            "评测命令与参考由 task.json 定义；不要修改任务快照或伪造结果。",
+        ],
+    }
+    write_json(run / "workspace/context-brief.json", brief, mode=0o644)
+    return {"status": "completed", "source_sha256": digest,
+            "output": str(run / "workspace/context-brief.json")}
+
+
+def task_preflight(config: dict, source: Path) -> dict:
+    run = Path(config["run_directory"])
+    workspace = run / "workspace"
+    digest = sha256_file(source)
+    attempt = run / "attempts" / digest
+    previous = attempt / "preflight.json"
+    if previous.is_file():
+        result = read_json(previous, default={}) or {}
+        write_json(workspace / "latest-preflight.json", result, mode=0o644)
+        return result
+    attempt.mkdir(parents=True, exist_ok=False)
+    frozen = attempt / "candidate.py"
+    frozen.write_bytes(source.read_bytes())
+    spec = (config.get("task") or {}).get("preflight") or {}
+    if not spec.get("command"):
+        result = {
+            "status": "skipped",
+            "source_sha256": digest,
+            "frozen_source": str(frozen),
+            "backend": config.get("backend"),
+            "reference_kind": config.get("reference_kind"),
+            "reason": "task.json has no preflight command",
+        }
+    else:
+        output = attempt / "preflight"
+        execution = _task_execute(config, spec, frozen, output)
+        path = _task_result(config, spec, output, "preflight.json")
+        value = read_json(path, default=None)
+        if not isinstance(value, dict):
+            raise KdaError("任务 preflight 未产出 JSON 对象：" + str(path))
+        declared = value.get("source_sha256")
+        if declared and declared != digest:
+            raise KdaError("任务 preflight 结果绑定了其他源码")
+        raw_status = str(value.get("status") or "").lower()
+        qualified = raw_status in {"passed", "pass", "ok", "success"} or bool(value.get("full_passed"))
+        if execution["returncode"] != 0:
+            qualified = False
+        passed = value.get("passed")
+        total = value.get("total")
+        supplementary = value.get("supplementary")
+        if not isinstance(supplementary, dict) and isinstance(passed, int) and isinstance(total, int):
+            supplementary = {"passed": passed, "total": total}
+        result = {
+            "status": "passed" if qualified else "failed",
+            "source_sha256": digest,
+            "frozen_source": str(frozen),
+            "backend": config.get("backend"),
+            "reference_kind": config.get("reference_kind"),
+            "supplementary": supplementary,
+            "checks": value.get("checks"),
+            "failed_cases": value.get("failed_cases"),
+            "command": execution["command"],
+            "log": execution["log"],
+        }
+    write_json(previous, result, mode=0o644)
+    write_json(workspace / "latest-preflight.json", result, mode=0o644)
+    return result
+
+
+def task_evaluate(config: dict, source: Path, review_path: Path) -> dict:
+    run = Path(config["run_directory"])
+    digest = sha256_file(source)
+    if not review_path.is_file():
+        raise KdaError("当前源码缺少逐路径审查记录；先调用 kda_record(kind=review)")
+    formal = run / ("formal-" + digest[:12])
+    formal.mkdir(parents=True, exist_ok=False)
+    candidate = formal / "candidate.py"
+    candidate.write_bytes(source.read_bytes())
+    shutil.copyfile(review_path, formal / "review.json")
+    spec = (config.get("task") or {}).get("evaluate") or {}
+    output = formal / "evaluation"
+    execution = _task_execute(config, spec, candidate, output)
+    path = _task_result(config, spec, output, "result.json")
+    value = read_json(path, default=None)
+    if not isinstance(value, dict):
+        raise KdaError("任务 evaluate 未产出 JSON 对象：" + str(path))
+    declared = value.get("source_sha256")
+    if declared and declared != digest:
+        raise KdaError("任务 evaluate 结果绑定了其他源码")
+    score = value.get("score")
+    if not isinstance(score, (int, float)) or not math.isfinite(float(score)):
+        raise KdaError("任务 evaluate 结果需要有限的 score")
+    raw_status = str(value.get("status") or "").lower()
+    full_passed = value.get("full_passed")
+    if full_passed is None:
+        full_passed = raw_status in {"passed", "pass", "ok", "success"}
+    full_passed = bool(full_passed) and execution["returncode"] == 0
+    cases = value.get("cases") if isinstance(value.get("cases"), list) else []
+    threshold = float(config.get("threshold", .8))
+    accepted = full_passed and float(score) > threshold
+    decision = ("target_met" if accepted else
+                ("continue_optimization" if full_passed else "repair_correctness_or_runtime"))
+    feedback = {
+        "decision": decision,
+        "accepted": accepted,
+        "geo_mean": float(score),
+        "threshold": threshold,
+        "selected_cases": cases[:4],
+        "ranked_cases": cases,
+        "source_sha256": digest,
+        "operator": config.get("operator"),
+        "backend": config.get("backend"),
+        "reference_kind": config.get("reference_kind"),
+        "reference": config.get("reference"),
+        "task": {"path": (config.get("task") or {}).get("path")},
+        "reason": value.get("reason"),
+        "interpretation": "Task-defined evaluator; compare only within the same reference_kind.",
+    }
+    write_json(formal / "performance-feedback.json",
+               dict(schema_version="hgkda.result/v1", status="completed", result=feedback), mode=0o644)
+    formal_cases = int(spec.get("formal_cases") or len(cases) or 0)
+    checks = value.get("checks") if isinstance(value.get("checks"), dict) else {
+        "task_evaluate": {"status": "passed" if full_passed else "failed"}
+    }
+    audit = dict(
+        evidence_verified=True,
+        backend=config.get("backend"),
+        reference_kind=config.get("reference_kind"),
+        rows=[dict(
+            operator=config.get("operator"),
+            source_sha256=digest,
+            full_passed=full_passed,
+            formal_cases=formal_cases,
+            geo_mean=float(score),
+            accepted=accepted,
+            checks=checks,
+            task={"path": (config.get("task") or {}).get("path")},
+        )],
+        command=execution["command"],
+        log=execution["log"],
+    )
+    write_json(formal / "audit-final.json", audit, mode=0o644)
+    write_json(run / "workspace/performance-feedback.json", feedback, mode=0o644)
+    config["active_source"] = "candidate.py"
+    write_json(Path(config["run_directory"]) / "config.json", config, mode=0o644)
+    return {"status": "completed", "directory": str(formal), "decision": decision,
+            "score": float(score), "accepted": accepted,
+            "reference_kind": config.get("reference_kind")}
 
 # ---------------------------------------------------------------- 准备运行
 
@@ -530,12 +1178,11 @@ def prepare_run(
     if not (operator_directory / "manifest.json").is_file():
         raise KdaError(f"算子交付不存在：{operator_directory}")
     document, environment_path = environment_document(environment, distribution)
-    missing = [key for key in REQUIRED_ENVIRONMENT if key not in document]
-    if missing:
-        raise KdaError("环境文件缺少字段：" + ", ".join(missing))
+    backend = validate_environment(document)
     policy = optimization_policy if optimization_policy in {"performance_first", "target_only"} else "performance_first"
     run_id = f"{safe_name(operator)}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}"
-    target = Path(run_directory).expanduser().resolve() if run_directory else state_home() / "runs" / run_id
+    target = (Path(run_directory).expanduser().resolve() if run_directory
+              else default_runs_root() / run_id)
     if target.is_relative_to(distribution):
         raise KdaError("运行目录必须位于分发仓库之外；活动运行、缓存和证据不写入冻结源码树")
     if target.exists():
@@ -571,6 +1218,11 @@ def prepare_run(
         "label": label or operator,
         "distribution": str(distribution),
         "starter_sha256": sha256_file(source),
+        "backend": backend,
+        "reference_kind": config.get("reference_kind") or document.get("reference_kind"),
+        "harness": (config.get("native") or {}) if backend == "nvidia" else None,
+        "reference_scope": ("native_pytorch_full_call" if backend == "nvidia"
+                            else config.get("job", {}).get("reference_kind")),
     }
     register_run(entry)
     dashboard = ensure_dashboard()
@@ -625,6 +1277,51 @@ def current_source(run: Path) -> Path:
     raise KdaError("运行目录缺少 workspace/candidate.py 与 workspace/starter.py")
 
 
+def _run_task_action(*, entry: dict, run: Path, config: dict, action: str,
+                     options: dict | None, round_id: str, timeout: int | None,
+                     distribution: Path | None) -> dict:
+    source = current_source(run)
+    digest = sha256_file(source)
+    if action in {"pair", "simulate", "generate"}:
+        return {
+            "status": "blocked",
+            "action": action,
+            "backend": config.get("backend") or "generic",
+            "reason": "通用任务模式只提供 context / preflight / evaluate；采集与生成由任务自己的评测器或调用方负责。",
+            "run": entry,
+        }
+    if action == "context":
+        parsed = task_context(config)
+    elif action in {"preflight", "evaluate"}:
+        review = run / "source-reviews" / (digest + ".json")
+        if not review.is_file():
+            return {
+                "status": "blocked",
+                "action": action,
+                "source_sha256": digest,
+                "reason": "当前源码缺少逐路径审查记录；先调用 kda_record(kind=review) 写入审查，再执行评测",
+                "run": entry,
+            }
+        if action == "preflight":
+            parsed = task_preflight(config, source)
+        else:
+            parsed = task_evaluate(config, source, review)
+    else:
+        raise KdaError(f"任务模式不支持动作：{action}")
+    state = read_json(run / "controller-state.json", default={}) or {}
+    status = "completed" if str(parsed.get("status")) in {"passed", "skipped", "completed"} else "failed"
+    return {
+        "status": status,
+        "action": action,
+        "label": ACTION_LABELS.get(action, action),
+        "returncode": 0 if status == "completed" else 1,
+        "parsed": parsed,
+        "controller_state": state.get("status"),
+        "run": entry,
+        "dashboard": ensure_dashboard(),
+    }
+
+
 def run_action(
     *,
     run_reference: str | None,
@@ -636,9 +1333,6 @@ def run_action(
 ) -> dict:
     entry = resolve_run(run_reference)
     run = Path(entry["run_directory"]).resolve()
-    distribution = entry_distribution(entry, distribution)
-    if not distribution:
-        raise KdaError("未定位分发根；设置 HGKDA_DISTRIBUTION")
     action = (action or "").strip()
     if action not in CORE_ACTIONS:
         raise KdaError("插件只执行核心动作：" + ", ".join(sorted(CORE_ACTIONS)))
@@ -647,6 +1341,25 @@ def run_action(
     config_path = run / "config.json"
     if not config_path.is_file():
         raise KdaError(f"运行缺少 config.json：{run}")
+    config = read_json(config_path, default={}) or {}
+    if str(config.get("mode") or "") == "task":
+        return _run_task_action(entry=entry, run=run, config=config, action=action,
+                                options=options, round_id=round_id, timeout=timeout,
+                                distribution=distribution)
+    distribution = entry_distribution(entry, distribution)
+    if not distribution:
+        raise KdaError("未定位分发根；设置 HGKDA_DISTRIBUTION")
+    backend = str(config.get("backend") or "ascend").lower()
+    if backend == "nvidia" and action in {"pair", "simulate"}:
+        return {
+            "status": "blocked",
+            "action": action,
+            "backend": "nvidia",
+            "reason": ("NVIDIA native path 只提供 context / preflight / evaluate；"
+                       "pair 与 simulate 是 Ascend 采集动作。ncu/nsys 报告可作为诊断证据，"
+                       "但不属于绑定源码的正式评测。"),
+            "run": entry,
+        }
     timeout = timeout or (3600 if action in LONG_ACTIONS else 1200)
     if action == "context":
         agent_config = ensure_agent_config(run, round_id)
@@ -701,6 +1414,93 @@ def run_action(
 # ---------------------------------------------------------------- 决策与审查
 
 
+def task_record_decision(*, run: Path, config: dict, entry: dict, hypothesis: str, change: str,
+                          expected: str, validation: str, evidence: list[dict] | None,
+                          alternatives: list[str] | None, discriminating_observation: str,
+                          unknown: list[str] | None, round_id: str) -> dict:
+    source = current_source(run)
+    digest = sha256_file(source)
+    for name, value in {"hypothesis": hypothesis, "change": change, "expected": expected,
+                        "validation": validation}.items():
+        if not isinstance(value, str) or not value.strip():
+            raise KdaError(f"决策字段 {name} 不能为空")
+    normalized = []
+    for item in evidence or []:
+        if not isinstance(item, dict) or not item.get("path"):
+            raise KdaError("每条证据需要 path")
+        path = Path(item["path"]).expanduser()
+        if not path.is_absolute():
+            path = run / path
+        if not path.is_file():
+            raise KdaError(f"证据文件不存在：{path}")
+        raw = path.read_bytes()
+        checksum = sha256_bytes(raw)
+        frozen = run / "trace/evidence" / (checksum + path.suffix)
+        if not frozen.is_file():
+            atomic_write(frozen, raw, mode=0o644)
+        category = item.get("category") or "other"
+        role = item.get("role") or "background"
+        if category not in DECISION_CATEGORIES:
+            raise KdaError("证据 category 必须是：" + ", ".join(sorted(DECISION_CATEGORIES)))
+        if role not in DECISION_ROLES:
+            raise KdaError("证据 role 必须是：" + ", ".join(sorted(DECISION_ROLES)))
+        normalized.append({
+            "reference": {"path": str(frozen.relative_to(run)), "sha256": checksum},
+            "original": {"path": str(path), "sha256": checksum},
+            "category": category,
+            "role": role,
+            "finding": str(item.get("finding", "")),
+            **({"source_sha256": item["source_sha256"]} if item.get("source_sha256") else {}),
+        })
+    document = {
+        "schema_version": "hgkda.diagnosis/v1",
+        "source_sha256": digest,
+        "evidence": normalized,
+        "hypothesis": hypothesis.strip(),
+        "alternatives": [str(item) for item in (alternatives or [])],
+        "discriminating_observation": discriminating_observation,
+        "change": change.strip(),
+        "expected": expected.strip(),
+        "validation": validation.strip(),
+        "unknown": [str(item) for item in (unknown or [])],
+    }
+    write_json(run / "workspace/diagnosis.json", document, mode=0o644)
+    decision_id = secrets.token_hex(16)
+    source_ref = {"path": str(source), "sha256": digest}
+    decision = {
+        "schema": "hgkda.trace-decision/v1",
+        "id": decision_id,
+        "recorded_at": utcnow(),
+        "round_id": round_id,
+        "input_source": source_ref,
+        "evidence": normalized,
+        "hypothesis": document["hypothesis"],
+        "change": document["change"],
+        "expected": document["expected"],
+        "validation": document["validation"],
+        "alternatives": document["alternatives"],
+        "discriminating_observation": discriminating_observation,
+        "author": "agent",
+        "attribution_status": "author_claim_not_causal_proof",
+    }
+    decision_path = run / "trace/decisions" / (decision_id + ".json")
+    write_json(decision_path, decision, mode=0o644)
+    event_id = secrets.token_hex(16)
+    event = {
+        "schema": "hgkda.trace-event/v1",
+        "id": event_id,
+        "recorded_at": utcnow(),
+        "kind": "decision_recorded_before_change",
+        "operator": config.get("operator"),
+        "round_id": round_id,
+        "decision": {"path": str(decision_path.relative_to(run)), "sha256": sha256_file(decision_path)},
+        "source": source_ref,
+    }
+    write_json(run / "trace/events" / (event_id + ".json"), event, mode=0o644)
+    return {"status": "recorded", "source_sha256": digest, "decision_id": decision_id,
+            "path": str(decision_path), "run": entry}
+
+
 def record_decision(
     *,
     run_reference: str | None,
@@ -717,6 +1517,13 @@ def record_decision(
 ) -> dict:
     entry = resolve_run(run_reference)
     run = Path(entry["run_directory"]).resolve()
+    config = read_json(run / "config.json", default={}) or {}
+    if str(config.get("mode") or "") == "task":
+        return task_record_decision(
+            run=run, config=config, entry=entry, hypothesis=hypothesis, change=change,
+            expected=expected, validation=validation, evidence=evidence,
+            alternatives=alternatives, discriminating_observation=discriminating_observation,
+            unknown=unknown, round_id=round_id)
     distribution = entry_distribution(entry, distribution)
     if not distribution:
         raise KdaError("未定位分发根")
@@ -784,8 +1591,11 @@ def record_review(
     """登记逐路径只读审查；必须先通过 hgkda 静态筛查。"""
     entry = resolve_run(run_reference)
     run = Path(entry["run_directory"]).resolve()
+    config = read_json(run / "config.json", default={}) or {}
+    strict = not (str(config.get("mode") or "") == "task"
+                  and str(config.get("gate") or "none") == "none")
     distribution = entry_distribution(entry, distribution)
-    if not distribution:
+    if strict and not distribution:
         raise KdaError("未定位分发根")
     source = current_source(run)
     digest = sha256_file(source)
@@ -795,20 +1605,24 @@ def record_review(
         raise KdaError("reviewer 与 review_note 必须描述实际审查人与范围")
     if not all_branches_reviewed or not dependencies_reviewed:
         raise KdaError("必须完成全部调用路径与依赖审查；不能以静态筛查替代")
-    gate_argv = [hgkda_python(), "-X", "utf8", "-m", "hgkda", "gate", "--source", source]
-    gate = execute(gate_argv, distribution=distribution, cwd=run, timeout=60)
-    envelope = gate.get("parsed") if isinstance(gate.get("parsed"), dict) else None
-    inspection = (envelope or {}).get("result") if isinstance(envelope, dict) else None
-    if gate["returncode"] != 0 or not inspection:
-        raise KdaError("静态筛查失败：" + shell_tail(gate.get("stderr") or gate.get("stdout") or "无输出"))
-    if not inspection.get("static_passed"):
-        raise KdaError("静态筛查存在待处理风险：" + json.dumps(inspection.get("issues"), ensure_ascii=False))
-    config = read_json(run / "config.json", default={}) or {}
+    if strict:
+        gate_argv = [hgkda_python(), "-X", "utf8", "-m", "hgkda", "gate", "--source", source]
+        gate = execute(gate_argv, distribution=distribution, cwd=run, timeout=60)
+        envelope = gate.get("parsed") if isinstance(gate.get("parsed"), dict) else None
+        inspection = (envelope or {}).get("result") if isinstance(envelope, dict) else None
+        if gate["returncode"] != 0 or not inspection:
+            raise KdaError("静态筛查失败：" + shell_tail(gate.get("stderr") or gate.get("stdout") or "无输出"))
+        if not inspection.get("static_passed"):
+            raise KdaError("静态筛查存在待处理风险：" + json.dumps(inspection.get("issues"), ensure_ascii=False))
+    else:
+        # 通用任务可能使用非 Triton 语言或多文件依赖；静态筛查由任务自己的评测器负责。
+        inspection = {"static_passed": True, "skipped": True, "reason": "task gate=none",
+                      "triton_kernels": None, "issues": []}
     document = {
         "operator": entry.get("operator") or config.get("operator"),
         "source": str(source),
         "source_sha256": digest,
-        "status": "reviewed_strict_triton",
+        "status": "reviewed_strict_triton" if strict else "reviewed",
         "all_branches_reviewed": True,
         "dependencies_reviewed": True,
         "method": method,
@@ -1234,6 +2048,9 @@ def _load_formals(run: Path) -> list[dict]:
             "threshold": result.get("threshold"),
             "full_passed": audit_row.get("full_passed"),
             "formal_cases": audit_row.get("formal_cases"),
+            "backend": result.get("backend") or audit_row.get("backend"),
+            "reference_kind": result.get("reference_kind") or audit_row.get("reference_kind"),
+            "harness": result.get("harness") or audit_row.get("harness"),
             "checks": audit_row.get("checks") or {},
             "cases": result.get("selected_cases") or (result.get("ranked_cases") or [])[:6],
             "case_count": len(result.get("ranked_cases") or result.get("selected_cases") or []),
@@ -1446,6 +2263,9 @@ def state_summary(run_reference: str | None = None, *, distribution: Path | None
             "source_sha256": digest,
             "phase": config.get("phase"),
             "formal_cases": config.get("formal_cases"),
+            "backend": config.get("backend", "ascend"),
+            "reference_kind": config.get("reference_kind") or config.get("job", {}).get("reference_kind"),
+            "harness": config.get("native") if str(config.get("backend") or "ascend").lower() == "nvidia" else None,
         },
         "status": {
             "code": status_code,
@@ -1497,13 +2317,16 @@ def state_summary(run_reference: str | None = None, *, distribution: Path | None
 
 def operator_history(operator: str, *, limit: int = 0, distribution: Path | None = None) -> dict:
     distribution = distribution or resolve_distribution()
-    detail = operator_detail(distribution, operator)
+    try:
+        detail = operator_detail(distribution, operator)
+    except KdaError:
+        detail = {}
     runs = [entry for entry in load_registry() if entry.get("operator") == operator]
     runs.sort(key=lambda entry: entry.get("created_at") or "")
     baseline = None
     row = detail.get("index") or {}
     source = detail.get("source") or {}
-    if row or source:
+    if row:
         baseline = {
             "kind": "delivered",
             "label": "交付起点",
@@ -1512,7 +2335,25 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
             "status": row.get("status"),
             "accepted": row.get("accepted"),
             "timestamp": None,
+            "reference_kind": (detail.get("manifest") or {}).get("reference_kind"),
+            "reference_scope": "cann",
         }
+    if baseline is None and runs:
+        latest = max(runs, key=lambda item: item.get("created_at") or "")
+        config = read_json(Path(latest.get("run_directory", "")) / "config.json", default={}) or {}
+        value = config.get("baseline")
+        if isinstance(value, dict):
+            baseline = {
+                "kind": "task",
+                "label": value.get("label") or "任务参考",
+                "score": value.get("score"),
+                "source_sha256": None,
+                "status": None,
+                "accepted": None,
+                "timestamp": None,
+                "reference_kind": value.get("reference_kind") or config.get("reference_kind"),
+                "reference_scope": "task",
+            }
     points: list[dict] = []
     attempts: list[dict] = []
     for entry in runs:
@@ -1520,9 +2361,11 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
             state = state_summary(entry.get("id"))
         except KdaError:
             continue
+        used_formals = set()
         for record in state.get("rounds") or []:
             formal = record.get("formal")
             if formal and formal.get("score") is not None:
+                used_formals.add(formal.get("directory"))
                 points.append({
                     "kind": "formal",
                     "run_id": entry.get("id"),
@@ -1535,6 +2378,9 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
                     "full_passed": formal.get("full_passed"),
                     "decision": formal.get("decision"),
                     "source_sha256": formal.get("source_sha256"),
+                    "backend": formal.get("backend"),
+                    "reference_kind": formal.get("reference_kind") or state.get("run", {}).get("reference_kind"),
+                    "harness": formal.get("harness"),
                     "method": record.get("method"),
                     "hypothesis": record.get("hypothesis"),
                     "evidence_categories": record.get("evidence_categories"),
@@ -1552,6 +2398,30 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
                     "source_sha256": record.get("output_sha256"),
                     "method": record.get("method"),
                 })
+        # 直接执行的正式评测可能没有 trace round（例如同一源码的基线复测）；
+        # 它们仍属于绑定源码的证据，必须出现在历史中。
+        for formal in state.get("formals") or []:
+            if formal.get("directory") in used_formals or formal.get("score") is None:
+                continue
+            points.append({
+                "kind": "formal",
+                "run_id": entry.get("id"),
+                "run_created_at": entry.get("created_at"),
+                "round": None,
+                "round_index": None,
+                "timestamp": formal.get("timestamp"),
+                "score": formal.get("score"),
+                "accepted": formal.get("accepted"),
+                "full_passed": formal.get("full_passed"),
+                "decision": formal.get("decision"),
+                "source_sha256": formal.get("source_sha256"),
+                "backend": formal.get("backend"),
+                "reference_kind": formal.get("reference_kind") or state.get("run", {}).get("reference_kind"),
+                "harness": formal.get("harness"),
+                "method": None,
+                "hypothesis": None,
+                "evidence_categories": [],
+            })
         # 同一源码的重复正式评测只保留最后一次，避免历史图重复计分。
         dedup: dict[tuple, dict] = {}
         for point in points:
@@ -1559,18 +2429,20 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
                 dedup[(point.get("run_id"), point.get("source_sha256"))] = point
         points = [point for point in points if point.get("run_id") != entry.get("id")] + list(dedup.values())
     points.sort(key=lambda item: (item.get("timestamp") or "", item.get("run_id") or "", item.get("round") or ""))
-    best = None
-    best_index = None
+    running: dict[str, float | None] = {}
+    best_index_by_kind: dict[str, int] = {}
     for index, point in enumerate(points):
+        kind = point.get("reference_kind") or "unknown"
+        best = running.get(kind)
         if point.get("full_passed") and point.get("score") is not None:
             if best is None or point["score"] >= best:
                 best = point["score"]
-                best_index = index
-            point["best_so_far"] = best
-        else:
-            point["best_so_far"] = best
+                best_index_by_kind[kind] = index
+        running[kind] = best
+        point["best_so_far"] = best
     for index, point in enumerate(points):
-        point["retained"] = index == best_index
+        kind = point.get("reference_kind") or "unknown"
+        point["retained"] = index == best_index_by_kind.get(kind)
     attempts.sort(key=lambda item: item.get("timestamp") or "")
     return {
         "schema": "kda.history/v1",
@@ -1580,7 +2452,11 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
         "points": points[-limit:] if limit and len(points) > limit else points,
         "total_points": len(points),
         "attempts": attempts[-limit:] if limit else attempts,
-        "best": max(points, key=lambda item: item.get("score") or float("-inf"), default=None),
+        "best": max((point for point in points
+                     if point.get("reference_kind") == (points[-1].get("reference_kind") if points else None)),
+                    key=lambda item: item.get("score") or float("-inf"), default=None),
+        "best_by_reference": {kind: score for kind, score in running.items() if score is not None},
+        "reference_kinds": sorted({point.get("reference_kind") for point in points if point.get("reference_kind")}),
         "runs": [
             {
                 "id": entry.get("id"),
@@ -1589,7 +2465,7 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
             }
             for entry in runs
         ],
-        "note": "分数来自各运行目录内绑定源码的正式评测 geo_mean；不同参考或合同不自动可比。交付起点取自 operators/index.json。",
+        "note": "分数来自各运行目录内绑定源码的正式评测 geo_mean；只在同一 reference_kind 内可比。NVIDIA native_pytorch 分数不得与 CANN/Ascend 记录混比；交付起点取自 operators/index.json 的 CANN 基线。",
     }
 
 
@@ -1616,51 +2492,35 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
     }
     for row in rows:
         name = row.get("operator")
-        op_runs = grouped.get(name) or []
-        best_score = None
-        best_point = None
-        formal = 0
-        attempts = 0
-        last_at = None
-        for entry in op_runs:
-            try:
-                state = state_summary(entry.get("id"))
-            except KdaError:
-                continue
-            dedup: dict[str, dict] = {}
-            for record in state.get("rounds") or []:
-                started = record.get("started_at")
-                if started and (last_at is None or started > last_at):
-                    last_at = started
-                formal_record = record.get("formal")
-                if formal_record and formal_record.get("score") is not None:
-                    source = formal_record.get("source_sha256") or record.get("output_sha256")
-                    timestamp = formal_record.get("timestamp") or started
-                    point = {
-                        "operator": name,
-                        "run_id": entry.get("id"),
-                        "round": record.get("id"),
-                        "round_index": record.get("index"),
-                        "timestamp": timestamp,
-                        "score": formal_record.get("score"),
-                        "accepted": formal_record.get("accepted"),
-                        "full_passed": formal_record.get("full_passed"),
-                        "decision": formal_record.get("decision"),
-                        "source_sha256": source,
-                        "method": record.get("method"),
-                    }
-                    dedup[source or f"round:{record.get('id')}"] = point
-                    if timestamp and (last_at is None or timestamp > last_at):
-                        last_at = timestamp
-                else:
-                    attempts += 1
-            for point in dedup.values():
-                formal += 1
-                score = point.get("score")
-                if best_score is None or (score is not None and score > best_score):
-                    best_score = score
-                    best_point = point
-                recent.append(point)
+        try:
+            history = operator_history(name, distribution=distribution)
+        except KdaError:
+            history = {"points": [], "attempts": [], "best": None, "best_by_reference": {},
+                       "reference_kinds": []}
+        points = history.get("points") or []
+        attempts_rows = history.get("attempts") or []
+        formal = len(points)
+        attempts = len(attempts_rows)
+        stamps = [point.get("timestamp") for point in points if point.get("timestamp")]
+        stamps += [attempt.get("timestamp") for attempt in attempts_rows if attempt.get("timestamp")]
+        last_at = max(stamps) if stamps else None
+        best_point = history.get("best")
+        for point in points:
+            recent.append({
+                "operator": name,
+                "run_id": point.get("run_id"),
+                "round": point.get("round"),
+                "round_index": point.get("round_index"),
+                "timestamp": point.get("timestamp"),
+                "score": point.get("score"),
+                "accepted": point.get("accepted"),
+                "full_passed": point.get("full_passed"),
+                "decision": point.get("decision"),
+                "source_sha256": point.get("source_sha256"),
+                "backend": point.get("backend"),
+                "reference_kind": point.get("reference_kind"),
+                "method": point.get("method"),
+            })
         if row.get("accepted"):
             totals["accepted"] += 1
         totals["formal_points"] += formal
@@ -1670,13 +2530,16 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
             "status": row.get("status"),
             "accepted": bool(row.get("accepted")),
             "cann_score": row.get("cann_score"),
-            "runs": len(op_runs),
+            "runs": len([entry for entry in runs if entry.get("operator") == name]),
             "formal_points": formal,
             "attempts": attempts,
-            "best_score": best_score,
+            "best_score": best_point.get("score") if best_point else None,
             "best_full_passed": bool(best_point and best_point.get("full_passed")),
             "best_run_id": best_point.get("run_id") if best_point else None,
             "best_round": best_point.get("round") if best_point else None,
+            "best_reference_kind": best_point.get("reference_kind") if best_point else None,
+            "best_by_reference": history.get("best_by_reference") or {},
+            "reference_kinds": history.get("reference_kinds") or [],
             "last_at": last_at,
         })
     operators.sort(key=lambda item: (item["best_score"] is None, -(item["best_score"] or 0.0), item["operator"] or ""))
@@ -1691,7 +2554,7 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
         "totals": totals,
         "operators": operators,
         "recent": recent[:recent_limit],
-        "note": "每行只汇总绑定源码的正式评测；交付起点来自 operators/index.json，是独立参考，不连入曲线。",
+        "note": "每行只汇总绑定源码的正式评测；best 只取最近 reference_kind 内的最佳，交付起点来自 operators/index.json 的 CANN 基线，不连入曲线。",
     }
 
 
@@ -1725,16 +2588,65 @@ def ensure_dashboard(*, start: bool = True) -> dict:
         return {"running": False, "error": f"{type(error).__name__}: {error}"}
 
 
+def nvidia_device_check(document: dict | None) -> dict:
+    if not document or str(document.get("backend") or "ascend").lower() != "nvidia":
+        return {"ok": None, "backend": "ascend", "detail": "由 runtime 设备动作执行时检查"}
+    index = str(document.get("device", "0")).split(",")[0].strip() or "0"
+    nodes = sorted(str(path) for path in Path("/dev").glob("nvidia*"))
+    present = Path("/dev/nvidia" + index).exists() or Path("/dev/nvidiactl").exists()
+    try:
+        pid1 = Path("/proc/1/comm").read_text().strip()
+    except OSError:
+        pid1 = None
+    capeff = None
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("CapEff:"):
+                capeff = line.split(":", 1)[1].strip()
+                break
+    except OSError:
+        pass
+    return {
+        "ok": present,
+        "backend": "nvidia",
+        "device": index,
+        "nodes": nodes,
+        "pid1": pid1,
+        "capeff": capeff,
+        "hint": None if present else
+                "MCP 进程看不到 /dev/nvidia*；Host 可能运行在 bwrap 等沙箱中。"
+                "设备动作需在非沙箱 Host 或 danger-full-access 下运行。",
+    }
+
+
 def doctor(distribution: Path | None = None) -> dict:
     distribution = distribution or resolve_distribution()
     probe = hgkda_import_probe(distribution)
     root = operators_root(distribution)
     index = operator_index(distribution) if distribution else {"rows": []}
+    config = read_config()
+    configured_environment = config.get("environment")
+    task_runs = 0
+    for entry in load_registry():
+        value = read_json(Path(entry.get("run_directory", "")) / "config.json", default={}) or {}
+        if str(value.get("mode") or "") == "task":
+            task_runs += 1
+    document = None
+    for candidate in [
+        *([Path(str(configured_environment)).expanduser()] if configured_environment else []),
+        *([Path(os.environ["HGKDA_ENVIRONMENT"]).expanduser()] if os.environ.get("HGKDA_ENVIRONMENT") else []),
+        *([distribution / "environment.json"] if distribution else []),
+        state_home() / "environment.json",
+    ]:
+        value = read_json(candidate, default=None)
+        if isinstance(value, dict):
+            document = value
+            break
     checks = {
         "distribution": {
             "ok": bool(distribution),
             "path": str(distribution) if distribution else None,
-            "detail": "包含 hgkda 与 operators" if distribution else "设置 HGKDA_DISTRIBUTION 或从仓库运行",
+            "detail": "包含 hgkda 与 operators" if distribution else "设置 HGKDA_DISTRIBUTION，或调用 kda_configure 保存分发根",
         },
         "hgkda_import": probe,
         "operators": {
@@ -1744,20 +2656,36 @@ def doctor(distribution: Path | None = None) -> dict:
             "accepted": sum(1 for row in index.get("rows") or [] if row.get("accepted")),
         },
         "state_home": {"ok": True, "path": str(state_home())},
+        "tasks": {"ok": task_runs > 0, "count": task_runs},
+        "config": {
+            "ok": True,
+            "path": str(config_path()),
+            "present": bool(config),
+            "distribution": bool(config.get("distribution")),
+            "environment": bool(configured_environment),
+        },
         "dashboard": dashboard_status(),
         "harness": {
             "bin": os.environ.get("KDA_HARNESS_BIN") or "omp",
             "path": shutil.which(os.environ.get("KDA_HARNESS_BIN") or "omp"),
         },
+        "device": nvidia_device_check(document),
         "environment": {
             "variable": os.environ.get("HGKDA_ENVIRONMENT"),
+            "configured": str(configured_environment) if configured_environment else None,
+            "backend": str((document or {}).get("backend") or "ascend"),
+            "reference_kind": (document or {}).get("reference_kind"),
             "local": str(state_home() / "environment.json"),
             "present": any(path.is_file() for path in [
                 *([Path(os.environ["HGKDA_ENVIRONMENT"]).expanduser()] if os.environ.get("HGKDA_ENVIRONMENT") else []),
+                *([Path(str(configured_environment)).expanduser()] if configured_environment else []),
                 *([distribution / "environment.json"] if distribution else []),
                 state_home() / "environment.json",
             ]),
         },
     }
-    ready = all([checks["distribution"]["ok"], probe["ok"], checks["operators"]["ok"]])
-    return {"status": "ready" if ready else "needs_attention", "version": PLUGIN_VERSION, "checks": checks}
+    delivery_ready = all([checks["distribution"]["ok"], probe["ok"], checks["operators"]["ok"]])
+    ready = delivery_ready or task_runs > 0
+    return {"status": "ready" if ready else "needs_attention",
+            "mode": "delivery" if delivery_ready else ("task" if task_runs else "none"),
+            "version": PLUGIN_VERSION, "checks": checks}

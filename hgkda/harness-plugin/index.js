@@ -273,14 +273,26 @@ function mcpStartupLog() {
   }
 }
 
+function readKdaConfig() {
+  try {
+    const home = process.env.KDA_HOME || join(homedir(), '.local', 'share', 'hgkda-kernel-design')
+    const value = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8'))
+    return value && typeof value === 'object' ? value : {}
+  } catch (error) {
+    return {}
+  }
+}
+
 function hostEnvironment() {
   // /hgkda/healthz is reachable without the dashboard token; report only
-  // whether each override exists, never its absolute path.
+  // whether each setting exists, never its absolute path.
+  const config = readKdaConfig()
   return {
-    distribution: Boolean(process.env.HGKDA_DISTRIBUTION || process.env.HGKDA_ROOT),
-    environment: Boolean(process.env.HGKDA_ENVIRONMENT),
+    distribution: Boolean(process.env.HGKDA_DISTRIBUTION || process.env.HGKDA_ROOT || config.distribution),
+    environment: Boolean(process.env.HGKDA_ENVIRONMENT || config.environment),
     python: Boolean(process.env.HGKDA_PYTHON),
     stateHome: Boolean(process.env.KDA_HOME),
+    persisted: Boolean(config.distribution || config.environment),
   }
 }
 
@@ -339,7 +351,9 @@ export function apply(ctx) {
     args: [...launch.args, join(root, 'server', 'kda_mcp.py')],
     // The manager schema defaults cwd to ""; Node's spawn treats an empty
     // cwd as ENOENT, which surfaces as "Connection closed" in the panel.
-    cwd: root,
+    // Use the user's home rather than the plugin directory: pnpm replaces
+    // the latter during upgrades, which would delete the running cwd.
+    cwd: homedir(),
     env: { ...inheritedEnvironment(), KDA_PLUGIN_ROOT: root },
     startupTimeoutMs: 120000,
     toolCallTimeoutMs: 3600000,

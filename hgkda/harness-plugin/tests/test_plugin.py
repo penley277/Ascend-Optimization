@@ -37,6 +37,42 @@ def fixture(root: Path) -> dict:
     (distribution / "hgkda/src/hgkda").mkdir(parents=True)
     (distribution / "hgkda/src/hgkda/__init__.py").write_text('__version__ = "0.1.0"\n', encoding="utf8")
     (distribution / "hgkda/pyproject.toml").write_text("[project]\nname='hgkda'\n", encoding="utf8")
+    knowledge = distribution / "hgkda/src/hgkda/data/knowledge"
+    mechanism = {
+        "id": "demo-mechanism", "operators": ["demo"], "types": ["pointwise"],
+        "status": "validated", "signal": "demo signal", "mechanism": "demo mechanism",
+        "action": "demo action", "constraints": ["fixture only"],
+        "source_sha256": "0" * 64,
+    }
+    mechanism_path = knowledge / "mechanisms/pointwise/demo-mechanism.json"
+    mechanism_path.parent.mkdir(parents=True)
+    mechanism_path.write_text(json.dumps(mechanism, indent=2) + "\n", encoding="utf8")
+    normative = knowledge / "normative/contract.md"
+    normative.parent.mkdir(parents=True)
+    normative.write_text("# Contract\n\nFixture contract.\n", encoding="utf8")
+    backend = knowledge / "backends/nvidia/backend.json"
+    backend.parent.mkdir(parents=True)
+    write(backend, {"schema": "hgkda.backend/v1", "name": "nvidia",
+                    "device_family": "NVIDIA GPU", "capabilities": {},
+                    "environment": {"required": []},
+                    "actions": {"supported": [], "unsupported": []},
+                    "reference_kind": "native_pytorch"})
+    entries = []
+    for kind, id_value, path in (
+        ("mechanism", "mechanism/pointwise/demo-mechanism", mechanism_path),
+        ("normative", "normative/contract", normative),
+        ("backend", "backend/nvidia", backend),
+    ):
+        entries.append({"id": id_value, "kind": kind, "title": id_value,
+                        "summary": "fixture", "path": path.relative_to(knowledge).as_posix(),
+                        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                        "status": "validated", "tags": [kind], "version": 1,
+                        "applies_to": {"operators": ["demo"] if kind == "mechanism" else [],
+                                       "operator_types": ["pointwise"] if kind == "mechanism" else [],
+                                       "backends": ["nvidia"] if kind == "backend" else []}})
+    write(knowledge / "index.json", {"schema": "hgkda.knowledge-index/v1",
+                                     "source_checkpoint": "fixture", "entries": entries})
+
     operator_source = distribution / "operators/demo/versions/retained/kernel.py"
     operator_source.parent.mkdir(parents=True)
     operator_source.write_text("def run(A):\n    return A\n", encoding="utf8")
@@ -193,6 +229,19 @@ class PluginTests(unittest.TestCase):
         self.assertTrue(result["checks"]["operators"]["ok"])
         self.assertEqual(result["checks"]["operators"]["rows"], 1)
 
+    def test_wiki_search_and_resources(self):
+        result = mcp.call_tool("kda_wiki_search", {"query": "demo"})
+        self.assertIn("mechanism/pointwise/demo-mechanism",
+                      {item["id"] for item in result["items"]})
+        filtered = mcp.call_tool("kda_wiki_search", {"kind": "backend", "backend": "nvidia"})
+        self.assertEqual([item["id"] for item in filtered["items"]], ["backend/nvidia"])
+        index = mcp.handle({"jsonrpc": "2.0", "id": 20, "method": "resources/read",
+                            "params": {"uri": "kda://wiki/index"}})
+        self.assertIn("demo-mechanism", index["result"]["contents"][0]["text"])
+        record = mcp.handle({"jsonrpc": "2.0", "id": 21, "method": "resources/read",
+                             "params": {"uri": "kda://wiki/mechanism/pointwise/demo-mechanism"}})
+        self.assertIn("demo mechanism", record["result"]["contents"][0]["text"])
+
     def test_operator_detail(self):
         detail = core.operator_detail(self.data["distribution"], "demo")
         self.assertEqual(detail["manifest"]["formal_cases"], 3)
@@ -254,6 +303,14 @@ class PluginTests(unittest.TestCase):
             "params": {"name": "kda_status", "arguments": {"run": "missing-run"}},
         })
         self.assertTrue(missing["result"]["isError"])
+        resources = mcp.handle({"jsonrpc": "2.0", "id": 5, "method": "resources/list"})
+        uris = {item["uri"] for item in resources["result"]["resources"]}
+        self.assertIn("kda://skill/task-mode", uris)
+        reference = mcp.handle({
+            "jsonrpc": "2.0", "id": 6, "method": "resources/read",
+            "params": {"uri": "kda://skill/task-mode"},
+        })
+        self.assertIn("trusted=True", reference["result"]["contents"][0]["text"])
 
     def test_status_without_runs_returns_guidance(self):
         old_home = os.environ.get("KDA_HOME")
@@ -332,6 +389,216 @@ class PluginTests(unittest.TestCase):
         payload = json.loads(result.stdout)
         self.assertEqual(payload["summary"]["best"]["score"], 0.9)
 
+    def test_configure_persists_distribution_and_environment(self):
+        saved = {key: os.environ.get(key) for key in
+                 ("KDA_HOME", "HGKDA_DISTRIBUTION", "HGKDA_ROOT", "KDA_PLUGIN_ROOT")}
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as temp:
+            for key in ("HGKDA_DISTRIBUTION", "HGKDA_ROOT"):
+                os.environ.pop(key, None)
+            os.environ["KDA_HOME"] = str(Path(temp) / "state")
+            os.environ["KDA_PLUGIN_ROOT"] = str(Path(temp) / "plugin")
+            os.chdir(temp)
+            try:
+                self.assertIsNone(core.resolve_distribution())
+                environment = {key: "fixture" for key in core.REQUIRED_ENVIRONMENT}
+                result = mcp.call_tool("kda_configure", {
+                    "distribution": str(self.data["distribution"]),
+                    "environment_json": environment,
+                })
+                self.assertEqual(result["status"], "configured")
+                self.assertEqual(core.resolve_distribution(), self.data["distribution"].resolve())
+                doctor = mcp.call_tool("kda_doctor", {})
+                self.assertEqual(doctor["status"], "ready")
+                self.assertTrue(doctor["checks"]["config"]["present"])
+                self.assertTrue(doctor["checks"]["environment"]["present"])
+                self.assertIn("kda_configure", {tool["name"] for tool in mcp.TOOLS})
+            finally:
+                os.chdir(cwd)
+                for key, value in saved.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
+
+    def test_distribution_survives_deleted_cwd(self):
+        saved = {key: os.environ.get(key) for key in
+                 ("KDA_HOME", "HGKDA_DISTRIBUTION", "HGKDA_ROOT", "KDA_PLUGIN_ROOT")}
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as temp:
+            for key in ("HGKDA_DISTRIBUTION", "HGKDA_ROOT"):
+                os.environ.pop(key, None)
+            os.environ["KDA_HOME"] = str(Path(temp) / "state")
+            os.environ["KDA_PLUGIN_ROOT"] = str(Path(temp) / "plugin")
+            vanished = Path(temp) / "vanished"
+            vanished.mkdir()
+            os.chdir(vanished)
+            try:
+                core.configure(distribution=self.data["distribution"])
+                os.rmdir(vanished)
+                self.assertEqual(core.resolve_distribution(), self.data["distribution"].resolve())
+                self.assertEqual(core.doctor()["status"], "ready")
+            finally:
+                os.chdir(cwd)
+                for key, value in saved.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
+
+    def test_nvidia_environment_validation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            harness = Path(temp) / "harness.py"
+            harness.write_text("print('ok')\n", encoding="utf8")
+            document = {
+                "backend": "nvidia",
+                "device": "0",
+                "device_python": sys.executable,
+                "native_harness": str(harness),
+                "reference_kind": "native_pytorch",
+            }
+            self.assertEqual(core.validate_environment(document), "nvidia")
+            with self.assertRaises(core.KdaError):
+                core.validate_environment(dict(document, reference_kind="cann"))
+            with self.assertRaises(core.KdaError):
+                core.validate_environment({key: value for key, value in document.items()
+                                           if key != "native_harness"})
+
+    def test_runs_root_default(self):
+        saved = {key: os.environ.get(key) for key in ("KDA_RUNS_ROOT", "KDA_HOME")}
+        with tempfile.TemporaryDirectory() as temp:
+            os.environ.pop("KDA_RUNS_ROOT", None)
+            os.environ["KDA_HOME"] = str(Path(temp) / "state")
+            try:
+                core.configure(runs_root=temp)
+                self.assertEqual(core.default_runs_root(), Path(temp))
+                other = Path(temp) / "other"
+                other.mkdir()
+                os.environ["KDA_RUNS_ROOT"] = str(other)
+                self.assertEqual(core.default_runs_root(), other)
+            finally:
+                for key, value in saved.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
+
+    def test_nvidia_ascend_actions_are_blocked(self):
+        saved = os.environ.get("KDA_RUNS_ROOT")
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp) / "nvidia-run"
+            run.mkdir()
+            write(run / "config.json", {
+                "operator": "demo", "run_directory": str(run), "backend": "nvidia",
+                "reference_kind": "native_pytorch",
+            })
+            os.environ["KDA_RUNS_ROOT"] = temp
+            try:
+                result = core.run_action(run_reference=str(run), action="pair")
+                self.assertEqual(result["status"], "blocked")
+                self.assertEqual(result["backend"], "nvidia")
+                self.assertIn("ncu", result["reason"])
+            finally:
+                if saved is None:
+                    os.environ.pop("KDA_RUNS_ROOT", None)
+                else:
+                    os.environ["KDA_RUNS_ROOT"] = saved
+
+    def test_generic_task_mode_end_to_end(self):
+        saved = {key: os.environ.get(key) for key in
+                 ("KDA_HOME", "KDA_RUNS_ROOT", "HGKDA_DISTRIBUTION", "KDA_PLUGIN_ROOT")}
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            task_dir = root / "task"
+            task_dir.mkdir()
+            (task_dir / "starter.py").write_text(
+                "def run(A):\n    return A\n", encoding="utf8")
+            (task_dir / ".env").write_text("SECRET=do-not-copy\n", encoding="utf8")
+            (task_dir / "eval.py").write_text(
+                "import hashlib, json, sys\n"
+                "from pathlib import Path\n"
+                "action = sys.argv[1]\n"
+                "source = Path(sys.argv[sys.argv.index('--source') + 1])\n"
+                "output = Path(sys.argv[sys.argv.index('--output') + 1])\n"
+                "output.mkdir(parents=True, exist_ok=True)\n"
+                "digest = hashlib.sha256(source.read_bytes()).hexdigest()\n"
+                "if action == 'preflight':\n"
+                "    (output / 'preflight.json').write_text(json.dumps({"
+                "'status': 'passed', 'source_sha256': digest, 'passed': 2, 'total': 2}))\n"
+                "else:\n"
+                "    (output / 'result.json').write_text(json.dumps({"
+                "'status': 'PASSED', 'full_passed': True, 'score': 1.25, "
+                "'source_sha256': digest, 'cases': [{'case': 'c1', 'speedup': 1.25}]}))\n",
+                encoding="utf8")
+            write(task_dir / "task.json", {
+                "schema": "hgkda.task/v1",
+                "operator": "demo_task",
+                "source": "starter.py",
+                "gate": "none",
+                "reference": {"kind": "pytorch", "path": "reference.py"},
+                "preflight": {
+                    "command": [sys.executable, "eval.py", "preflight",
+                                "--source", "{source}", "--output", "{output}"],
+                    "result": "preflight.json",
+                },
+                "evaluate": {
+                    "command": [sys.executable, "eval.py", "evaluate",
+                                "--source", "{source}", "--output", "{output}"],
+                    "result": "result.json",
+                    "formal_cases": 1,
+                },
+                "baseline": {"score": 1.0, "label": "reference", "reference_kind": "pytorch"},
+            })
+            os.environ["KDA_HOME"] = str(root / "state")
+            os.environ["KDA_RUNS_ROOT"] = str(root / "runs")
+            os.environ.pop("HGKDA_DISTRIBUTION", None)
+            os.environ.pop("HGKDA_ROOT", None)
+            os.environ["KDA_PLUGIN_ROOT"] = str(root / "plugin")
+            os.chdir(root)
+            try:
+                with self.assertRaises(core.KdaError):
+                    core.prepare_task_run(task_dir)
+                with self.assertRaises(core.KdaError):
+                    core.prepare_task_run(task_dir, run_directory=str(task_dir / "inside"), trusted=True)
+                prepared = mcp.call_tool("kda_start", {"task": str(task_dir), "trusted": True})
+                run = prepared["run"]
+                self.assertEqual(run["mode"], "task")
+                self.assertFalse((Path(run["run_directory"]) / "task-snapshot" / ".env").exists())
+                review = core.record_review(
+                    run_reference=run["id"], reviewer="test", review_note="all paths reviewed",
+                    all_branches_reviewed=True, dependencies_reviewed=True)
+                self.assertEqual(review["status"], "reviewed")
+                context = core.run_action(run_reference=run["id"], action="context")
+                self.assertEqual(context["status"], "completed")
+                preflight = core.run_action(run_reference=run["id"], action="preflight")
+                self.assertEqual(preflight["status"], "completed")
+                self.assertEqual(preflight["parsed"]["status"], "passed")
+                evaluate = core.run_action(run_reference=run["id"], action="evaluate")
+                self.assertEqual(evaluate["status"], "completed")
+                self.assertEqual(evaluate["parsed"]["score"], 1.25)
+                self.assertTrue(evaluate["parsed"]["accepted"])
+                state = core.state_summary(run["id"])
+                self.assertEqual(state["run"]["backend"], "generic")
+                self.assertEqual(state["summary"]["best"]["score"], 1.25)
+                history = core.operator_history("demo_task")
+                self.assertEqual(history["baseline"]["score"], 1.0)
+                self.assertEqual(len(history["points"]), 1)
+                self.assertEqual(history["points"][0]["reference_kind"], "pytorch")
+                rows = core.operator_rows(core.resolve_distribution())
+                self.assertIn("demo_task", {row["operator"] for row in rows})
+                doctor = core.doctor()
+                self.assertEqual(doctor["status"], "ready")
+                self.assertEqual(doctor["mode"], "task")
+            finally:
+                dashboard.stop()
+                os.chdir(cwd)
+                for key, value in saved.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
+
 
 class PackageTests(unittest.TestCase):
     def test_marketplace_and_plugin_manifests(self):
@@ -349,6 +616,14 @@ class PackageTests(unittest.TestCase):
         self.assertIn("${CLAUDE_PLUGIN_ROOT}", server["args"][0])
         self.assertNotIn("${HOME}", json.dumps(server))
         self.assertGreaterEqual(server["timeout"], 600000)
+
+    def test_version_sync(self):
+        result = subprocess.run(
+            [sys.executable, str(PLUGIN / "scripts/check_versions.py")],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("plugin version:", result.stdout)
 
     def test_dsh_bundle_manifest(self):
         package = json.loads((PLUGIN / "package.json").read_text(encoding="utf8"))
@@ -409,7 +684,7 @@ import(process.env.PLUGIN_INDEX).then(mod => {
         self.assertEqual(payload["routes"], ["exact /hgkda/healthz", "prefix /hgkda"])
         self.assertTrue(payload["covered"])
         self.assertTrue(payload["mcp"]["command"])
-        self.assertEqual(payload["mcp"]["cwd"], str(PLUGIN))
+        self.assertEqual(payload["mcp"]["cwd"], str(Path.home()))
         self.assertEqual(payload["mcp"]["script"], str(PLUGIN / "server/kda_mcp.py"))
 
     def test_skill_and_command_exist(self):

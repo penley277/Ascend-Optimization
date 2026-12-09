@@ -46,9 +46,23 @@ RUN = {"type": "string", "description": "运行 id、运行目录或 latest；�
 TOOLS = [
     _tool(
         "kda_doctor", "HG-KDA 环境检查",
-        "检查分发根、hgkda 导入、operators 交付、dashboard、无头 harness 与设备环境文件。",
+        "检查分发根、hgkda 导入、operators 交付、dashboard、无头 harness、设备环境与 NVIDIA 设备节点。",
         {"type": "object", "properties": {}, "additionalProperties": False},
         read_only=True,
+    ),
+    _tool(
+        "kda_configure", "保存 HG-KDA 配置",
+        "把分发根和设备环境持久化到插件状态目录，后续调用不再依赖 Host 环境变量。分发根必须包含 hgkda/ 与 operators/；环境按 backend 校验（Ascend 六字段或 NVIDIA native_pytorch 字段）。",
+        {
+            "type": "object",
+            "properties": {
+                "distribution": {"type": "string", "description": "含 hgkda/ 与 operators/ 的分发根"},
+                "environment": {"type": "string", "description": "设备环境 JSON 路径"},
+                "environment_json": {"type": "object", "description": "直接传入设备环境对象"},
+                "runs_root": {"type": "string", "description": "新运行的默认根目录（仓库外）"},
+            },
+            "additionalProperties": False,
+        },
     ),
     _tool(
         "kda_operators", "算子交付与成绩",
@@ -64,20 +78,39 @@ TOOLS = [
         read_only=True,
     ),
     _tool(
-        "kda_start", "启动 kernel design 运行",
-        "调用 hgkda runtime prepare，从交付中已选用源码建立新运行目录并登记到插件。设备环境必须显式提供。",
+        "kda_wiki_search", "搜索知识索引",
+        "在分发根的 knowledge/index.json 中检索机制、规范、后端与算子页；支持 kind、operator、operator_type、backend、status 与文本词过滤。",
         {
             "type": "object",
             "properties": {
-                "operator": {"type": "string", "description": "operators 中的算子名"},
-                "environment": {"type": "string", "description": "设备环境 JSON 路径；省略时读取 HGKDA_ENVIRONMENT、分发根或插件状态目录"},
-                "environment_json": {"type": "object", "description": "直接传入环境对象；写入插件状态目录，不写入仓库"},
+                "query": {"type": "string", "description": "空格分隔的关键词；要求全部命中"},
+                "kind": {"type": "string", "enum": ["mechanism", "normative", "backend", "operator"]},
+                "operator": {"type": "string"},
+                "operator_type": {"type": "string"},
+                "backend": {"type": "string"},
+                "status": {"type": "string"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+            },
+            "additionalProperties": False,
+        },
+        read_only=True,
+    ),
+    _tool(
+        "kda_start", "启动 kernel design 运行",
+        "从 operators 交付或通用 task.json 建立新运行并登记。交付算子需要设备环境；通用任务由 task.json 定义评测器。",
+        {
+            "type": "object",
+            "properties": {
+                "operator": {"type": "string", "description": "operators 中的算子名；与 task 二选一"},
+                "task": {"type": "string", "description": "通用任务的 task.json 或任务目录；与 operator 二选一"},
+                "trusted": {"type": "boolean", "description": "确认任务目录与评测命令可信；任务模式必须为 true"},
+                "environment": {"type": "string", "description": "设备环境 JSON 路径；省略时读取 HGKDA_ENVIRONMENT、持久配置、分发根或插件状态目录"},
+                "environment_json": {"type": "object", "description": "直接传入环境对象（backend=ascend|nvidia）；写入插件状态目录，不写入仓库"},
                 "run_directory": {"type": "string", "description": "新运行目录；省略时使用插件状态目录下的 runs/"},
                 "optimization_policy": {"type": "string", "enum": ["performance_first", "target_only"], "default": "performance_first"},
                 "threshold": {"type": "number", "description": "验收阈值；只用于保留判断，不是默认停止条件"},
                 "label": {"type": "string", "description": "可读标签"},
             },
-            "required": ["operator"],
             "additionalProperties": False,
         },
     ),
@@ -226,7 +259,7 @@ def summarize(name: str, result: dict) -> str:
     if name == "kda_doctor":
         checks = result.get("checks", {})
         lines = [f"状态：{result.get('status')} · 插件 {result.get('version')}"]
-        for key in ("distribution", "hgkda_import", "operators", "state_home", "dashboard", "harness", "environment"):
+        for key in ("distribution", "hgkda_import", "operators", "state_home", "tasks", "config", "device", "dashboard", "harness", "environment"):
             item = checks.get(key) or {}
             if key == "hgkda_import":
                 lines.append(f"- hgkda: {'ok' if item.get('ok') else 'fail'} {item.get('version') or ''} {item.get('module') or ''}")
@@ -240,8 +273,26 @@ def summarize(name: str, result: dict) -> str:
                 lines.append(f"- 环境文件: {'已找到' if item.get('present') else '未找到'}")
             elif key == "state_home":
                 lines.append(f"- 状态目录: {item.get('path')}")
+            elif key == "config":
+                lines.append(f"- 持久配置: {'已保存' if item.get('present') else '未保存'} · {item.get('path')}")
+            elif key == "tasks":
+                lines.append(f"- 通用任务: {item.get('count', 0)} 个已登记任务运行")
+            elif key == "device":
+                if item.get("ok") is None:
+                    lines.append(f"- 设备检查: {item.get('detail')}")
+                else:
+                    lines.append(f"- 设备检查: {'ok' if item.get('ok') else '未通过'} · {item.get('backend')} · {item.get('hint') or ''}")
             else:
                 lines.append(f"- {key}: {'ok' if item.get('ok') else 'fail'} {item.get('path') or ''}")
+        return "\n".join(lines)
+    if name == "kda_configure":
+        lines = [f"配置已保存：{result.get('config')}"]
+        if result.get("distribution"):
+            lines.append(f"- 分发根：{result['distribution']}")
+        if result.get("environment"):
+            lines.append(f"- 设备环境：{result['environment']}")
+        if result.get("runs_root"):
+            lines.append(f"- 运行根：{result['runs_root']}")
         return "\n".join(lines)
     if name == "kda_operators":
         if "operator" in result:
@@ -262,9 +313,15 @@ def summarize(name: str, result: dict) -> str:
         if len(rows) > 40:
             lines.append(f"… 其余 {len(rows) - 40} 项见 structuredContent")
         return "\n".join(lines)
+    if name == "kda_wiki_search":
+        lines = [f"知识条目：{result.get('total', 0)} 项（显示 {len(result.get('items') or [])}）"]
+        for item in (result.get("items") or [])[:20]:
+            lines.append(f"- {item.get('id')} · {item.get('kind')} · {item.get('status')} · {item.get('path')}")
+        return "\n".join(lines)
     if name == "kda_start":
         run = result.get("run") or {}
         return (f"运行已准备：{run.get('operator')} · {run.get('id')}\n"
+                f"- 模式：{run.get('mode') or 'delivery'}\n"
                 f"- 目录：{run.get('run_directory')}\n"
                 f"- 起点源码 SHA：{result.get('source_sha256')}\n"
                 f"- dashboard：{result.get('dashboard', {}).get('url')}")
@@ -340,6 +397,11 @@ def call_tool(name: str, args: dict) -> dict:
     args = args or {}
     if name == "kda_doctor":
         return core.doctor()
+    if name == "kda_configure":
+        environment = (args.get("environment_json")
+                       if args.get("environment_json") is not None else args.get("environment"))
+        return core.configure(distribution=args.get("distribution"), environment=environment,
+                              runs_root=args.get("runs_root"))
     if name == "kda_operators":
         distribution = core.resolve_distribution()
         operator = args.get("operator")
@@ -349,7 +411,24 @@ def call_tool(name: str, args: dict) -> dict:
         if args.get("accepted_only"):
             rows = [row for row in rows if row.get("accepted")]
         return {"distribution": str(distribution) if distribution else None, "rows": rows}
+    if name == "kda_wiki_search":
+        return core.wiki_search(
+            query=args.get("query"), kind=args.get("kind"), operator=args.get("operator"),
+            operator_type=args.get("operator_type"), backend=args.get("backend"),
+            status=args.get("status"), limit=int(args.get("limit") or 20),
+        )
     if name == "kda_start":
+        if args.get("task"):
+            return core.prepare_task_run(
+                args["task"],
+                run_directory=args.get("run_directory"),
+                optimization_policy=args.get("optimization_policy", "performance_first"),
+                threshold=args.get("threshold"),
+                label=args.get("label"),
+                trusted=bool(args.get("trusted")),
+            )
+        if not args.get("operator"):
+            raise core.KdaError("kda_start 需要 operator 或 task")
         environment = args.get("environment_json") if args.get("environment_json") else args.get("environment")
         return core.prepare_run(
             operator=args["operator"],
@@ -444,6 +523,9 @@ def resources() -> list[dict]:
     return [
         {"uri": "kda://operators", "name": "HG-KDA 算子索引", "mimeType": "application/json"},
         {"uri": "kda://runs", "name": "已登记运行", "mimeType": "application/json"},
+        {"uri": "kda://wiki/index", "name": "知识索引", "mimeType": "application/json"},
+        {"uri": "kda://skill/task-mode", "name": "Task mode reference", "mimeType": "text/markdown"},
+        {"uri": "kda://skill/backends", "name": "Backend reference", "mimeType": "text/markdown"},
     ]
 
 
@@ -463,6 +545,23 @@ def read_resource(uri: str) -> dict:
         if suffix == "state":
             return {"uri": uri, "mimeType": "application/json",
                     "text": json.dumps(core.state_summary(run_id), ensure_ascii=False, indent=2)}
+    if uri == "kda://wiki/index":
+        root, index = core.wiki_index()
+        return {"uri": uri, "mimeType": "application/json",
+                "text": json.dumps({"index": str(root / "index.json"),
+                                    "source_checkpoint": index.get("source_checkpoint"),
+                                    "entries": index.get("entries") or []},
+                                   ensure_ascii=False, indent=2)}
+    if uri.startswith("kda://wiki/"):
+        return core.wiki_read(uri.removeprefix("kda://wiki/"))
+    if uri.startswith("kda://skill/"):
+        name = uri.removeprefix("kda://skill/")
+        if name not in {"task-mode", "backends"}:
+            raise core.KdaError("未知 skill 资源：" + name)
+        path = core.find_plugin_root() / "skills/kernel-design/references" / (name + ".md")
+        if not path.is_file():
+            raise core.KdaError("skill reference 不存在：" + str(path))
+        return {"uri": uri, "mimeType": "text/markdown", "text": path.read_text(encoding="utf8")}
     raise core.KdaError("未知资源：" + uri)
 
 

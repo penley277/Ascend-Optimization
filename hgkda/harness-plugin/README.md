@@ -73,12 +73,31 @@ omp --plugin-dir ./Ascend-Optimization/hgkda/harness-plugin
 - skill `kernel-design`
 - MCP 工具 `mcp__hgkda__kda_*`
 
+## 首次配置
+
+插件安装在 profile 的 `node_modules` 下，不能从 cwd 找到分发仓库；先保存分发根（设备动作前再保存环境）：
+
+```text
+kda_configure(distribution="/path/to/Ascend-Optimization")
+kda_configure(environment="/path/to/ascend-910b.json")
+```
+
+等价命令行：
+
+```bash
+python3 /path/to/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py \
+  configure --distribution /path/to/Ascend-Optimization \
+  --environment /path/to/ascend-910b.json
+```
+
+配置写入 `KDA_HOME/config.json`，立即生效，不需要重启 Host。环境变量仍可临时覆盖；环境文件按 `backend` 校验：Ascend 需要 `container`、`device`、`device_python`、`sdk`、`lock`、`kgs_server`，NVIDIA 需要 `device`、`device_python`、`native_harness`、`reference_kind`。
+
 ## 配置
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `HGKDA_DISTRIBUTION` | 插件根 `../..`，或从 cwd 向上查找 | 含 `hgkda/` 与 `operators/` 的分发根 |
-| `HGKDA_ENVIRONMENT` | 分发根 `environment.json` 或 `KDA_HOME/environment.json` | 设备环境 JSON；必须含 `container`、`device`、`device_python`、`sdk`、`lock`、`kgs_server` |
+| `HGKDA_DISTRIBUTION` | `KDA_HOME/config.json` 的 `distribution`，或插件根/cwd 向上查找 | 含 `hgkda/` 与 `operators/` 的分发根；优先用 `kda_configure` 保存 |
+| `HGKDA_ENVIRONMENT` | `KDA_HOME/config.json` 的 `environment`、分发根 `environment.json` 或 `KDA_HOME/environment.json` | 设备环境 JSON；按 `backend` 校验（Ascend 六字段 / NVIDIA 四字段） |
 | `HGKDA_PYTHON` | MCP server 的 `sys.executable` | 执行 `hgkda.runtime` 的解释器；插件会把分发根的 `hgkda/src` 加入 `PYTHONPATH` |
 | `KDA_HOME` | `~/.local/share/hgkda-kernel-design` | 运行登记、作业、dashboard 状态、插件日志 |
 | `KDA_DASHBOARD_PORT` | `0`（随机） | dashboard 端口；默认只绑定 `127.0.0.1` |
@@ -94,8 +113,9 @@ omp --plugin-dir ./Ascend-Optimization/hgkda/harness-plugin
 | 工具 | 作用 | 读/写 |
 | --- | --- | --- |
 | `kda_doctor` | 检查分发根、hgkda 导入、operators、dashboard、harness、环境文件 | 只读 |
+| `kda_configure` | 持久化分发根与设备环境到 `KDA_HOME/config.json` | 写插件状态目录 |
 | `kda_operators` | 列出算子索引或读取单个交付详情 | 只读 |
-| `kda_start` | `hgkda.runtime prepare`，登记新运行 | 写运行目录与登记表 |
+| `kda_start` | 交付算子 prepare，或通用 `task.json` 建运行 | 写运行目录与登记表 |
 | `kda_status` | 阶段、轮次、正式评测、决策、事件、作业；`all=true` 列出运行 | 只读 |
 | `kda_advance` | 执行 `context`、`pair`、`simulate`、`preflight`、`evaluate` 等单个动作 | 写运行目录 |
 | `kda_record` | `kind=decision` 登记修改前决策；`kind=review` 静态筛查并保存审查 | 写 trace / 审查文件 |
@@ -119,6 +139,73 @@ omp --plugin-dir ./Ascend-Optimization/hgkda/harness-plugin
 9. 依据逐 case 损失继续优化或保留最佳；`performance_first` 不设默认轮数、耗时或成本上限。
 
 细节在 `skills/kernel-design/SKILL.md`；运行目录内的 `skills/hgkda/` 提供 HG-KDA 原始接口说明。
+
+## 通用任务模式
+
+不在 `operators/` 中的单文件算子可以用任务目录，不需要交付清单或 HG-KDA 设备环境：
+
+```text
+my-task/
+├── task.json
+├── starter.py
+└── eval.py
+```
+
+```json
+{
+  "schema": "hgkda.task/v1",
+  "operator": "my_op",
+  "source": "starter.py",
+  "backend": "generic",
+  "gate": "none",
+  "reference": {"kind": "pytorch", "path": "reference.py"},
+  "preflight": {"command": ["python3", "eval.py", "preflight", "--source", "{source}", "--output", "{output}"], "result": "preflight.json"},
+  "evaluate": {"command": ["python3", "eval.py", "evaluate", "--source", "{source}", "--output", "{output}"], "result": "result.json", "formal_cases": 12},
+  "baseline": {"score": 1.0, "label": "reference", "reference_kind": "pytorch"}
+}
+```
+
+- `kda_start(task="/path/to/my-task", trusted=True)`；CLI 为 `start --task ... --trusted`。
+- 任务模式会执行任务命令并可能跳过静态筛查，必须显式确认任务目录可信；未确认的任务会被拒绝。
+- 任务运行目录不能位于任务目录或分发仓库内；快照排除 caches、VCS、`.env` 和常见凭据文件，并限制文件数/总大小。
+- 任务模式不要求 `operators/`、`HGKDA_DISTRIBUTION` 或设备环境；`kda_doctor` 显示 `mode=task`。
+- 命令占位符 `{source}`、`{output}`、`{run}`、`{workspace}`、`{config}`、`{operator}`，在任务快照目录内执行。
+- `evaluate` 结果至少包含有限 `score`；可选 `status`、`full_passed`、`cases`、`checks`。`source_sha256` 若提供必须匹配。
+- `gate: none` 跳过 HG-KDA 静态筛查，但仍需 `kda_record(kind=review)`；`strict_triton` 保留筛查。
+- 分数只在同一 `reference_kind` 内比较；任务 baseline 不与 CANN 混比。
+- 当前限制：单文件 source；`pair`/`simulate`/`generate` 返回 blocked；多文件与自定义采集需扩展协议。
+
+## NVIDIA native 运行
+
+NVIDIA 运行使用同一插件和 dashboard，但设备环境与正式评测来源不同：
+
+```json
+{
+  "backend": "nvidia",
+  "device": "0",
+  "device_python": "/path/to/python",
+  "native_harness": "/path/to/nvidia-native-harness/harness.py",
+  "harness_version": "nvidia-native-harness/1",
+  "reference_kind": "native_pytorch",
+  "lock": "/path/to/device.lock"
+}
+```
+
+- `kda_start` 记录 `backend`、`reference_kind`、harness 版本与 SHA；harness 改变会被拒绝。
+- `preflight` 运行 pinned harness 的 `verify`；`evaluate` 运行 `verify` + full-call timing，写 `performance-feedback.json` 与 `audit-final.json`。
+- 分数只相对交付的 `references/pytorch/oracle.py`；`kda_history` 按 `reference_kind` 分开 best 包络，NVIDIA 分数不得与 CANN 基线混比。
+- `pair` / `simulate` 在 NVIDIA 上返回 blocked；ncu/nsys 证据只作诊断。
+- `/dev/nvidia*` 必须对 MCP 进程可见；bwrap 或 `CapEff=0` 的 Host 需要在非沙箱模式运行，插件不自行提权。
+- 设置 `KDA_RUNS_ROOT` 后，`kda_start` 默认把新运行建在该目录（仓库外）。
+
+## 知识索引
+
+分发根的 `hgkda/src/hgkda/data/knowledge/` 是结构化知识树：`normative/`、`backends/<name>/backend.json`、`operators/<name>.md`、`mechanisms/<type>/<id>.json`，以及生成的 `index.json`。
+
+- `kda_wiki_search(query/kind/operator/operator_type/backend/status/limit)` 过滤索引；精确 operator 优先。
+- `kda://wiki/index` 返回索引；`kda://wiki/<id>` 返回条目（机制、规范、后端或算子页）。
+- `python -m hgkda.knowledge_build --check` 校验生成文件是否过期；CI 已包含。
+- 机制一条一文件；`mechanisms.json` 是兼容聚合，原始字节在 `mechanisms/legacy/`。
 
 ## 前端
 
@@ -169,8 +256,8 @@ cd Ascend-Optimization
 python3 -m unittest discover -s hgkda/harness-plugin/tests -v
 
 git add hgkda/harness-plugin .omp-plugin .claude-plugin README.md hgkda/README.md
-git commit -m "harness-plugin: release v0.3.2"
-git tag v0.3.2
+git commit -m "harness-plugin: release v0.5.0"
+git tag v0.5.0
 git push origin main --tags
 ```
 
@@ -197,17 +284,19 @@ git lfs pull          # 示例合同、二进制等 LFS 原件
 omp plugin marketplace add <owner>/<repo>
 omp plugin install hgkda-kernel-design@ascend-optimization
 
-# 3. 指定分发根（不在分发根工作时必须设置）
-export HGKDA_DISTRIBUTION=/opt/Ascend-Optimization
+# 3. 保存分发根（安装后插件位于 profile 的 node_modules 下）
+python3 /opt/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py \
+  configure --distribution /opt/Ascend-Optimization
 
-# 4. 提供设备环境
-export HGKDA_ENVIRONMENT=/opt/envs/ascend-910b.json
+# 4. 保存设备环境（设备动作前）
+python3 /opt/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py \
+  configure --environment /opt/envs/ascend-910b.json
 
 # 5. 检查
 python3 /opt/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py doctor --pretty
 ```
 
-然后在新会话中使用 `/hgkda-kernel-design:kda` 或 `kda_start`。
+也可以在会话中调用 `kda_configure` 完成第 3、4 步。然后在新会话中使用 `/hgkda-kernel-design:kda` 或 `kda_start`。
 
 不需要 `pip install hgkda`：插件会把 `<HGKDA_DISTRIBUTION>/hgkda/src` 加入 `PYTHONPATH`。若目标机已安装 hgkda，仍以分发目录中的源码和 `operators/` 为准；插件缓存本身不包含算子交付。
 
@@ -231,13 +320,13 @@ python3 /opt/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py doctor -
 ```bash
 cd hgkda/harness-plugin
 npm pack --pack-destination ../../dist
-# -> ../../dist/hgkda-kernel-design-0.3.2.tgz
+# -> ../../dist/hgkda-kernel-design-0.5.0.tgz
 ```
 
 本地桌面版：先启动一次 Desktop 初始化 `desktop` profile，完全退出后安装，再重新打开：
 
 ```bash
-dsh plugin --profile desktop add ../../dist/hgkda-kernel-design-0.3.2.tgz
+dsh plugin --profile desktop add ../../dist/hgkda-kernel-design-0.5.0.tgz
 dsh plugin --profile desktop list
 ```
 
@@ -245,9 +334,9 @@ dsh plugin --profile desktop list
 
 首次使用：
 
-1. 在启动 DSH（Linux 本地或 Windows 桌面）的环境中设置 `HGKDA_DISTRIBUTION` 与 `HGKDA_ENVIRONMENT`，然后完全重启 Host。Windows PowerShell 可以使用正斜杠路径。
+1. 打开左侧 `HG-KDA` 面板，在会话中调用 `kda_configure(distribution=...)` 保存分发根；设备动作前再保存 `environment`。也可以改为在启动 DSH 的环境中设置 `HGKDA_DISTRIBUTION`、`HGKDA_ENVIRONMENT`，然后完全重启 Host。
 2. 打开左侧 `HG-KDA` 面板。面板会自动检查 Host 与 MCP server；dashboard 尚未启动或 MCP 仍在连接时会在几秒后自动重试，无需手动刷新。
-3. 如果分发根或设备环境缺失，dashboard 顶部会显示“还需要配置 HG-KDA”，列出失败项和可直接复制的设置命令。修复后点“重新检查”。
+3. 如果分发根或设备环境缺失，dashboard 顶部会显示“还需要配置 HG-KDA”，列出失败项和可直接复制的 `kda_configure` / CLI 命令。保存后点“重新检查”，不需要重启。
 4. 在会话中依次调用 `kda_doctor`、`kda_operators`、`kda_start`。算子视图也会提示对应的 `kda_start` 调用。
 
 #### Windows 桌面远程 SSH 运行
@@ -256,9 +345,9 @@ dsh plugin --profile desktop list
 
 1. 插件安装到**远端** profile，而不是 Windows 的 `desktop` profile。连上远端后，插件页操作的就是远端 Host；也可以在远端执行：
    ```bash
-   dsh plugin --profile <远端 profile> add /path/to/hgkda-kernel-design-0.3.2.tgz
+   dsh plugin --profile <远端 profile> add /path/to/hgkda-kernel-design-0.5.0.tgz
    ```
-2. 在**远端**启动 dsh 的环境中设置 `HGKDA_DISTRIBUTION`、`HGKDA_ENVIRONMENT`、`HGKDA_PYTHON`（如需要），不是 Windows 环境变量。
+2. 在**远端**会话中调用 `kda_configure` 保存分发根与环境；也可以在远端启动 dsh 的环境中设置 `HGKDA_DISTRIBUTION`、`HGKDA_ENVIRONMENT`、`HGKDA_PYTHON`（如需要），不是 Windows 环境变量。
 3. Desktop 内置 Remote 插件的“同步”只接受可解析的 npm/Git 依赖；本地 tgz 或 `file:`/`link:` 安装会显示 `local-path dependency; it cannot be resolved on the remote`。要用同步，请把插件发布到 npm 或独立 Git 仓库后再安装；否则直接把 tgz 拷到远端安装。
 4. 面板通过远端 Host 的 `/hgkda/dashboard/` 加载，走现有 Remote 隧道，不需要额外 `ssh -L`。只有想在 Windows 浏览器单独打开完整 dashboard 时，才需要把远端 dashboard 端口转发到本地。
 
@@ -266,9 +355,10 @@ MCP server 启动时会自动启动 dashboard。面板会显示当前 MCP 状态
 
 #### 面板 404 / 连接失败 / 左栏不出现
 
-- `dashboard/` 或 `/hgkda/dashboard/` 返回 404：Host 半区没有注册代理。确认当前 profile 的 `hgkda-kernel-design` 是 0.3.2，并完整重启 Host；远端模式必须在远端 profile 安装，不能只装在 Windows 本地。
+- `dashboard/` 或 `/hgkda/dashboard/` 返回 404：Host 半区没有注册代理。确认当前 profile 的 `hgkda-kernel-design` 是 0.5.0，并完整重启 Host；远端模式必须在远端 profile 安装，不能只装在 Windows 本地。
 - 在 Host 上打开 `http://127.0.0.1:3080/hgkda/healthz`：应返回 `{"status":"ok","plugin":"hgkda-kernel-design","python":{"ok":true,...},"mcp":{...},"dashboard":{"running":true,...}}`。404 表示代理未注册；`running:false` 表示 dashboard 未启动（看 `dashboard.error`）；`mcp.state=failed` 时看 `mcp.lastError`。
-- 面板显示 `MCP ... Connection closed`：0.3.1 注册 MCP server 时没有设置 `cwd`，DSH 的 schema 会把它填成空字符串，Node 对空 `cwd` 的 `spawn` 返回 `ENOENT`，最终表现为连接关闭。0.3.2 显式设置 `cwd` 为插件目录；确认安装的是 0.3.2 并完整重启 Host。
+- 面板显示 `MCP ... Connection closed`：0.3.1 注册 MCP server 时没有设置 `cwd`，DSH 的 schema 会把它填成空字符串，Node 对空 `cwd` 的 `spawn` 返回 `ENOENT`，最终表现为连接关闭。0.3.2 起设置 `cwd`；0.3.4 起改用用户主目录，并容忍进程 cwd 失效。确认安装的是 0.5.0 并完整重启 Host。
+- 面板或工具返回 `[Errno 2] No such file or directory`：升级时 pnpm 替换了插件目录，仍在运行的旧 MCP 进程 cwd 随之消失，`Path.cwd()` 抛出 `FileNotFoundError`。0.3.4 已捕获该情况且不再以插件目录为 cwd；升级后完整重启 Host 即可。
 - 面板显示 `python.ok=false`：Host 找不到可用的 Python 3.10+。Windows 优先使用 `py -3`，其次 `python`、`python3`；也可以设置 `HGKDA_PYTHON` 指向 `python.exe` 的绝对路径后重启 Host。`python.error` 会给出实际启动错误。
 - 面板能打开但一直显示“连接失败”或没有数据：常见原因是旧版本只注册了 `/hgkda/` 前缀，导致 `/hgkda/dashboard/api/*` 404。升级到包含当前路由修复的版本并重启 Host。
 - `plugins/events` 的 `ERR_FAILED`、`dsh-market/update` 的 502 通常来自 Remote 隧道或第三方插件市场，不是 HG-KDA；重连 SSH/重启远端 Host 后再看面板。
@@ -298,7 +388,7 @@ omp --plugin-dir ./hgkda/harness-plugin
   "plugins": [
     {
       "name": "hgkda-kernel-design",
-      "version": "0.3.2",
+      "version": "0.5.0",
       "source": "./"
     }
   ]
@@ -317,7 +407,7 @@ omp --plugin-dir ./hgkda/harness-plugin
     "source": "git-subdir",
     "url": "https://github.com/<owner>/Ascend-Optimization.git",
     "path": "hgkda/harness-plugin",
-    "ref": "v0.3.2"
+    "ref": "v0.5.0"
   }
 }
 ```
@@ -336,8 +426,9 @@ omp --plugin-dir ./hgkda/harness-plugin
 - 在隔离 profile 中完成 `marketplace add`、`install`、`uninstall`。
 - `kda_cli.py doctor --pretty` 返回 `ready`。
 - dashboard 能打开并显示流程、轮次与历史。
-- 版本号、tag 和 catalog 条目一致。
+- 版本号、tag 和 catalog 条目一致；`python3 scripts/check_versions.py` 通过。
 - 不在仓库内创建运行目录或设备状态。
+- CI：`.github/workflows/hgkda-plugin.yml` 运行插件测试、hgkda 包测试、JS 语法与版本一致性。
 
 ## 开发与测试
 
