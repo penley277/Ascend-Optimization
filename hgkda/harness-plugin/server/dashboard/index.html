@@ -26,6 +26,7 @@
     </div>
   </div>
   <div class="topbar-right">
+    <span id="last-updated" class="last-updated" title="最近一次成功刷新"></span>
     <span id="connection" class="pill pill-muted" aria-live="polite">连接中</span>
     <button id="refresh" class="button" type="button">刷新</button>
     <button id="open-dash" class="button button-ghost" type="button" title="在新标签页打开">新窗口</button>
@@ -47,7 +48,7 @@
     </button>
     <section class="side-section">
       <div class="side-head">
-        <h2>运行</h2>
+        <h2>运行 <span id="run-count" class="count"></span></h2>
         <label class="search">
           <span class="sr-only">筛选运行</span>
           <input id="run-filter" type="search" placeholder="筛选运行" autocomplete="off">
@@ -57,7 +58,7 @@
     </section>
     <section class="side-section">
       <div class="side-head">
-        <h2>算子</h2>
+        <h2>算子 <span id="operator-count" class="count"></span></h2>
         <label class="search">
           <span class="sr-only">筛选算子</span>
           <input id="operator-filter" type="search" placeholder="筛选算子" autocomplete="off">
@@ -125,7 +126,7 @@
                 <th scope="col">算子</th>
                 <th scope="col">轮次</th>
                 <th scope="col">分数</th>
-                <th scope="col">状态</th>
+                <th scope="col">评测</th>
                 <th scope="col">源码</th>
               </tr>
             </thead>
@@ -151,7 +152,7 @@
         <div id="history-empty" class="empty" hidden>尚无正式评测点。</div>
       </article>
       <article class="card summary-card">
-        <h2>当前状态</h2>
+        <h2 id="summary-title">当前状态</h2>
         <dl id="summary" class="summary"></dl>
         <div id="jobs" class="jobs"></div>
       </article>

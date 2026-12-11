@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "通用算子优化平台：证据绑定诊断、严格优化、正式评测与 DeepSeek harness 集成",
-    "version": "0.7.3",
+    "version": "0.7.4",
     "pluginRoot": "./plugins"
   },
   "plugins": [
@@ -31,7 +31,7 @@
         "hgkda",
         "deepseek"
       ],
-      "version": "0.7.3"
+      "version": "0.7.4"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "hgkda-kernel-design",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "在 DeepSeek harness（omp）中调起 HG-KDA 通用算子优化平台：准备运行、执行显式 hgkda 动作、登记决策/审查、启动无头或多子代理优化循环，并提供流程、证据校验与优化历史前端。",
   "author": {
     "name": "HG-KDA"

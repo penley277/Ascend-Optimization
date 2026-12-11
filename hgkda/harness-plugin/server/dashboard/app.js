@@ -183,6 +183,14 @@
     node.className = "pill " + (klass || "pill-muted");
   }
 
+  function setLastUpdated() {
+    var node = document.getElementById("last-updated");
+    if (!node) return;
+    var now = new Date();
+    node.textContent = "更新 " + fmtClock(now.toISOString());
+    node.title = "最近一次成功刷新：" + fmtTime(now.toISOString());
+  }
+
   // ------------------------------------------------------------ 导航
 
   function updateUrl() {
@@ -205,6 +213,7 @@
         renderSidebar();
       }
       setConnection("已连接", "pill-ok");
+      setLastUpdated();
     }).catch(function (error) {
       setConnection("连接失败", "pill-bad");
       showError(error);
@@ -346,17 +355,9 @@
     header.appendChild(el("div", { class: "title" },
       el("div", { class: "operator", text: "总览" }),
       el("div", { class: "sub" },
-        el("span", { text: "跨算子汇总" }),
         el("span", { text: overview.distribution || "未找到分发根" }),
         el("span", { text: overview.generated_at ? "生成于 " + fmtTime(overview.generated_at) : "" })
       )
-    ));
-    header.appendChild(el("div", { class: "facts" },
-      fact("算子", String(totals.operators || 0)),
-      fact("已接收", String(totals.accepted || 0)),
-      fact("运行", String(totals.runs || 0)),
-      fact("正式点", String(totals.formal_points || 0), "big"),
-      fact("证据未通过", String(totals.unverified_points || 0), totals.unverified_points ? "bad" : "")
     ));
 
     var cards = document.getElementById("overview-cards");
@@ -538,6 +539,8 @@
       var text = (String(run.id) + " " + String(run.operator)).toLowerCase();
       return !runFilter || text.indexOf(runFilter) >= 0;
     });
+    var runCount = document.getElementById("run-count");
+    if (runCount) runCount.textContent = runFilter ? runs.length + " / " + state.runs.length : String(state.runs.length);
     var runList = document.getElementById("run-list");
     clear(runList);
     if (!runs.length) runList.appendChild(el("li", { class: "empty", text: "尚无运行。" }));
@@ -562,6 +565,8 @@
     var operators = state.operators.filter(function (row) {
       return !operatorFilter || String(row.operator).toLowerCase().indexOf(operatorFilter) >= 0;
     });
+    var operatorCount = document.getElementById("operator-count");
+    if (operatorCount) operatorCount.textContent = operatorFilter ? operators.length + " / " + state.operators.length : String(state.operators.length);
     var operatorList = document.getElementById("operator-list");
     clear(operatorList);
     if (!operators.length) operatorList.appendChild(el("li", { class: "empty", text: "尚无算子索引。" }));
@@ -693,8 +698,6 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
         el("span", { text: run.id }),
         el("span", { class: "pill " + statusKlass, text: status.label || status.code }),
         el("span", { text: "阶段：" + (status.stage || "—") }),
-        el("span", { text: "策略：" + (run.policy || "—") }),
-        el("span", { text: "后端：" + (run.backend || "ascend") }),
         summary.unverified_formals
           ? el("span", { class: "pill pill-bad", text: "证据校验失败 " + summary.unverified_formals, title: "这些正式点的声明源码与 candidate.py 字节不一致，不进入最佳/历史包络" })
           : null
@@ -709,8 +712,13 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       fact("证据校验",
         summary.unverified_formals ? summary.unverified_formals + " 未通过"
           : (summary.formals ? "全部通过" : "尚无"),
-        summary.unverified_formals ? "bad" : (summary.formals ? "ok" : "")),
-      run.start_source ? fact("热启动", startSourceLabel(run.start_source), "") : null
+        summary.unverified_formals ? "bad" : (summary.formals ? "ok" : ""))
+    ));
+    box.appendChild(el("div", { class: "actions" },
+      el("button", {
+        class: "button", type: "button", text: "查看当前源码",
+        on: { click: function () { showSource(null, "当前源码"); } }
+      })
     ));
   }
 
@@ -741,39 +749,38 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
 
   function renderSummary() {
     var box = document.getElementById("summary");
+    var title = document.getElementById("summary-title");
     clear(box);
     var jobsBox = document.getElementById("jobs");
     clear(jobsBox);
     if (state.operatorView) {
+      if (title) title.textContent = "算子信息";
       var detail = state.operatorView.detail || {};
       var history = state.operatorView.history || {};
       var operatorPoints = history.points || [];
       var operatorUnverified = operatorPoints.filter(function (point) { return point.evidence_verified === false; }).length;
-      addSummary(box, "交付分数", detail.index && detail.index.cann_score !== null ? fmtScore(detail.index.cann_score) : "—");
+      var operatorBest = history.best || null;
+      addSummary(box, "历史最佳", operatorBest ? fmtScore(operatorBest.score) : "—", operatorBest ? "ok" : "");
       addSummary(box, "历史正式点", String(history.total_points || 0));
       addSummary(box, "未计分尝试", String((history.attempts || []).length));
       addSummary(box, "证据校验", operatorUnverified ? operatorUnverified + " 未通过" : (operatorPoints.length ? "全部通过" : "尚无"),
         operatorUnverified ? "bad" : (operatorPoints.length ? "ok" : ""));
-      addSummary(box, "已登记运行", String((detail.runs || []).length));
-      addSummary(box, "合同正式用例", String((detail.manifest || {}).formal_cases || "—"));
       addSummary(box, "参考类别", (detail.manifest || {}).reference_kind || "—");
       jobsBox.appendChild(el("p", { class: "muted", text: "算子视图来自交付索引；选择具体运行可查看轮次与决策。" }));
       return;
     }
-    if (!state.run) return;
+    if (!state.run) {
+      if (title) title.textContent = "当前状态";
+      return;
+    }
+    if (title) title.textContent = "运行信息";
     var run = state.run.run || {};
     var summary = state.run.summary || {};
-    var status = state.run.status || {};
-    var unverified = summary.unverified_formals || 0;
-    addSummary(box, "状态", (status.label || status.code) + " · " + (status.stage || "—"));
-    addSummary(box, "最佳合格", summary.best ? fmtScore(summary.best.score) : "—", summary.best ? "ok" : "");
     addSummary(box, "已接受最佳", summary.accepted_best ? fmtScore(summary.accepted_best.score) : "—");
-    addSummary(box, "当前源码", shortSha(run.source_sha256));
-    addSummary(box, "证据校验", unverified ? unverified + " 未通过" : (summary.formals ? "全部通过" : "尚无"),
-      unverified ? "bad" : (summary.formals ? "ok" : ""));
-    addSummary(box, "正式用例", String(run.formal_cases || "—"));
+    addSummary(box, "合同用例", String(run.formal_cases || "—"));
     addSummary(box, "阈值", run.threshold === null || run.threshold === undefined ? "—" : fmtScore(run.threshold));
-    addSummary(box, "轮次 / 评测", (summary.rounds || 0) + " / " + (summary.formals || 0));
+    addSummary(box, "策略", run.policy || "—");
+    addSummary(box, "后端", run.backend || "ascend");
     addSummary(box, "创建时间", fmtTime(run.created_at));
     if (run.start_source) addSummary(box, "起点来源", startSourceLabel(run.start_source));
 
@@ -1084,8 +1091,6 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       title.textContent = "算子交付";
       var detail = state.operatorView.detail || {};
       box.appendChild(el("div", { class: "kv" },
-        el("dt", { text: "状态" }), el("dd", { text: (detail.index || {}).status || "—" }),
-        el("dt", { text: "正式用例" }), el("dd", { text: String((detail.manifest || {}).formal_cases || "—") }),
         el("dt", { text: "选中源码" }), el("dd", { class: "mono", text: (detail.source || {}).path || "—" }),
         el("dt", { text: "源码 SHA" }), el("dd", { class: "mono", text: (detail.source || {}).sha256 || "—" })
       ));
@@ -1106,9 +1111,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
         var run = state.run.run || {};
         box.appendChild(el("div", { class: "kv" },
           el("dt", { text: "当前源码" }), el("dd", { class: "mono", text: run.source_sha256 || "—" }),
-          el("dt", { text: "运行目录" }), el("dd", { class: "mono", text: run.directory || "—" }),
-          run.start_source ? el("dt", { text: "起点来源" }) : null,
-          run.start_source ? el("dd", { text: startSourceLabel(run.start_source) }) : null
+          el("dt", { text: "运行目录" }), el("dd", { class: "mono", text: run.directory || "—" })
         ));
         actions.appendChild(el("button", {
           class: "button", type: "button", text: "查看当前源码",

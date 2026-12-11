@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SCHEMA_VERSION = "kda.plugin/v1"
-PLUGIN_VERSION = "0.7.3"
+PLUGIN_VERSION = "0.7.4"
 REQUIRED_ENVIRONMENT = ("container", "device", "device_python", "sdk", "lock", "kgs_server")
 NVIDIA_ENVIRONMENT = ("device", "device_python", "native_harness", "reference_kind")
 NVIDIA_REFERENCE_KINDS = {"native_pytorch", "pytorch"}
