@@ -4,6 +4,7 @@
 
 - **kernel design 入口**：从交付清单准备运行、执行 `hgkda.runtime` 显式动作、登记修改前决策和逐路径审查、提交 KGS 完整评测。
 - **无头循环**：用 `omp -p` 在运行工作区启动子代理，共享同一运行目录和工具。
+- **多子代理 swarm**：按独立 run 并行搜索，或在单个 run 内串行执行 analyst/author/reviewer；每个 run 保留独立候选、trace、审查和正式评测。
 - **前端**：本地只读 dashboard，展示流程阶段、轮次、决策证据、源码 diff、正式评测、事件时间线和优化历史。
 - **历史**：跨运行汇总交付起点、正式评测点、最佳包络与未计分尝试，保留源码与运行身份。
 
@@ -24,6 +25,7 @@ hgkda/harness-plugin/
 │   ├── kda_mcp.py                 MCP 工具与资源
 │   ├── kda_cli.py                 同一动作集的 CLI
 │   ├── kda_core.py                runtime 包装、trace 解析、历史
+│   ├── kda_swarm.py               多子代理计划、角色启动与选择
 │   ├── kda_dashboard.py           本地只读 HTTP 服务
 │   └── dashboard/                 前端（无构建依赖）
 └── tests/                         标准库单元测试
@@ -102,7 +104,13 @@ python3 /path/to/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py \
 | `KDA_HOME` | `~/.local/share/hgkda-kernel-design` | 运行登记、作业、dashboard 状态、插件日志 |
 | `KDA_DASHBOARD_PORT` | `0`（随机） | dashboard 端口；默认只绑定 `127.0.0.1` |
 | `KDA_DASHBOARD_TOKEN` | 随机 | 覆盖 dashboard token；不建议固定 |
-| `KDA_HARNESS_BIN` | `omp` | `kda_launch` 启动的无头 harness |
+| `KDA_HARNESS_KIND` | 自动：插件位于 `.dsh/profiles` 下为 `dsh`，否则 `omp` | 选择无头 harness；可显式设为 `omp` 或 `dsh` |
+| `KDA_HARNESS_BIN` | `omp` | omp 无头 harness 可执行文件；dsh 模式忽略 |
+| `KDA_DSH_NATIVE` | `1` | dsh 默认把角色委派给 Host 原生 `subagent` 工具；设为 `0` 才使用外部 headless |
+| `KDA_DSH_PROFILE` | `headless` | 外部 headless 模式使用的 profile；必须安装同版本插件并启用 MCP manager |
+| `KDA_DSH_BIN` | 自动查找 `~/.dsh-desktop` 或 PATH | dsh 可执行文件 |
+| `KDA_DSH_NODE` / `KDA_DSH_JS` | `~/.dsh-desktop/runtime/bin/node` / dsh 的 `lib/bin.js` | 当 `dsh` 不在 PATH 时显式指定 Node 与 CLI |
+| `DSH_HOME` | `~/.dsh` | dsh profile 与凭据目录 |
 | `KDA_RUNS_ROOT` | `KDA_HOME/runs` | 允许直接引用的额外运行根 |
 | `KDA_ALLOW_ANY_RUN` | 未设置 | 设为 `1` 才允许按任意本地目录打开运行；仅用于受信任环境 |
 
@@ -120,11 +128,103 @@ python3 /path/to/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py \
 | `kda_advance` | 执行 `context`、`pair`、`simulate`、`preflight`、`evaluate` 等单个动作 | 写运行目录 |
 | `kda_record` | `kind=decision` 登记修改前决策；`kind=review` 静态筛查并保存审查 | 写 trace / 审查文件 |
 | `kda_launch` | 用 `omp -p --mode json` 启动后台 kernel design 循环 | 启动作业 |
+| `kda_swarm` | `plan/start/status/advance/select/stop`：多 run 并行或单 run 角色串行 | 启动作业与选择 |
 | `kda_job` | 查询、列出或停止作业，返回日志尾部 | 控制作业 |
 | `kda_history` | 算子优化历史 | 只读 |
 | `kda_dashboard` | 启动、查询、停止或打开 dashboard | 本地服务 |
 
 长动作（模拟器、预检、KGS 评测）使用 MCP `timeout: 3600000`，并各自带子进程超时；超时保留现场，自动重试不在插件内发生。
+
+## Multi-agent swarm
+
+`kda_swarm` adds explicit multi-agent orchestration without weakening evidence identity:
+
+- `parallel_runs` prepares one run per hypothesis and launches one `author` per run.
+- `staged` uses one run and executes `analyst` → `author` → `reviewer` in order; `advance` starts the next role only after the previous job finishes.
+- `max_parallel` limits model jobs; device actions remain serialized by the environment lock.
+- `select` ranks source-bound formal points inside one `reference_kind` and never mixes references.
+
+See [references/swarm.md](skills/kernel-design/references/swarm.md) for plans, role contracts, failure semantics, and CLI examples.
+
+### dsh native subagents (default)
+
+When the plugin runs inside a dsh profile, `kda_swarm(action="start")` prepares the
+runs and returns a `delegation` list. It does **not** launch an external process. The
+dsh Host model calls its built-in `subagent` tool once per entry:
+
+```text
+subagent(name="kda-...", cwd="<run>/workspace", task="<delegation[].task>")
+```
+
+Each child appears in the dsh Subagent panel and inherits the Host's MCP tools and
+`kernel-design` skill. After the completion notices arrive, mark them complete:
+
+```text
+kda_swarm(action="advance", swarm="swarm-...", completed=["<run-id>", "..."])
+```
+
+For `parallel_runs`, one `author` is delegated per run. For `staged`, the first role
+(`analyst`) is delegated; `advance(completed=...)` returns the next role (`author`,
+then `reviewer`). Finally `kda_swarm(action="select", ...)` ranks the source-bound
+formal points. Device actions still serialize through the environment lock.
+
+`KDA_DSH_NATIVE=0` disables native delegation and uses the external headless fallback
+below. Native delegation is the supported dsh path.
+
+### dsh headless fallback
+
+With `KDA_DSH_NATIVE=0`, `kda_launch` and `kda_swarm` start:
+
+```text
+dsh --profile headless --json --approval-policy never -
+```
+
+The role prompt is written to a job file and passed on stdin. Prerequisites:
+
+1. Install the same plugin version into the headless profile:
+   ```sh
+   dsh plugin --profile headless add ~/.dsh/plugins/hgkda-kernel-design-0.6.7.tgz
+   ```
+2. Give the headless profile the MCP manager and credentials, and select the same
+   model route as the desktop Host. Example `~/.dsh/profiles/headless/cordis.patch.yml`:
+   ```yaml
+   - id: credentials
+     disabled: false
+   - id: llm-pi-ai
+     name: "@deepseek-ai/dsh-llm-pi-ai"
+     config:
+       providers:
+         kxyai:
+           displayName: kxyai
+           apiKeyEnv: KXYAI_API_KEY
+           api: anthropic-messages
+           baseURL: https://api.kxyai.top
+           models:
+             - id: deepseek-flash
+               contextWindow: 1000000
+               maxTokens: 384000
+               input: [text, image]
+               reasoningEfforts: {off: null, low: low, high: high, max: max}
+               name: deepseek-flash
+   - id: llm-deepseek
+     name: "@deepseek-ai/dsh-llm-deepseek-api-key"
+     config:
+       baseURL: https://api.kxyai.top
+   - id: agent-default-model
+     name: "@deepseek-ai/dsh-agent-default-model"
+     config:
+       provider: kxyai
+       model: deepseek-flash
+   - insert:
+       - id: mcp-manager
+         name: '@deepseek-ai/dsh-mcp-manager'
+         inject: [credentials]
+   ```
+3. Confirm `kda_doctor` reports `harness: dsh:headless` and the headless plugin
+   version matches the Host plugin version.
+
+dsh has no `--max-time` or `--model` headless flag. The profile model is used; stop
+a long role with `kda_job(action="stop")`.
 
 ## 标准流程
 
@@ -256,8 +356,8 @@ cd Ascend-Optimization
 python3 -m unittest discover -s hgkda/harness-plugin/tests -v
 
 git add hgkda/harness-plugin .omp-plugin .claude-plugin README.md hgkda/README.md
-git commit -m "harness-plugin: release v0.5.0"
-git tag v0.5.0
+git commit -m "harness-plugin: release v0.6.7"
+git tag v0.6.7
 git push origin main --tags
 ```
 
@@ -320,13 +420,13 @@ python3 /opt/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py doctor -
 ```bash
 cd hgkda/harness-plugin
 npm pack --pack-destination ../../dist
-# -> ../../dist/hgkda-kernel-design-0.5.0.tgz
+# -> ../../dist/hgkda-kernel-design-0.6.7.tgz
 ```
 
 本地桌面版：先启动一次 Desktop 初始化 `desktop` profile，完全退出后安装，再重新打开：
 
 ```bash
-dsh plugin --profile desktop add ../../dist/hgkda-kernel-design-0.5.0.tgz
+dsh plugin --profile desktop add ../../dist/hgkda-kernel-design-0.6.7.tgz
 dsh plugin --profile desktop list
 ```
 
@@ -345,7 +445,7 @@ dsh plugin --profile desktop list
 
 1. 插件安装到**远端** profile，而不是 Windows 的 `desktop` profile。连上远端后，插件页操作的就是远端 Host；也可以在远端执行：
    ```bash
-   dsh plugin --profile <远端 profile> add /path/to/hgkda-kernel-design-0.5.0.tgz
+   dsh plugin --profile <远端 profile> add /path/to/hgkda-kernel-design-0.6.7.tgz
    ```
 2. 在**远端**会话中调用 `kda_configure` 保存分发根与环境；也可以在远端启动 dsh 的环境中设置 `HGKDA_DISTRIBUTION`、`HGKDA_ENVIRONMENT`、`HGKDA_PYTHON`（如需要），不是 Windows 环境变量。
 3. Desktop 内置 Remote 插件的“同步”只接受可解析的 npm/Git 依赖；本地 tgz 或 `file:`/`link:` 安装会显示 `local-path dependency; it cannot be resolved on the remote`。要用同步，请把插件发布到 npm 或独立 Git 仓库后再安装；否则直接把 tgz 拷到远端安装。
@@ -355,9 +455,9 @@ MCP server 启动时会自动启动 dashboard。面板会显示当前 MCP 状态
 
 #### 面板 404 / 连接失败 / 左栏不出现
 
-- `dashboard/` 或 `/hgkda/dashboard/` 返回 404：Host 半区没有注册代理。确认当前 profile 的 `hgkda-kernel-design` 是 0.5.0，并完整重启 Host；远端模式必须在远端 profile 安装，不能只装在 Windows 本地。
+- `dashboard/` 或 `/hgkda/dashboard/` 返回 404：Host 半区没有注册代理。确认当前 profile 的 `hgkda-kernel-design` 是 0.6.7，并完整重启 Host；远端模式必须在远端 profile 安装，不能只装在 Windows 本地。
 - 在 Host 上打开 `http://127.0.0.1:3080/hgkda/healthz`：应返回 `{"status":"ok","plugin":"hgkda-kernel-design","python":{"ok":true,...},"mcp":{...},"dashboard":{"running":true,...}}`。404 表示代理未注册；`running:false` 表示 dashboard 未启动（看 `dashboard.error`）；`mcp.state=failed` 时看 `mcp.lastError`。
-- 面板显示 `MCP ... Connection closed`：0.3.1 注册 MCP server 时没有设置 `cwd`，DSH 的 schema 会把它填成空字符串，Node 对空 `cwd` 的 `spawn` 返回 `ENOENT`，最终表现为连接关闭。0.3.2 起设置 `cwd`；0.3.4 起改用用户主目录，并容忍进程 cwd 失效。确认安装的是 0.5.0 并完整重启 Host。
+- 面板显示 `MCP ... Connection closed`：0.3.1 注册 MCP server 时没有设置 `cwd`，DSH 的 schema 会把它填成空字符串，Node 对空 `cwd` 的 `spawn` 返回 `ENOENT`，最终表现为连接关闭。0.3.2 起设置 `cwd`；0.3.4 起改用用户主目录，并容忍进程 cwd 失效。确认安装的是 0.6.7 并完整重启 Host。
 - 面板或工具返回 `[Errno 2] No such file or directory`：升级时 pnpm 替换了插件目录，仍在运行的旧 MCP 进程 cwd 随之消失，`Path.cwd()` 抛出 `FileNotFoundError`。0.3.4 已捕获该情况且不再以插件目录为 cwd；升级后完整重启 Host 即可。
 - 面板显示 `python.ok=false`：Host 找不到可用的 Python 3.10+。Windows 优先使用 `py -3`，其次 `python`、`python3`；也可以设置 `HGKDA_PYTHON` 指向 `python.exe` 的绝对路径后重启 Host。`python.error` 会给出实际启动错误。
 - 面板能打开但一直显示“连接失败”或没有数据：常见原因是旧版本只注册了 `/hgkda/` 前缀，导致 `/hgkda/dashboard/api/*` 404。升级到包含当前路由修复的版本并重启 Host。
@@ -388,7 +488,7 @@ omp --plugin-dir ./hgkda/harness-plugin
   "plugins": [
     {
       "name": "hgkda-kernel-design",
-      "version": "0.5.0",
+      "version": "0.6.7",
       "source": "./"
     }
   ]
@@ -407,7 +507,7 @@ omp --plugin-dir ./hgkda/harness-plugin
     "source": "git-subdir",
     "url": "https://github.com/<owner>/Ascend-Optimization.git",
     "path": "hgkda/harness-plugin",
-    "ref": "v0.5.0"
+    "ref": "v0.6.7"
   }
 }
 ```

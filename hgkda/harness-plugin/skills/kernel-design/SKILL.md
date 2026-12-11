@@ -98,11 +98,12 @@ kda_record(
   review_note="<entry, kernels, fallbacks, host calls, dependencies>",
   method="<round method>",
   all_branches_reviewed=true,
-  dependencies_reviewed=true
+  dependencies_reviewed=true,
+  reviewed_host_bridges=[{"line": 172, "call": "torch._C._cuda_getCurrentRawStream", "reason": "stream handle only; no device computation"}]
 )
 ```
 
-The plugin runs static screening for delivered operators, or skips it when a trusted task sets `gate: "none"`. A static pass is not a path review.
+The plugin runs static screening for delivered operators, or skips it when a trusted task sets `gate: "none"`. A static pass is not a path review. A `bridge_candidate` issue is admitted only by an exact `{line, call, reason}` declaration; prose without line/call does not waive it, and kernel-internal PyTorch calls or forbidden data movement remain rejected.
 
 ### 5. Preflight
 
@@ -133,7 +134,21 @@ A formal score requires a source-bound, complete run. Keep timeouts and failures
 
 ## Headless harness
 
-`kda_launch` starts `omp -p --mode json` in the run workspace with the same run directory, tools, and dashboard. Do not start a second active job for the same run. Headless mode does not bypass decision, review, or evaluation rules; the default approval mode is `yolo`, so only use it in trusted run directories.
+`kda_launch` starts one headless role session in the run workspace with the same run directory, tools, and dashboard. In omp it uses `omp -p --mode json`; in a dsh profile it uses `dsh --profile headless --json --approval-policy never -` with the prompt on stdin. Do not start a second active job for the same run. Headless mode does not bypass decision, review, or evaluation rules; only use it in trusted run directories. dsh uses the headless profile's model and has no `--max-time` flag; stop long roles with `kda_job`.
+
+## Multi-agent swarm
+
+`kda_swarm` parallelizes search, not one run's evidence chain.
+
+- `parallel_runs`: one independent run and one `author` per hypothesis. Each run has its own `candidate.py`, trace, review, and formal directory.
+- `staged`: one run with `analyst` → `author` → `reviewer` role handoffs. Only one role is active at a time; `advance` starts the next one.
+- `max_parallel` limits model jobs, not device concurrency. `pair`, `simulate`, `preflight`, and `evaluate` still take the environment lock.
+- The analyst and reviewer are read-only with respect to `candidate.py`; the reviewer records a review through `kda_record`.
+- `select` ranks only source-bound formal points inside one `reference_kind`. Mixed references are reported separately, never averaged.
+- Never point two runs at the same directory or candidate. A failed role marks that run `attention`; other runs continue.
+- In a dsh Host, `start` returns a `delegation` list instead of launching processes. Call the native `subagent` tool once per entry with `name`, `cwd`, and `task`; then call `advance(completed=[run_id,...])` for the next role and `select`. `KDA_DSH_NATIVE=0` falls back to the external headless launcher.
+
+See `references/swarm.md` for the full plan, start, status, advance, select, and CLI examples.
 
 ## Failures and unknowns
 
@@ -155,6 +170,7 @@ A formal score requires a source-bound, complete run. Keep timeouts and failures
 | `kda_advance` | one context/pair/simulate/preflight/evaluate action |
 | `kda_record` | decision before edit, or path review |
 | `kda_launch` | headless harness loop |
+| `kda_swarm` | plan/start/status/advance/select/stop multi-agent runs |
 | `kda_job` | query or stop a headless job |
 | `kda_history` | cross-run optimization history |
 | `kda_dashboard` | start, query, stop, or open the dashboard |
@@ -171,4 +187,5 @@ records stay missing, and scores remain non-comparable across `reference_kind`.
 
 - `references/task-mode.md`: task schema, result contract, trust and snapshot rules.
 - `references/backends.md`: Ascend/NVIDIA environment, actions, reference semantics, migration.
+- `references/swarm.md`: multi-agent modes, role contracts, selection, and failure handling.
 - The run's `workspace/skills/hgkda/` contains the HG-KDA interface and backend references for delivery runs.

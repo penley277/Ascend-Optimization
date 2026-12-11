@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import kda_core as core  # noqa: E402
 import kda_dashboard as dashboard  # noqa: E402
+import kda_swarm as swarm  # noqa: E402
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "hgkda-kernel-design"
@@ -57,8 +58,8 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "distribution": {"type": "string", "description": "含 hgkda/ 与 operators/ 的分发根"},
-                "environment": {"type": "string", "description": "设备环境 JSON 路径"},
-                "environment_json": {"type": "object", "description": "直接传入设备环境对象"},
+                "environment": {"type": "string", "description": "Device environment JSON path"},
+                "environment_json": {"type": "object", "description": "Inline device environment object"},
                 "runs_root": {"type": "string", "description": "新运行的默认根目录（仓库外）"},
             },
             "additionalProperties": False,
@@ -185,7 +186,20 @@ TOOLS = [
                 "method": {"type": "string", "description": "review：候选方法说明"},
                 "all_branches_reviewed": {"type": "boolean"},
                 "dependencies_reviewed": {"type": "boolean"},
-                "reviewed_host_bridges": {"type": "array", "items": {"type": "object"}},
+                "reviewed_host_bridges": {
+                    "type": "array",
+                    "description": "review: exact bridge admissions; each {line, call, reason} must match one bridge_candidate static issue",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "line": {"type": "integer"},
+                            "call": {"type": "string"},
+                            "reason": {"type": "string"},
+                            "justification": {"type": "string"},
+                            "finding": {"type": "string"},
+                        },
+                    },
+                },
             },
             "required": ["kind"],
             "additionalProperties": False,
@@ -193,7 +207,7 @@ TOOLS = [
     ),
     _tool(
         "kda_launch", "启动无头 DeepSeek harness",
-        "用 omp -p 在运行工作区启动 kernel design 子代理；共享运行目录、dashboard 与插件工具。作业在后台运行。",
+        "在运行工作区启动一个无头 kernel design 子代理（omp -p 或 dsh headless）；共享运行目录、dashboard 与插件工具。作业在后台运行。",
         {
             "type": "object",
             "properties": {
@@ -204,6 +218,60 @@ TOOLS = [
             },
             "additionalProperties": False,
         },
+    ),
+    _tool(
+        "kda_swarm", "Multi-agent orchestration",
+        "Start constrained subagents in parallel runs or in one staged run. Each run owns its candidate and evidence; analyst/author/reviewer stay serial inside a run, and device actions stay serialized by the environment lock. action=plan/start/status/advance/select/stop.",
+        {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["plan", "start", "status", "advance", "select", "stop"],
+                           "default": "status"},
+                "swarm": {"type": "string", "description": "swarm id; required by status/advance/select/stop"},
+                "mode": {"type": "string", "enum": ["parallel_runs", "staged"], "default": "parallel_runs"},
+                "operator": {"type": "string", "description": "Delivered operator; mutually exclusive with task"},
+                "task": {"type": "string", "description": "Task-mode task.json or directory; mutually exclusive with operator"},
+                "trusted": {"type": "boolean", "description": "Confirm the task directory and evaluator are trusted"},
+                "environment": {"type": "string", "description": "Device environment JSON path"},
+                "environment_json": {"type": "object", "description": "Inline device environment object"},
+                "runs": {
+                    "type": "array",
+                    "description": "Prepared runs: {run, hypothesis?}",
+                    "items": {
+                        "type": "object",
+                        "properties": {"run": {"type": "string"}, "hypothesis": {"type": "string"}},
+                        "required": ["run"],
+                        "additionalProperties": False,
+                    },
+                },
+                "hypotheses": {
+                    "type": "array",
+                    "description": "Hypothesis per independent run; string or {id, text}",
+                    "items": {"anyOf": [{"type": "string"}, {"type": "object"}]},
+                },
+                "roles": {
+                    "type": "array",
+                    "description": "Staged role order; parallel_runs allows only author",
+                    "items": {"type": "string", "enum": ["analyst", "author", "reviewer"]},
+                },
+                "max_parallel": {"type": "integer", "minimum": 1, "maximum": 16, "default": 1},
+                "policy": {"type": "string", "enum": ["performance_first", "target_only"],
+                           "default": "performance_first"},
+                "threshold": {"type": "number"},
+                "label": {"type": "string"},
+                "model": {"type": "string"},
+                "max_time": {"type": "string"},
+                "run_directory": {"type": "string", "description": "Parent directory for new runs; each hypothesis gets its own subdirectory"},
+                "completed": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "advance: run ids whose dsh-native subagents have completed",
+                },
+            },
+            "required": ["action"],
+            "additionalProperties": False,
+        },
+        read_only=False,
     ),
     _tool(
         "kda_job", "无头作业",
@@ -268,7 +336,11 @@ def summarize(name: str, result: dict) -> str:
             elif key == "dashboard":
                 lines.append(f"- dashboard: {item.get('url') if item.get('running') else '未运行'}")
             elif key == "harness":
-                lines.append(f"- harness: {item.get('path') or '未找到'}")
+                label = item.get("kind") or "omp"
+                if item.get("profile"):
+                    label += ":" + str(item["profile"])
+                lines.append(f"- harness: {label} · {item.get('path') or '未找到'}"
+                             + (f" · {item.get('error')}" if item.get("error") else ""))
             elif key == "environment":
                 lines.append(f"- 环境文件: {'已找到' if item.get('present') else '未找到'}")
             elif key == "state_home":
@@ -363,6 +435,45 @@ def summarize(name: str, result: dict) -> str:
         job = result.get("job") or {}
         return (f"无头 harness 已启动：{job.get('id')} · pid {job.get('pid')}\n"
                 f"- 日志：{result.get('log')}\n- dashboard：{result.get('dashboard')}")
+    if name == "kda_swarm":
+        if result.get("delegation") is not None:
+            tasks = result.get("delegation") or []
+            lines = [f"dsh-native delegation: {len(tasks)} subagent task(s)"]
+            for task in tasks[:20]:
+                lines.append(f"- subagent {task.get('name')} · {task.get('role')} · {task.get('run_id')} · cwd={task.get('cwd')}")
+            lines.append("Call the dsh subagent tool once per task, then kda_swarm(action=advance, completed=[run_id,...]).")
+            return "\n".join(lines)
+        if result.get("schema") == "kda.swarm-plan/v1":
+            return (f"swarm plan: mode={result.get('mode')} · roles={result.get('roles')} · "
+                    f"runs={len(result.get('runs') or [])} · max_parallel={result.get('max_parallel')}")
+        if result.get("schema") == "kda.swarm-list/v1":
+            rows = result.get("swarms") or []
+            return "\n".join([f"swarms: {len(rows)}"] + [
+                f"- {row.get('id')} · {row.get('mode')} · {row.get('operator')} · {row.get('status')} · runs={row.get('runs')}"
+                for row in rows[:20]
+            ])
+        if result.get("schema") == "kda.swarm-selection/v1":
+            selected = result.get("selected") or {}
+            lines = [f"swarm selection: {result.get('swarm_id')} · complete={result.get('complete')}"]
+            if selected:
+                lines.append(f"- selected: {selected.get('run_id')} · {selected.get('score')} · "
+                             f"{selected.get('decision')} · {core.short_sha(selected.get('source_sha256'))}")
+            for row in (result.get("ranked") or [])[:10]:
+                lines.append(f"- {row.get('run_id')} · {row.get('score')} · accepted={row.get('accepted')} · "
+                             f"full={row.get('full_passed')} · {row.get('reference_kind')}")
+            return "\n".join(lines)
+        record = result.get("swarm") or result
+        rows = result.get("runs") if result.get("schema") == "kda.swarm-status/v1" else record.get("runs") or []
+        lines = [f"swarm {record.get('id')}: {result.get('status') or record.get('status')} · "
+                 f"mode={record.get('mode')} · roles={record.get('roles')} · runs={len(rows)}"]
+        for state in rows[:20]:
+            if "run_id" in state:
+                lines.append(f"- {state.get('run_id')} · {state.get('status')} · job={state.get('current_job')} · "
+                             f"role_index={state.get('role_index')} · {state.get('stage')} · "
+                             f"best={(state.get('best') or {}).get('score')}")
+            else:
+                lines.append(f"- {state.get('run_id')} · role={state.get('current_role') or state.get('role')}")
+        return "\n".join(lines)
     if name == "kda_job":
         if "jobs" in result:
             jobs = result.get("jobs") or []
@@ -492,6 +603,8 @@ def call_tool(name: str, args: dict) -> dict:
             model=args.get("model"),
             max_time=args.get("max_time"),
         )
+    if name == "kda_swarm":
+        return swarm.dispatch(args)
     if name == "kda_job":
         return core.job_action(
             action=args.get("action", "status"),

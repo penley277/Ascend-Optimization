@@ -55,8 +55,9 @@ def main():
     if config.get('context_kind')=='operator_transfer' and source!=workspace.resolve()/'candidate.py':
         report(dict(status='source_rejected',reason='Only workspace/candidate.py operator implementations are accepted; starter, test, and probe scripts are not executed'));return
     text=source.read_bytes().decode('utf8');inspection=inspect_text(text)
-    if inspection['issues']:
-        report(dict(status='static_rejected',issues=inspection['issues']));return
+    blocking=[issue for issue in inspection['issues'] if issue.get('kind')!='bridge_candidate']
+    if blocking:
+        report(dict(status='static_rejected',issues=blocking));return
     # This experiment rejects binary or dynamic external execution dependencies without supplied source.
     import ast
     for node in ast.walk(ast.parse(text)):
@@ -69,15 +70,21 @@ def main():
         if isinstance(node,ast.Attribute) and isinstance(node.value,ast.Name) and node.value.id=='os':
             assert node.attr in {'environ','getenv'},'os may only read environment-mode metadata'
     digest=sha(source);attempt=run/'attempts'/digest
-    if config.get('require_preflight_review'):
+    review=run/'source-reviews'/(digest+'.json')
+    if inspection.get('bridge_candidates') or config.get('require_preflight_review'):
         from hgkda.gate import admit
-        review=run/'source-reviews'/(digest+'.json')
         if not review.exists():
-            pending=dict(status='awaiting_source_review',source_sha256=digest,source=str(source),
-                reason='Await external read-only execution-path and address-boundary review before device actions; preserve current candidate and return')
-            (workspace/'latest-preflight.json').write_text(json.dumps(pending,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
-            report(pending);return
-        admit(text,read(review))
+            if config.get('require_preflight_review'):
+                pending=dict(status='awaiting_source_review',source_sha256=digest,source=str(source),
+                    reason='Await external read-only execution-path and address-boundary review before device actions; preserve current candidate and return')
+                (workspace/'latest-preflight.json').write_text(json.dumps(pending,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
+                report(pending);return
+            report(dict(status='static_rejected',issues=inspection.get('bridge_candidates') or [],
+                        reason='Bridge calls require reviewed_host_bridges; record a source review before preflight'));return
+        try:
+            admit(text,read(review))
+        except ValueError as error:
+            report(dict(status='static_rejected',issues=inspection['issues'],reason=str(error)));return
     if (attempt/'preflight.json').exists():
         previous=read(attempt/'preflight.json')
         (workspace/'latest-preflight.json').write_text(json.dumps(previous,ensure_ascii=False,indent=2)+'\n',encoding='utf8')

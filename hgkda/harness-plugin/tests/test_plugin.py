@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -21,6 +22,7 @@ sys.path.insert(0, str(SERVER))
 import kda_core as core  # noqa: E402
 import kda_dashboard as dashboard  # noqa: E402
 import kda_mcp as mcp  # noqa: E402
+import kda_swarm as swarm  # noqa: E402
 
 
 def digest(text: str) -> str:
@@ -279,6 +281,40 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(history["best"]["score"], 0.9)
         self.assertEqual(history["points"][0]["source_sha256"], self.data["candidate_sha"])
 
+    def test_legacy_decisions_and_formals_become_rounds(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            decisions = run / "trace/decisions"
+            decisions.mkdir(parents=True)
+            source_sha = "a" * 64
+            write(decisions / "d1.json", {
+                "round_id": "legacy-round",
+                "recorded_at": "2026-12-09T04:00:00+00:00",
+                "input_source": {"sha256": source_sha},
+                "hypothesis": "legacy hypothesis",
+                "change": "legacy change",
+                "expected": "legacy expected",
+                "validation": "legacy validation",
+                "evidence": [],
+            })
+            formal = run / ("formal-" + source_sha[:12])
+            formal.mkdir()
+            write(formal / "performance-feedback.json", {
+                "result": {"geo_mean": 0.75, "decision": "continue_optimization",
+                           "accepted": False, "threshold": 0.8, "selected_cases": []},
+            })
+            write(formal / "audit-final.json", {
+                "rows": [{"source_sha256": source_sha, "full_passed": True, "formal_cases": 1}],
+            })
+            rounds = core._round_records(run, core._load_formals(run), core._load_decisions(run))
+            self.assertEqual(len(rounds), 1)
+            self.assertEqual(rounds[0]["source_kind"], "decision")
+            self.assertEqual(rounds[0]["status"], "evaluated")
+            self.assertEqual(rounds[0]["formal"]["score"], 0.75)
+            self.assertEqual(rounds[0]["method"], "legacy change")
+            self.assertFalse(rounds[0]["diff_available"])
+            self.assertTrue(rounds[0]["retained"])
+
     def test_diff_and_source(self):
         diff = core.round_diff("demo-run", "attempt-001")
         self.assertIn("+    return A + 1", diff["diff"])
@@ -311,6 +347,213 @@ class PluginTests(unittest.TestCase):
             "params": {"uri": "kda://skill/task-mode"},
         })
         self.assertIn("trusted=True", reference["result"]["contents"][0]["text"])
+
+    def _fake_harness(self) -> Path:
+        path = self.root / "fake-omp"
+        path.write_text(
+            "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$KDA_HOME/fake-omp.args\"\nexit 0\n",
+            encoding="utf8",
+        )
+        path.chmod(0o755)
+        previous = os.environ.get("KDA_HARNESS_BIN")
+        os.environ["KDA_HARNESS_BIN"] = str(path)
+
+        def restore():
+            if previous is None:
+                os.environ.pop("KDA_HARNESS_BIN", None)
+            else:
+                os.environ["KDA_HARNESS_BIN"] = previous
+
+        self.addCleanup(restore)
+        return path
+
+    def _wait_swarm(self, swarm_id: str, predicate, timeout: float = 10):
+        deadline = time.time() + timeout
+        state = None
+        while time.time() < deadline:
+            state = swarm.status(swarm_id)
+            if predicate(state):
+                return state
+            time.sleep(0.05)
+        self.fail("swarm did not reach the expected state: " + json.dumps(state, ensure_ascii=False)[-2000:])
+
+    def test_swarm_plan_and_tool_registration(self):
+        blueprint = swarm.plan(operator="demo", hypotheses=["a", "b"], max_parallel=2)
+        self.assertEqual([item["hypothesis"]["id"] for item in blueprint["runs"]], ["h1", "h2"])
+        self.assertEqual(blueprint["roles"], ["author"])
+        with self.assertRaises(core.KdaError):
+            swarm.plan(mode="parallel_runs", operator="demo", roles=["analyst", "author"])
+        with self.assertRaises(core.KdaError):
+            swarm.plan(mode="staged", operator="demo", hypotheses=["a", "b"])
+        tools = mcp.handle({"jsonrpc": "2.0", "id": 30, "method": "tools/list", "params": {}})
+        self.assertIn("kda_swarm", {tool["name"] for tool in tools["result"]["tools"]})
+        planned = mcp.call_tool("kda_swarm", {"action": "plan", "operator": "demo", "hypotheses": ["a"]})
+        self.assertEqual(planned["schema"], "kda.swarm-plan/v1")
+
+    def test_swarm_parallel_author_and_selection(self):
+        self._fake_harness()
+        started = swarm.start(mode="parallel_runs",
+                              runs=[{"run": "demo-run", "hypothesis": "h1"}],
+                              max_parallel=1)
+        swarm_id = started["swarm"]["id"]
+        self.addCleanup(lambda: swarm.stop(swarm_id))
+        self.assertIsNotNone(started["swarm"]["runs"][0]["current_job"])
+        state = self._wait_swarm(swarm_id, lambda value: value["runs"][0]["status"] == "done")
+        self.assertEqual(state["runs"][0]["roles"], ["author"])
+        selection = swarm.select(swarm_id)
+        self.assertEqual(selection["selected"]["run_id"], "demo-run")
+        self.assertEqual(selection["selected"]["score"], 0.9)
+
+    def test_swarm_staged_roles_advance(self):
+        self._fake_harness()
+        started = swarm.start(mode="staged",
+                              runs=[{"run": "demo-run", "hypothesis": "h1"}],
+                              roles=["analyst", "author"], max_parallel=1)
+        swarm_id = started["swarm"]["id"]
+        self.addCleanup(lambda: swarm.stop(swarm_id))
+        first = self._wait_swarm(swarm_id, lambda value: value["runs"][0]["role_index"] >= 1)
+        self.assertEqual(first["runs"][0]["roles"], ["analyst"])
+        advanced = swarm.advance(swarm_id)
+        self.assertEqual(advanced["swarm"]["runs"][0]["role_index"], 1)
+        self.assertIsNotNone(advanced["swarm"]["runs"][0]["current_job"])
+        final = self._wait_swarm(swarm_id, lambda value: value["runs"][0]["status"] == "done")
+        self.assertEqual(final["runs"][0]["roles"], ["analyst", "author"])
+
+    def test_swarm_native_dsh_delegation(self):
+        saved = {key: os.environ.get(key) for key in
+                 ("KDA_HARNESS_KIND", "KDA_PLUGIN_ROOT", "KDA_DSH_NATIVE")}
+        os.environ["KDA_HARNESS_KIND"] = "dsh"
+        os.environ["KDA_PLUGIN_ROOT"] = str(self.root / ".dsh/profiles/remote/node_modules/hgkda-kernel-design")
+        os.environ["KDA_DSH_NATIVE"] = "1"
+        try:
+            started = swarm.start(mode="staged",
+                                  runs=[{"run": "demo-run", "hypothesis": "native"}],
+                                  roles=["analyst", "author"], max_parallel=1)
+            swarm_id = started["swarm"]["id"]
+            self.addCleanup(lambda: swarm.stop(swarm_id))
+            self.assertTrue(started["swarm"]["native"])
+            self.assertEqual(len(started["delegation"]), 1)
+            task = started["delegation"][0]
+            self.assertEqual(task["tool"], "subagent")
+            self.assertEqual(task["role"], "analyst")
+            self.assertEqual(task["cwd"], str(Path(self.data["run"]) / "workspace"))
+            self.assertIn('run="demo-run"', task["task"])
+            state = swarm.status(swarm_id)
+            self.assertEqual(state["runs"][0]["status"], "delegated")
+            next_step = swarm.advance(swarm_id, completed=[task["name"]])
+            self.assertEqual(len(next_step["delegation"]), 1)
+            self.assertEqual(next_step["delegation"][0]["role"], "author")
+            final = swarm.advance(swarm_id, completed=["demo-run"])
+            self.assertEqual(final["delegation"], [])
+            self.assertEqual(final["swarm"]["runs"][0]["status"], "done")
+            selection = swarm.select(swarm_id)
+            self.assertEqual(selection["selected"]["run_id"], "demo-run")
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+    def test_swarm_native_respects_max_parallel(self):
+        saved = {key: os.environ.get(key) for key in ("KDA_HARNESS_KIND", "KDA_PLUGIN_ROOT", "KDA_DSH_NATIVE")}
+        os.environ["KDA_HARNESS_KIND"] = "dsh"
+        os.environ["KDA_PLUGIN_ROOT"] = str(self.root / ".dsh/profiles/remote/node_modules/hgkda-kernel-design")
+        os.environ["KDA_DSH_NATIVE"] = "1"
+        try:
+            record = {
+                "id": "swarm-limit", "roles": ["author"], "max_parallel": 1,
+                "runs": [
+                    {"run_id": "demo-run", "run_directory": str(self.data["run"]),
+                     "hypothesis": {"id": "h1", "text": "a"}, "role_index": 0,
+                     "completed_roles": [], "status": "pending", "current_role": None},
+                    {"run_id": "demo-run", "run_directory": str(self.data["run"]),
+                     "hypothesis": {"id": "h2", "text": "b"}, "role_index": 0,
+                     "completed_roles": [], "status": "pending", "current_role": None},
+                ],
+            }
+            first = swarm._native_delegation(record)
+            self.assertEqual(len(first), 1)
+            self.assertEqual([state["status"] for state in record["runs"]], ["delegated", "pending"])
+            second = swarm._native_delegation(record, completed=[first[0]["name"]])
+            self.assertEqual(len(second), 1)
+            self.assertEqual([state["status"] for state in record["runs"]], ["done", "delegated"])
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+    def test_dsh_harness_uses_headless_profile_and_stdin(self):
+        saved = {key: os.environ.get(key) for key in
+                 ("KDA_HOME", "KDA_PLUGIN_ROOT", "KDA_HARNESS_KIND", "KDA_DSH_PROFILE",
+                  "KDA_DSH_BIN", "DSH_HOME")}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            profile = root / "profiles/headless"
+            package = profile / "node_modules/hgkda-kernel-design/package.json"
+            write(package, {"name": "hgkda-kernel-design", "version": core.PLUGIN_VERSION})
+            (profile / "cordis.patch.yml").write_text(
+                "- insert:\n    - id: mcp-manager\n      name: '@deepseek-ai/dsh-mcp-manager'\n",
+                encoding="utf8")
+            fake = root / "fake-dsh"
+            fake.write_text("#!/bin/sh\ncat > \"$KDA_HOME/dsh-stdin.txt\"\nexit 0\n", encoding="utf8")
+            fake.chmod(0o755)
+            run = root / "run"
+            (run / "workspace").mkdir(parents=True)
+            os.environ.update({
+                "KDA_HOME": str(root / "state"),
+                "KDA_PLUGIN_ROOT": str(root / ".dsh/profiles/remote/node_modules/hgkda-kernel-design"),
+                "KDA_HARNESS_KIND": "dsh",
+                "KDA_DSH_PROFILE": "headless",
+                "KDA_DSH_BIN": str(fake),
+                "DSH_HOME": str(root),
+            })
+            try:
+                result = core.spawn_harness(
+                    entry={"id": "dsh-test", "operator": "demo", "run_directory": str(run)},
+                    prompt="hello dsh prompt", role="author",
+                )
+                job = result["job"]
+                self.assertEqual(job["harness_kind"], "dsh")
+                self.assertEqual(job["profile"], "headless")
+                self.assertEqual(job["command"][0], str(fake))
+                self.assertIn("--profile", job["command"])
+                self.assertIn("headless", job["command"])
+                self.assertEqual(job["command"][-1], "-")
+                deadline = time.time() + 10
+                refreshed = None
+                while time.time() < deadline:
+                    refreshed = next((row for row in core.refresh_jobs() if row["id"] == job["id"]), None)
+                    if refreshed and refreshed.get("status") not in {"starting", "running"}:
+                        break
+                    time.sleep(0.05)
+                self.assertEqual(refreshed["status"], "finished")
+                self.assertEqual((root / "state/dsh-stdin.txt").read_text(encoding="utf8"),
+                                 "hello dsh prompt")
+            finally:
+                for key, value in saved.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
+
+    def test_job_registry_reserves_one_active_job(self):
+        run_id = "reserve-test-run"
+        job = {
+            "id": "reserve-job-1", "run_id": run_id, "status": "starting", "pid": None,
+            "exit_file": str(self.root / "missing.exit"),
+        }
+        core.reserve_job(job)
+        try:
+            with self.assertRaises(core.KdaError):
+                core.reserve_job(dict(job, id="reserve-job-2"))
+            self.assertEqual(core.active_job(run_id)["id"], "reserve-job-1")
+        finally:
+            job["status"] = "finished"
+            core.update_job(job)
+        self.assertIsNone(core.active_job(run_id))
 
     def test_status_without_runs_returns_guidance(self):
         old_home = os.environ.get("KDA_HOME")

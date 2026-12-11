@@ -112,8 +112,12 @@ revalidates evidence and retrieves scoped whole records without truncating indiv
 entries. These are deterministic rules, not automatically learned successful methods.
 
 `gate --source <candidate.py>` screens known paths; `--review` binds an existing review.
-Formal evaluation also needs a frozen request/review and fresh output directory. See
-[backends](../../../docs/backends.md).
+Host/runtime bridge calls are reported as `bridge_candidate`. A review admits one only
+with an exact `reviewed_host_bridges` entry: `{"line": <int>, "call": "<canonical name>",
+"reason": "<why it performs no target device computation>"}`. A missing line, call, or
+reason, a kernel-internal PyTorch call, or forbidden host computation/data movement
+still rejects admission. Formal evaluation also needs a frozen request/review and fresh
+output directory. See [backends](../../../docs/backends.md).
 
 ## Feedback and runtime
 

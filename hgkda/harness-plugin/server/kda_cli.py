@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import kda_core as core  # noqa: E402
 import kda_dashboard as dashboard  # noqa: E402
+import kda_swarm as swarm  # noqa: E402
 
 
 def emit(value, pretty: bool) -> int:
@@ -90,6 +91,28 @@ def parser() -> argparse.ArgumentParser:
     launch.add_argument("--extra-prompt")
     launch.add_argument("--model")
     launch.add_argument("--max-time")
+
+    swarm = commands.add_parser("swarm", help="Plan or run multiple sub-agents")
+    swarm.add_argument("--action", choices=["plan", "start", "status", "advance", "select", "stop"],
+                       default="status")
+    swarm.add_argument("--swarm")
+    swarm.add_argument("--mode", choices=["parallel_runs", "staged"], default="parallel_runs")
+    swarm.add_argument("--operator")
+    swarm.add_argument("--task")
+    swarm.add_argument("--trusted", action="store_true")
+    swarm.add_argument("--environment")
+    swarm.add_argument("--environment-json")
+    swarm.add_argument("--runs", help="JSON array or file: [{run, hypothesis}]")
+    swarm.add_argument("--hypotheses", help="JSON array or file: strings or {id, text}")
+    swarm.add_argument("--roles", help="Comma-separated analyst,author,reviewer")
+    swarm.add_argument("--max-parallel", type=int, default=1)
+    swarm.add_argument("--policy", choices=["performance_first", "target_only"], default="performance_first")
+    swarm.add_argument("--threshold", type=float)
+    swarm.add_argument("--label")
+    swarm.add_argument("--model")
+    swarm.add_argument("--max-time")
+    swarm.add_argument("--run-directory")
+    swarm.add_argument("--completed", help="JSON array of completed native run ids")
 
     job = commands.add_parser("job", help="查询或停止无头作业")
     job.add_argument("--run")
@@ -203,6 +226,29 @@ def main(argv=None) -> int:
                 model=args.model,
                 max_time=args.max_time,
             ), args.pretty)
+        if args.command == "swarm":
+            return emit(swarm.dispatch({
+                "action": args.action,
+                "swarm": args.swarm,
+                "mode": args.mode,
+                "operator": args.operator,
+                "task": args.task,
+                "trusted": args.trusted,
+                "environment": args.environment,
+                "environment_json": (read_json_argument(args.environment_json)
+                                     if args.environment_json else None),
+                "runs": read_json_argument(args.runs) if args.runs else None,
+                "hypotheses": read_json_argument(args.hypotheses) if args.hypotheses else None,
+                "roles": [item.strip() for item in args.roles.split(",") if item.strip()] if args.roles else None,
+                "max_parallel": args.max_parallel,
+                "policy": args.policy,
+                "threshold": args.threshold,
+                "label": args.label,
+                "model": args.model,
+                "max_time": args.max_time,
+                "run_directory": args.run_directory,
+                "completed": read_json_argument(args.completed) if args.completed else None,
+            }), args.pretty)
         if args.command == "job":
             return emit(core.job_action(action=args.action, job_id=args.job, run_reference=args.run), args.pretty)
         if args.command == "history":

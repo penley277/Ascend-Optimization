@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SCHEMA_VERSION = "kda.plugin/v1"
-PLUGIN_VERSION = "0.5.0"
+PLUGIN_VERSION = "0.6.7"
 REQUIRED_ENVIRONMENT = ("container", "device", "device_python", "sdk", "lock", "kgs_server")
 NVIDIA_ENVIRONMENT = ("device", "device_python", "native_harness", "reference_kind")
 NVIDIA_REFERENCE_KINDS = {"native_pytorch", "pytorch"}
@@ -1588,7 +1588,7 @@ def record_review(
     source_sha256: str | None = None,
     distribution: Path | None = None,
 ) -> dict:
-    """登记逐路径只读审查；必须先通过 hgkda 静态筛查。"""
+    """登记逐路径只读审查；静态问题只能由精确的 reviewed_host_bridges 声明放行。"""
     entry = resolve_run(run_reference)
     run = Path(entry["run_directory"]).resolve()
     config = read_json(run / "config.json", default={}) or {}
@@ -1605,19 +1605,6 @@ def record_review(
         raise KdaError("reviewer 与 review_note 必须描述实际审查人与范围")
     if not all_branches_reviewed or not dependencies_reviewed:
         raise KdaError("必须完成全部调用路径与依赖审查；不能以静态筛查替代")
-    if strict:
-        gate_argv = [hgkda_python(), "-X", "utf8", "-m", "hgkda", "gate", "--source", source]
-        gate = execute(gate_argv, distribution=distribution, cwd=run, timeout=60)
-        envelope = gate.get("parsed") if isinstance(gate.get("parsed"), dict) else None
-        inspection = (envelope or {}).get("result") if isinstance(envelope, dict) else None
-        if gate["returncode"] != 0 or not inspection:
-            raise KdaError("静态筛查失败：" + shell_tail(gate.get("stderr") or gate.get("stdout") or "无输出"))
-        if not inspection.get("static_passed"):
-            raise KdaError("静态筛查存在待处理风险：" + json.dumps(inspection.get("issues"), ensure_ascii=False))
-    else:
-        # 通用任务可能使用非 Triton 语言或多文件依赖；静态筛查由任务自己的评测器负责。
-        inspection = {"static_passed": True, "skipped": True, "reason": "task gate=none",
-                      "triton_kernels": None, "issues": []}
     document = {
         "operator": entry.get("operator") or config.get("operator"),
         "source": str(source),
@@ -1634,8 +1621,32 @@ def record_review(
         "origin": str(source),
         "origin_sha256": digest,
         "reviewed_host_bridges": reviewed_host_bridges or [],
-        "static_inspection": inspection,
+        "static_inspection": None,
     }
+    if strict:
+        # Admission must see the bridge declarations in the review itself.
+        # Write a temporary payload outside source-reviews, run gate --review,
+        # and persist only after every static risk is explicitly covered.
+        pending = run / "kda" / ("pending-review-" + digest[:12] + ".json")
+        write_json(pending, document, mode=0o600)
+        try:
+            gate_argv = [hgkda_python(), "-X", "utf8", "-m", "hgkda", "gate",
+                         "--source", str(source), "--review", str(pending)]
+            gate = execute(gate_argv, distribution=distribution, cwd=run, timeout=60)
+        finally:
+            pending.unlink(missing_ok=True)
+        envelope = gate.get("parsed") if isinstance(gate.get("parsed"), dict) else None
+        inspection = (envelope or {}).get("result") if isinstance(envelope, dict) else None
+        if gate["returncode"] != 0 or not inspection:
+            raise KdaError("静态筛查/桥接审查失败：" + shell_tail(gate.get("stderr") or gate.get("stdout") or "无输出"))
+        if inspection.get("admission") != "review_bound":
+            raise KdaError("静态筛查未通过：" + json.dumps(inspection, ensure_ascii=False))
+        document["static_inspection"] = inspection
+    else:
+        # 通用任务可能使用非 Triton 语言或多文件依赖；静态筛查由任务自己的评测器负责。
+        inspection = {"static_passed": True, "skipped": True, "reason": "task gate=none",
+                      "triton_kernels": None, "issues": []}
+        document["static_inspection"] = inspection
     target = run / "source-reviews" / (digest + ".json")
     write_json(target, document, mode=0o644)
     return {
@@ -1644,6 +1655,9 @@ def record_review(
         "path": str(target),
         "static_inspection": {
             "static_passed": inspection.get("static_passed"),
+            "admission": inspection.get("admission"),
+            "accepted_bridges": inspection.get("accepted_bridges") or [],
+            "unresolved_issues": inspection.get("unresolved_issues") or [],
             "triton_kernels": inspection.get("triton_kernels"),
             "issues": inspection.get("issues"),
         },
@@ -1658,13 +1672,66 @@ def jobs_path() -> Path:
     return state_home() / "jobs.json"
 
 
+_HARNESS_PROCESSES: list[subprocess.Popen] = []
+
+
+def _locked_jobs_update(mutator):
+    """Serialize read-modify-write updates so parallel agents cannot drop jobs."""
+    path = jobs_path()
+    lock = state_home() / "jobs.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with lock.open("a+") as handle:
+        try:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        except (ImportError, OSError):
+            pass
+        value = read_json(path, default={}) or {}
+        rows = [row for row in (value.get("jobs") or []) if isinstance(row, dict)]
+        result = mutator(rows)
+        write_json(path, {"schema": "kda.jobs/v1", "jobs": rows[-200:]})
+        return result
+
+
 def load_jobs() -> list[dict]:
     value = read_json(jobs_path(), default={}) or {}
     return [row for row in (value.get("jobs") or []) if isinstance(row, dict)]
 
 
 def save_jobs(rows: list[dict]) -> None:
-    write_json(jobs_path(), {"schema": "kda.jobs/v1", "jobs": rows[-200:]})
+    def replace(current: list[dict]) -> None:
+        current[:] = list(rows[-200:])
+    _locked_jobs_update(replace)
+
+
+def append_job(job: dict) -> dict:
+    def append(current: list[dict]) -> dict:
+        current.append(job)
+        return job
+    return _locked_jobs_update(append)
+
+
+def update_job(job: dict) -> dict:
+    def update(current: list[dict]) -> dict:
+        for index, row in enumerate(current):
+            if row.get("id") == job.get("id"):
+                current[index] = job
+                break
+        else:
+            current.append(job)
+        return job
+    return _locked_jobs_update(update)
+
+
+def reserve_job(job: dict) -> dict:
+    """Atomically reject a second active job for one run, then reserve the slot."""
+    def reserve(current: list[dict]) -> dict:
+        for row in current:
+            if row.get("run_id") == job.get("run_id") and _job_running(row):
+                raise KdaError(f"该运行已有无头作业在运行：{row.get('id')}；先查询 kda_job 或停止")
+        current.append(job)
+        return job
+    return _locked_jobs_update(reserve)
 
 
 def reap_child(pid: int | None) -> None:
@@ -1705,13 +1772,33 @@ def pid_alive(pid: int | None) -> bool:
         return False
 
 
+def _job_running(job: dict) -> bool:
+    if job.get("status") not in {"running", "starting"}:
+        return False
+    if job.get("status") == "starting" and not job.get("pid"):
+        return True
+    return pid_alive(job.get("pid")) and not Path(job.get("exit_file", "")).exists()
+
+
 def active_job(run_id: str) -> dict | None:
     for job in load_jobs():
         if job.get("run_id") != run_id:
             continue
-        if job.get("status") == "running" and pid_alive(job.get("pid")) and not Path(job.get("exit_file", "")).exists():
+        if _job_running(job):
             return job
     return None
+
+
+def refresh_jobs() -> list[dict]:
+    for process in list(_HARNESS_PROCESSES):
+        if process.poll() is not None:
+            _HARNESS_PROCESSES.remove(process)
+
+    def refresh(current: list[dict]) -> None:
+        for row in current:
+            refresh_job(row)
+    _locked_jobs_update(refresh)
+    return load_jobs()
 
 
 def launch_prompt(entry: dict, run: Path, extra: str | None) -> str:
@@ -1721,6 +1808,7 @@ def launch_prompt(entry: dict, run: Path, extra: str | None) -> str:
 算子：{operator}
 工作区：{run / 'workspace'}
 
+运行 id：{entry.get('id')}。所有 kda_* 工具调用都必须显式传 run="{entry.get('id')}"，不要依赖 KDA_RUN 或“最近运行”。
 开始前读取 skill://kernel-design；若 skill 未加载，直接读取 {find_plugin_root() / 'skills/kernel-design/SKILL.md'}。
 按其中流程使用 mcp__hgkda__kda_* 工具；若工具不可用，使用
 "{sys.executable or ('python' if os.name == 'nt' else 'python3')}" {find_plugin_root() / 'server/kda_cli.py'} <action> --run {entry.get('id')}。
@@ -1743,6 +1831,230 @@ kda_advance（context/pair/simulate/preflight/evaluate）和 kda_history（历�
     return prompt
 
 
+def harness_kind(plugin_root: Path | None = None) -> str:
+    """Select the external agent launcher for this plugin host."""
+    explicit = (os.environ.get("KDA_HARNESS_KIND") or "").strip().lower()
+    if explicit in {"omp", "dsh"}:
+        return explicit
+    if os.environ.get("KDA_DSH_BIN"):
+        return "dsh"
+    root = str(plugin_root or find_plugin_root()).replace("\\", "/")
+    if "/.dsh/" in root or "/dsh-desktop/" in root:
+        return "dsh"
+    return "omp"
+
+
+def dsh_profile() -> str:
+    return (os.environ.get("KDA_DSH_PROFILE") or "headless").strip() or "headless"
+
+
+def dsh_home() -> Path:
+    return Path(os.environ.get("DSH_HOME") or (Path.home() / ".dsh")).expanduser()
+
+
+def dsh_profile_root(profile: str | None = None) -> Path:
+    return dsh_home() / "profiles" / (profile or dsh_profile())
+
+
+def dsh_launch_prefix() -> list[str]:
+    explicit = os.environ.get("KDA_DSH_BIN")
+    if explicit:
+        candidate = Path(explicit).expanduser()
+        binary = str(candidate) if candidate.is_file() else shutil.which(explicit)
+        if not binary:
+            raise KdaError("KDA_DSH_BIN does not point to an executable: " + explicit)
+        return [binary]
+    node = Path(os.environ.get("KDA_DSH_NODE") or (Path.home() / ".dsh-desktop/runtime/bin/node")).expanduser()
+    script = Path(os.environ.get("KDA_DSH_JS") or (
+        Path.home() / ".dsh-desktop/dependencies/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+    )).expanduser()
+    if node.is_file() and script.is_file():
+        return [str(node), str(script)]
+    binary = shutil.which("dsh")
+    if binary:
+        return [binary]
+    raise KdaError("dsh executable not found; set KDA_DSH_BIN or KDA_DSH_NODE/KDA_DSH_JS")
+
+
+def dsh_plugin_root(profile: str | None = None) -> Path:
+    return dsh_profile_root(profile) / "node_modules" / "hgkda-kernel-design"
+
+
+def _check_dsh_profile(profile: str) -> Path:
+    root = dsh_profile_root(profile)
+    package = root / "node_modules" / "hgkda-kernel-design" / "package.json"
+    if not package.is_file():
+        raise KdaError(
+            f"dsh profile {profile!r} does not contain hgkda-kernel-design; install it with: "
+            f"dsh plugin --profile {profile} add {Path.home() / '.dsh/plugins' / ('hgkda-kernel-design-' + PLUGIN_VERSION + '.tgz')}"
+        )
+    installed = str((read_json(package, default={}) or {}).get("version") or "")
+    if installed and installed != PLUGIN_VERSION:
+        raise KdaError(
+            f"dsh profile {profile!r} has hgkda-kernel-design {installed}, expected {PLUGIN_VERSION}; "
+            f"reinstall the matching tarball"
+        )
+    profile_package = read_json(root / "package.json", default={}) or {}
+    bundles = ((profile_package.get("dsh") or {}).get("profile") or {}).get("bundles") or []
+    patch = root / "cordis.patch.yml"
+    patch_text = patch.read_text(encoding="utf8", errors="replace") if patch.is_file() else ""
+    if "dsh-web-app" not in bundles and "mcp-manager" not in patch_text:
+        raise KdaError(
+            f"dsh profile {profile!r} has no MCP manager; add the headless MCP/credential rows to "
+            f"{patch} (credentials disabled:false + insert @deepseek-ai/dsh-mcp-manager inject:[credentials])"
+        )
+    return root / "node_modules" / "hgkda-kernel-design"
+
+
+def spawn_harness(
+    *,
+    entry: dict,
+    prompt: str,
+    role: str = "author",
+    swarm_id: str | None = None,
+    hypothesis: dict | None = None,
+    model: str | None = None,
+    max_time: str | None = None,
+    approval_mode: str = "yolo",
+) -> dict:
+    """Launch one detached harness session for a prepared run.
+
+    The job slot is reserved atomically before the process starts, so two
+    parallel agents cannot both claim the same run.
+    """
+    run = Path(entry["run_directory"]).resolve()
+    plugin_root = find_plugin_root()
+    kind = harness_kind(plugin_root)
+    job_id = f"job-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}"
+    job_dir = run / "kda/jobs"
+    job_dir.mkdir(parents=True, exist_ok=True)
+    log_path = job_dir / (job_id + ".log")
+    exit_path = job_dir / (job_id + ".exit")
+    prompt_path = None
+    env = dict(os.environ)
+    if kind == "dsh":
+        profile = dsh_profile()
+        dsh_plugin = _check_dsh_profile(profile)
+        launch_prefix = dsh_launch_prefix()
+        binary = launch_prefix[-1]
+        argv = [*launch_prefix, "--profile", profile, "--json",
+                "--approval-policy", "never", "-"]
+        prompt_path = job_dir / (job_id + ".prompt.txt")
+        prompt_path.write_text(prompt, encoding="utf8")
+        watcher = (
+            "import subprocess, sys\n"
+            "with open(sys.argv[2], 'rb') as stream:\n"
+            "    code = subprocess.call(sys.argv[3:], stdin=stream)\n"
+            "open(sys.argv[1], 'w', encoding='utf8').write(str(code))\n"
+        )
+        launch = [sys.executable, "-c", watcher, str(exit_path), str(prompt_path), *argv]
+        env.update({"KDA_PLUGIN_ROOT": str(dsh_plugin), "KDA_HARNESS_KIND": "dsh",
+                    "KDA_DSH_PROFILE": profile})
+        harness_label = "dsh:" + profile
+    else:
+        harness = os.environ.get("KDA_HARNESS_BIN") or "omp"
+        binary = shutil.which(harness)
+        if not binary:
+            raise KdaError(f"harness executable not found: {harness}; set KDA_HARNESS_BIN")
+        launch_prefix = [binary]
+        if os.name == "nt" and Path(binary).suffix.lower() in {".cmd", ".bat"}:
+            launch_prefix = ["cmd.exe", "/c", binary]
+        argv = [
+            *launch_prefix, "-p", "--mode", "json",
+            "--cwd", str(run / "workspace"),
+            "--add-dir", str(plugin_root),
+            "--plugin-dir", str(plugin_root),
+            "--no-session",
+            "--approval-mode", approval_mode,
+        ]
+        if model:
+            argv += ["--model", model]
+        if max_time:
+            argv += ["--max-time", max_time]
+        argv.append(prompt)
+        watcher = (
+            "import subprocess, sys\n"
+            "code = subprocess.call(sys.argv[2:])\n"
+            "open(sys.argv[1], 'w', encoding='utf8').write(str(code))\n"
+        )
+        launch = [sys.executable, "-c", watcher, str(exit_path), *argv]
+        env.update({"KDA_PLUGIN_ROOT": str(plugin_root)})
+        harness_label = binary
+    env.update({
+        "KDA_HOME": str(state_home()),
+        "KDA_RUN": entry["id"],
+        "KDA_LAUNCHED": "1",
+    })
+    if role:
+        env["KDA_AGENT_ROLE"] = role
+    if swarm_id:
+        env["KDA_SWARM_ID"] = swarm_id
+    if entry.get("distribution"):
+        env["HGKDA_DISTRIBUTION"] = entry["distribution"]
+    if entry.get("environment"):
+        env["HGKDA_ENVIRONMENT"] = entry["environment"]
+    job = {
+        "id": job_id,
+        "run_id": entry["id"],
+        "operator": entry.get("operator"),
+        "role": role,
+        "swarm_id": swarm_id,
+        "hypothesis": hypothesis,
+        "pid": None,
+        "status": "starting",
+        "started_at": utcnow(),
+        "finished_at": None,
+        "returncode": None,
+        "log": str(log_path),
+        "exit_file": str(exit_path),
+        "prompt_file": str(prompt_path) if prompt_path else None,
+        "command": argv,
+        "prompt": prompt,
+        "model": model,
+        "max_time": max_time,
+        "harness": harness_label,
+        "harness_kind": kind,
+        "profile": profile if kind == "dsh" else None,
+    }
+    reserve_job(job)
+    detach = (
+        {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS}
+        if os.name == "nt"
+        else {"start_new_session": True}
+    )
+    log_handle = None
+    try:
+        log_handle = log_path.open("ab")
+        process = subprocess.Popen(
+            launch,
+            cwd=str(run / "workspace"),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=log_handle,
+            stderr=subprocess.STDOUT,
+            **detach,
+        )
+    except Exception as error:  # noqa: BLE001 - preserve the failed reservation
+        job.update(status="failed", finished_at=utcnow(),
+                   error=f"{type(error).__name__}: {error}")
+        update_job(job)
+        raise KdaError(f"无法启动 harness：{type(error).__name__}: {error}") from error
+    finally:
+        if log_handle is not None:
+            log_handle.close()
+    _HARNESS_PROCESSES.append(process)
+    job.update(pid=process.pid, status="running")
+    update_job(job)
+    write_json(run / "kda/job.json", job, mode=0o644)
+    return {
+        "status": "launched",
+        "job": job,
+        "log": str(log_path),
+        "dashboard": ensure_dashboard()["url"],
+        "hint": "Use kda_job(action=status) for progress; headless and interactive sessions share the run directory and dashboard.",
+    }
+
+
 def launch_design(
     *,
     run_reference: str | None,
@@ -1757,98 +2069,19 @@ def launch_design(
     running = active_job(entry["id"])
     if running:
         raise KdaError(f"该运行已有无头作业在运行：{running.get('id')}；先查询 kda_job 或停止")
-    harness = os.environ.get("KDA_HARNESS_BIN") or "omp"
-    binary = shutil.which(harness)
-    if not binary:
-        raise KdaError(f"未找到 harness 可执行文件：{harness}；设置 KDA_HARNESS_BIN")
-    launch_prefix = [binary]
-    if os.name == "nt" and Path(binary).suffix.lower() in {".cmd", ".bat"}:
-        launch_prefix = ["cmd.exe", "/c", binary]
-    plugin_root = find_plugin_root()
-    prompt = launch_prompt(entry, run, extra_prompt)
-    job_id = f"job-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}"
-    job_dir = run / "kda/jobs"
-    job_dir.mkdir(parents=True, exist_ok=True)
-    log_path = job_dir / (job_id + ".log")
-    exit_path = job_dir / (job_id + ".exit")
-    argv = [
-        *launch_prefix, "-p", "--mode", "json",
-        "--cwd", str(run / "workspace"),
-        "--add-dir", str(plugin_root),
-        "--plugin-dir", str(plugin_root),
-        "--no-session",
-        "--approval-mode", approval_mode,
-    ]
-    if model:
-        argv += ["--model", model]
-    if max_time:
-        argv += ["--max-time", max_time]
-    argv.append(prompt)
-    watcher = (
-        "import subprocess, sys\n"
-        "code = subprocess.call(sys.argv[2:])\n"
-        "open(sys.argv[1], 'w', encoding='utf8').write(str(code))\n"
+    return spawn_harness(
+        entry=entry,
+        prompt=launch_prompt(entry, run, extra_prompt),
+        role="author",
+        model=model,
+        max_time=max_time,
+        approval_mode=approval_mode,
     )
-    launch = [sys.executable, "-c", watcher, str(exit_path), *argv]
-    env = dict(os.environ)
-    env.update({
-        "KDA_HOME": str(state_home()),
-        "KDA_PLUGIN_ROOT": str(plugin_root),
-        "KDA_RUN": entry["id"],
-        "KDA_LAUNCHED": "1",
-    })
-    if entry.get("distribution"):
-        env["HGKDA_DISTRIBUTION"] = entry["distribution"]
-    if entry.get("environment"):
-        env["HGKDA_ENVIRONMENT"] = entry["environment"]
-    detach = (
-        {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS}
-        if os.name == "nt"
-        else {"start_new_session": True}
-    )
-    log_handle = log_path.open("ab")
-    try:
-        process = subprocess.Popen(
-            launch,
-            cwd=str(run / "workspace"),
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=log_handle,
-            stderr=subprocess.STDOUT,
-            **detach,
-        )
-    finally:
-        log_handle.close()
-    job = {
-        "id": job_id,
-        "run_id": entry["id"],
-        "operator": entry.get("operator"),
-        "pid": process.pid,
-        "status": "running",
-        "started_at": utcnow(),
-        "finished_at": None,
-        "returncode": None,
-        "log": str(log_path),
-        "exit_file": str(exit_path),
-        "command": argv,
-        "prompt": prompt,
-        "model": model,
-        "harness": binary,
-    }
-    rows = load_jobs()
-    rows.append(job)
-    save_jobs(rows)
-    (run / "kda/job.json").write_text(json.dumps(job, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
-    return {
-        "status": "launched",
-        "job": job,
-        "log": str(log_path),
-        "dashboard": ensure_dashboard()["url"],
-        "hint": "用 kda_job(action=status) 查看进度；无头 harness 与交互会话共享同一运行目录和 dashboard。",
-    }
 
 
 def refresh_job(job: dict) -> dict:
+    if job.get("status") == "starting" and not job.get("pid"):
+        return job
     reap_child(job.get("pid"))
     exit_path = Path(job.get("exit_file", ""))
     if job.get("status") == "stopped" and not pid_alive(job.get("pid")):
@@ -1881,7 +2114,7 @@ def job_action(action: str = "status", job_id: str | None = None, run_reference:
         raise KdaError("未找到作业")
     job = rows[-1]
     if action == "stop":
-        if job.get("status") == "running" and pid_alive(job.get("pid")):
+        if job.get("status") in {"running", "starting"} and job.get("pid") and pid_alive(job.get("pid")):
             pid = int(job["pid"])
             try:
                 if os.name == "nt":
@@ -1904,6 +2137,10 @@ def job_action(action: str = "status", job_id: str | None = None, run_reference:
             reap_child(job.get("pid"))
             job["status"] = "stopped"
             job["finished_at"] = utcnow()
+        if job.get("status") in {"running", "starting"}:
+            job["status"] = "stopped"
+            job.setdefault("finished_at", utcnow())
+        update_job(job)
         return {"status": "stopped", "job": job}
     log = Path(job.get("log", ""))
     tail = ""
@@ -1911,7 +2148,7 @@ def job_action(action: str = "status", job_id: str | None = None, run_reference:
         with log.open("rb") as handle:
             handle.seek(max(0, log.stat().st_size - 12000))
             tail = handle.read().decode("utf8", "replace")
-    save_jobs([job if item.get("id") == job.get("id") else item for item in load_jobs()])
+    update_job(job)
     return {"status": "ok", "job": job, "log_tail": tail}
 
 
@@ -2060,6 +2297,31 @@ def _load_formals(run: Path) -> list[dict]:
     return rows
 
 
+def _synthetic_round_id(prefix: str, value: str) -> str:
+    text = re.sub(r"[^A-Za-z0-9._-]+", "-", str(value or "")).strip("-._") or "legacy"
+    return (prefix + "-" + text)[:120]
+
+
+def _formal_binding(run: Path, formal: dict) -> tuple[dict, dict | None]:
+    source_sha = formal.get("source_sha256")
+    review_path = run / "source-reviews" / ((source_sha or "") + ".json")
+    review = {
+        "present": bool(source_sha) and review_path.is_file(),
+        "path": str(review_path) if source_sha and review_path.is_file() else None,
+    }
+    preflight = (read_json(run / "attempts" / str(source_sha) / "preflight.json", default=None)
+                 if source_sha else None)
+    if isinstance(preflight, dict):
+        preflight = {
+            "status": preflight.get("status"),
+            "source_sha256": preflight.get("source_sha256"),
+            "supplementary": preflight.get("supplementary"),
+        }
+    else:
+        preflight = None
+    return review, preflight
+
+
 def _round_records(run: Path, formals: list[dict], decisions: dict[str, list[dict]]) -> list[dict]:
     records = []
     by_sha = {row["source_sha256"]: row for row in formals if row.get("source_sha256")}
@@ -2130,7 +2392,121 @@ def _round_records(run: Path, formals: list[dict], decisions: dict[str, list[dic
             } if isinstance(preflight, dict) else None,
             "formal": formal,
             "usage": (usage or {}).get("result") if isinstance(usage, dict) else None,
+            "source_kind": "trace_round",
+            "formal_binding": "source_sha" if formal else None,
+            "diff_available": True,
         })
+    trace_ids = {record["id"] for record in records}
+    trace_inputs = {record["id"]: record.get("input_sha256")
+                    for record in records if record.get("source_kind") == "trace_round"}
+    used_formals = {record["formal"]["directory"] for record in records
+                    if isinstance(record.get("formal"), dict) and record["formal"].get("directory")}
+    # Older runs recorded decisions and formal evaluations but no trace/rounds.
+    # Keep those records visible as derived rounds; never rewrite the evidence.
+    # A generic round id such as "host" is split by input source, so separate
+    # design decisions on different bytes do not collapse into one row.
+    decision_groups: dict[tuple[str, str], list[dict]] = {}
+    for round_id, items in decisions.items():
+        for item in items:
+            source_sha = (item.get("input_source") or {}).get("sha256") or ""
+            decision_groups.setdefault((round_id, source_sha), []).append(item)
+    for (round_id, input_sha), items in decision_groups.items():
+        if not items:
+            continue
+        if round_id in trace_inputs and (not input_sha or input_sha == trace_inputs[round_id]):
+            continue
+        items = sorted(items, key=lambda item: item.get("recorded_at") or "")
+        latest = items[-1]
+        categories: list[str] = []
+        evidence: list[dict] = []
+        for item in items:
+            for entry in item.get("evidence") or []:
+                category = entry.get("category")
+                if category and category not in categories:
+                    categories.append(category)
+                evidence.append({
+                    "category": category,
+                    "role": entry.get("role"),
+                    "finding": entry.get("finding", ""),
+                    "original": (entry.get("original") or {}).get("path"),
+                    "sha256": (entry.get("original") or {}).get("sha256"),
+                })
+        usage = read_json(run / "agent-calls" / round_id / "model-usage.json", default=None) if round_id else None
+        identifier = _synthetic_round_id(
+            "decision", (round_id or "legacy") + ("-" + input_sha[:8] if input_sha else ""))
+        records.append({
+            "id": identifier,
+            "index": None,
+            "started_at": items[0].get("recorded_at"),
+            "status": "recorded",
+            "error_type": None,
+            "input_sha256": (latest.get("input_source") or {}).get("sha256"),
+            "output_sha256": None,
+            "source_changed": False,
+            "method": latest.get("change") or "",
+            "hypothesis": latest.get("hypothesis") or "",
+            "expected": latest.get("expected") or "",
+            "validation": latest.get("validation") or "",
+            "evidence_categories": categories,
+            "evidence": evidence,
+            "review": {"present": None, "path": None, "note": "derived round has no trace review record"},
+            "preflight": None,
+            "formal": None,
+            "usage": (usage or {}).get("result") if isinstance(usage, dict) else None,
+            "source_kind": "decision",
+            "formal_binding": None,
+            "diff_available": False,
+            "trace_round_id": round_id,
+        })
+    for formal in sorted(formals, key=lambda row: row.get("timestamp") or ""):
+        directory = formal.get("directory")
+        if not directory or directory in used_formals:
+            continue
+        timestamp = formal.get("timestamp") or ""
+        candidates = [record for record in records
+                      if record.get("source_kind") == "decision" and not record.get("formal")
+                      and (record.get("started_at") or "") <= timestamp]
+        target = max(candidates, key=lambda record: record.get("started_at") or "", default=None)
+        review, preflight = _formal_binding(run, formal)
+        if target is None:
+            source_sha = formal.get("source_sha256")
+            round_id = directory if directory not in trace_ids else _synthetic_round_id("formal", directory)
+            records.append({
+                "id": round_id,
+                "index": None,
+                "started_at": formal.get("timestamp"),
+                "status": "baseline_evaluation" if not records else "formal_only",
+                "error_type": None,
+                "input_sha256": source_sha,
+                "output_sha256": source_sha,
+                "source_changed": False,
+                "method": "",
+                "hypothesis": "",
+                "expected": "",
+                "validation": "",
+                "evidence_categories": [],
+                "evidence": [],
+                "review": review,
+                "preflight": preflight,
+                "formal": formal,
+                "usage": None,
+                "source_kind": "formal",
+                "formal_binding": "formal_only",
+                "diff_available": False,
+            })
+        else:
+            target["formal"] = formal
+            target["output_sha256"] = formal.get("source_sha256")
+            target["source_changed"] = bool(
+                target.get("input_sha256") and target.get("input_sha256") != formal.get("source_sha256"))
+            target["review"] = review
+            target["preflight"] = preflight
+            target["status"] = "evaluated"
+            target["formal_binding"] = "time_order"
+        used_formals.add(directory)
+    records.sort(key=lambda record: (record.get("started_at") or "", record.get("id") or ""))
+    for index, record in enumerate(records, start=1):
+        record["index"] = index
     # 按时间顺序记录最佳包络；retained 只标记最终保留的最佳合格轮次。
     best = None
     best_index = None
@@ -2188,7 +2564,7 @@ def _pipeline(run: Path, rounds: list[dict], formals: list[dict], events: list[d
         baseline_detail,
         iso_mtime(paired[-1]) if paired else None,
     )
-    add("design", bool(rounds), f"已记录 {len(rounds)} 轮模型调用" if rounds else "尚无候选设计轮次", rounds[-1]["started_at"] if rounds else None)
+    add("design", bool(rounds), f"已记录 {len(rounds)} 轮设计/评测记录" if rounds else "尚无候选设计轮次", rounds[-1]["started_at"] if rounds else None)
     review = run / "source-reviews" / (digest + ".json")
     add("review", review.is_file(), "当前源码审查已登记" if review.is_file() else "当前源码缺少逐路径审查", iso_mtime(review))
     preflight_ok = isinstance(latest_preflight, dict) and latest_preflight.get("source_sha256") == digest and latest_preflight.get("status") == "passed"
@@ -2619,6 +2995,26 @@ def nvidia_device_check(document: dict | None) -> dict:
     }
 
 
+def harness_status() -> dict:
+    kind = harness_kind()
+    if kind == "dsh":
+        profile = dsh_profile()
+        item = {"kind": "dsh", "profile": profile, "ok": False}
+        try:
+            prefix = dsh_launch_prefix()
+            item["path"] = prefix[-1]
+            plugin = _check_dsh_profile(profile)
+            item["plugin"] = str(plugin)
+            item["plugin_version"] = str((read_json(plugin / "package.json", default={}) or {}).get("version") or "")
+            item["ok"] = True
+        except Exception as error:  # noqa: BLE001 - doctor reports, never raises
+            item["error"] = f"{type(error).__name__}: {error}"
+        return item
+    binary = os.environ.get("KDA_HARNESS_BIN") or "omp"
+    path = shutil.which(binary)
+    return {"kind": "omp", "bin": binary, "path": path, "ok": bool(path)}
+
+
 def doctor(distribution: Path | None = None) -> dict:
     distribution = distribution or resolve_distribution()
     probe = hgkda_import_probe(distribution)
@@ -2665,10 +3061,7 @@ def doctor(distribution: Path | None = None) -> dict:
             "environment": bool(configured_environment),
         },
         "dashboard": dashboard_status(),
-        "harness": {
-            "bin": os.environ.get("KDA_HARNESS_BIN") or "omp",
-            "path": shutil.which(os.environ.get("KDA_HARNESS_BIN") or "omp"),
-        },
+        "harness": harness_status(),
         "device": nvidia_device_check(document),
         "environment": {
             "variable": os.environ.get("HGKDA_ENVIRONMENT"),

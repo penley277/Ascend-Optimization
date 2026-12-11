@@ -1,6 +1,6 @@
 {
   "name": "hgkda-kernel-design",
-  "version": "0.5.0",
+  "version": "0.6.7",
   "private": true,
   "type": "module",
   "main": "index.js",
@@ -18,6 +18,7 @@
     "server/kda_core.py",
     "server/kda_dashboard.py",
     "server/kda_mcp.py",
+    "server/kda_swarm.py",
     "skills/",
     "scripts/"
   ],

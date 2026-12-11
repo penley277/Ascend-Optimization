@@ -15,6 +15,7 @@ Mapping:
 - `dashboard`: call `kda_dashboard(action="ensure")` and return the URL unchanged.
 - `history <operator>`: call `kda_history`; explain the baseline, reference kinds, and un-scored attempts.
 - `launch [run]`: call `kda_launch`; do not start a second active job for the same run.
+- `swarm plan|start|status|advance|select|stop ...`: call `kda_swarm`; use `parallel_runs` for independent hypotheses and `staged` for one run's analyst/author/reviewer handoffs. If the result has `delegation`, call the dsh `subagent` tool once per entry with `name`, `cwd`, and `task`; report completion with `advance(completed=[run_id,...])`.
 - `job [status|stop]`: call `kda_job`.
 - `advance <action>`: call `kda_advance`; one action at a time; confirm the review binds the current source before device actions.
 

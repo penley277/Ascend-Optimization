@@ -44,6 +44,43 @@ class AdapterTests(unittest.TestCase):
         for name in ['_disable_profiler', '_enable_profiler', 'profiler.profile']:
             self.assertFalse(inspect_text(source.replace('_profiler_enabled', name))['static_passed'])
 
+    def test_bridge_candidate_requires_exact_reviewed_declaration(self):
+        source = ('import torch\n'
+                  'def run(x):\n'
+                  '    return torch._C._cuda_getCurrentRawStream(0)\n')
+        digest = hashlib.sha256(source.encode('utf8')).hexdigest()
+        review = dict(source_sha256=digest, status='reviewed_strict_triton',
+                      all_branches_reviewed=True, dependencies_reviewed=True,
+                      reviewed_host_bridges=[{
+                          'line': 3, 'call': 'torch._C._cuda_getCurrentRawStream',
+                          'reason': 'returns the current stream handle; no device computation',
+                      }])
+        result = admit(source, review)
+        self.assertEqual(result['admission'], 'review_bound')
+        self.assertEqual(result['accepted_bridges'][0]['call'],
+                         'torch._C._cuda_getCurrentRawStream')
+        for missing in ([], [{'line': 4, 'call': 'torch._C._cuda_getCurrentRawStream', 'reason': 'x'}],
+                        [{'line': 3, 'call': 'torch._C._cuda_getCurrentRawStream', 'reason': ' '}]):
+            with self.assertRaises(ValueError):
+                admit(source, dict(review, reviewed_host_bridges=missing))
+
+    def test_non_waivable_static_issues_stay_rejected(self):
+        clone = 'import torch\ndef run(x):\n    return x.clone()\n'
+        clone_sha = hashlib.sha256(clone.encode('utf8')).hexdigest()
+        clone_review = dict(source_sha256=clone_sha, status='reviewed_strict_triton',
+                            all_branches_reviewed=True, dependencies_reviewed=True,
+                            reviewed_host_bridges=[{'line': 3, 'call': 'x.clone', 'reason': 'declared'}])
+        with self.assertRaises(ValueError):
+            admit(clone, clone_review)
+        kernel = ('import torch\nimport triton\n@triton.jit\n'
+                  'def k(x):\n    return torch.exp(x)\n')
+        kernel_sha = hashlib.sha256(kernel.encode('utf8')).hexdigest()
+        kernel_review = dict(source_sha256=kernel_sha, status='reviewed_strict_triton',
+                             all_branches_reviewed=True, dependencies_reviewed=True,
+                             reviewed_host_bridges=[{'line': 5, 'call': 'torch.exp', 'reason': 'declared'}])
+        with self.assertRaises(ValueError):
+            admit(kernel, kernel_review)
+
     def test_gate_preserves_crlf_source_identity(self):
         source = b'def run(x):\r\n    return x\r\n'
         review = dict(source_sha256=hashlib.sha256(source).hexdigest(),

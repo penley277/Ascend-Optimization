@@ -111,7 +111,7 @@
   function statusBadge(status) {
     var text = status || "unknown";
     var klass = "badge";
-    if (["passed", "done", "returned", "target_met", "accepted", "finished", "recorded", "reviewed", "completed"].indexOf(text) >= 0) klass += " ok";
+    if (["passed", "done", "returned", "target_met", "accepted", "finished", "recorded", "reviewed", "completed", "evaluated"].indexOf(text) >= 0) klass += " ok";
     else if (["failed", "raised", "blocked", "requires_attention", "stale", "timeout"].indexOf(text) >= 0) klass += " bad";
     else if (["awaiting_source_review", "awaiting_preflight_source_review", "running", "no_change", "pending"].indexOf(text) >= 0) klass += " warn";
     else klass += " info";
@@ -821,7 +821,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     rows.forEach(function (row, index) {
       if (index % step !== 0 && index !== rows.length - 1) return;
       var text = svgEl("text", { x: x(index), y: H - 20, "text-anchor": "middle", class: "axis-label" });
-      text.textContent = row.round || row.label || String(index + 1);
+      text.textContent = row.round_index ? ("R" + row.round_index) : (row.round || row.label || String(index + 1));
       svg.appendChild(text);
     });
 
@@ -900,8 +900,9 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       var formal = round.formal;
       var preflight = round.preflight;
       var shared = !round.source_changed && (round.status === "raised" || round.status === "failed");
-      var preflightText = shared ? "同源码" : (preflight ? (preflight.status || "—") : (round.review && round.review.present ? "待预检" : "缺审查"));
-      var preflightKlass = shared ? "info" : (preflight && preflight.status === "passed" ? "ok" : (preflight && preflight.status === "failed" ? "bad" : "warn"));
+      var reviewKnown = round.review && round.review.present !== null && round.review.present !== undefined;
+      var preflightText = shared ? "同源码" : (preflight ? (preflight.status || "—") : (reviewKnown ? (round.review.present ? "待预检" : "缺审查") : "—"));
+      var preflightKlass = shared ? "info" : (preflight && preflight.status === "passed" ? "ok" : (preflight && preflight.status === "failed" ? "bad" : (reviewKnown ? "warn" : "info")));
       var row = el("tr", {
         "aria-selected": selected ? "true" : "false",
         tabindex: "0",
@@ -996,15 +997,19 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
         on: { click: function () { showSource(round.input_sha256, "第 " + round.index + " 轮输入源码"); } }
       }));
     }
-    actions.appendChild(el("button", {
-      class: "button", type: "button", text: state.diff && state.diff.round === round.id ? "收起 diff" : "查看 diff",
-      on: {
-        click: function () {
-          if (state.diff && state.diff.round === round.id) { state.diff = null; renderDetail(); }
-          else loadDiff(round.id);
+    if (round.diff_available === false) {
+      actions.appendChild(el("span", { class: "muted", text: "无 trace diff" }));
+    } else {
+      actions.appendChild(el("button", {
+        class: "button", type: "button", text: state.diff && state.diff.round === round.id ? "收起 diff" : "查看 diff",
+        on: {
+          click: function () {
+            if (state.diff && state.diff.round === round.id) { state.diff = null; renderDetail(); }
+            else loadDiff(round.id);
+          }
         }
-      }
-    }));
+      }));
+    }
 
     var sharedSource = !round.source_changed && (round.status === "raised" || round.status === "failed");
     box.appendChild(el("div", { class: "kv" },
@@ -1012,7 +1017,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       el("dt", { text: "时间" }), el("dd", { text: fmtTime(round.started_at) }),
       el("dt", { text: "输入源码" }), el("dd", { class: "mono", text: shortSha(round.input_sha256) }),
       el("dt", { text: "输出源码" }), el("dd", { class: "mono", text: shortSha(round.output_sha256) + (round.source_changed ? " · 已修改" : " · 未修改") }),
-      el("dt", { text: "审查" }), el("dd", null, sharedSource ? el("span", { class: "badge", text: "同源码，未修改" }) : (round.review && round.review.present ? statusBadge("reviewed") : statusBadge("missing"))),
+      el("dt", { text: "审查" }), el("dd", null, sharedSource ? el("span", { class: "badge", text: "同源码，未修改" }) : (round.review && round.review.present === null ? el("span", { class: "muted", text: "未记录" }) : (round.review && round.review.present ? statusBadge("reviewed") : statusBadge("missing")))),
       el("dt", { text: "预检" }), el("dd", null, sharedSource ? el("span", { class: "badge", text: "同源码，未修改" }) : (round.preflight
         ? statusBadge(round.preflight.status || "unknown")
         : el("span", { class: "muted", text: "尚无" })))
