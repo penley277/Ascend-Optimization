@@ -1,9 +1,9 @@
 ---
 name: kernel-design
-description: Drive HG-KDA operator diagnosis, strict Triton candidate work, device preflight, formal evaluation, and optimization history through kda_* MCP tools. Supports delivered Ascend/NVIDIA operators and trusted single-file task.json workflows.
+description: Drive HG-KDA evidence-bound operator optimization across supported backends through kda_* MCP tools: candidate work, device preflight, formal evaluation, independent retest, and optimization history. Supports delivered Ascend/NVIDIA operators and trusted task.json workflows.
 ---
 
-# HG-KDA Kernel Design
+# HG-KDA Operator Optimization
 
 Use the `kda_*` MCP tools to run an evidence-bound optimization loop. The calling model writes candidates; the plugin only executes explicit actions, binds identities, and displays state. Never edit frozen delivery records, fabricate evaluations, or present diagnostic evidence as a formal result.
 
@@ -31,6 +31,10 @@ Not for: rewriting frozen evidence, inventing device configuration, or replacing
 - Commands use `{source}`, `{output}`, `{run}`, `{workspace}`, `{config}`, `{operator}`.
 - The evaluator owns reference, correctness, and timing; the plugin stores its normalized result.
 - Untrusted tasks are rejected. Details: `references/task-mode.md`.
+
+### Warm start from a prior run
+
+`kda_start(operator=..., start_from="<run>", start_source="best")` prepares a new run and imports exactly one source from an existing run. `start_source` accepts `best`, a round id/index, or a source SHA. Only source bytes move: scores, decisions, reviews, and controller state are not imported. The new run records `start_source` in `config.json` and `starter-provenance.json`, and still needs its own review, preflight, and formal evaluation. Cross-run import requires the same operator.
 
 ## Prechecks
 
@@ -125,6 +129,8 @@ A formal score requires a source-bound, complete run. Keep timeouts and failures
 
 `performance_first` is the default: the threshold decides retention, not when to stop. Change the hypothesis, tiling, data organization, or layer when a mechanism shows no gain. `target_only` stops only when explicitly requested. Preserve the best source and all negative results.
 
+If the current candidate is worse than the retained best or the original seed, restore exact bytes with `kda_restore(round="best", reason="...")` (or a specific round/SHA). Restoration imports source only; existing review, preflight, and formal records are reused by SHA, and any new measurement still binds to the restored bytes. Never retype a candidate from memory.
+
 ## History and UI
 
 - `kda_history(operator)` groups formal points by `reference_kind`; best envelopes never mix references.
@@ -156,6 +162,8 @@ See `references/swarm.md` for the full plan, start, status, advance, select, and
 - Missing timestamps stay missing; do not infer causality from adjacency.
 - Simulator instruction time is not formal latency; do not add overlapping pipeline times.
 - Do not modify `operators/` frozen originals; new results live in the run and history.
+- `kda_advance(action="evaluate")` refuses to resubmit an existing source: `already_evaluated` reuses a completed formal result, while `FORMAL_EVALUATION_INCOMPLETE` points at `operation.json`/`transport-error.json`. Resolve the operation id first; do not clear the formal directory or resubmit automatically.
+- `kda_status` verifies formal evidence at read time. `evidence_verified=false` means the declared source differs from `candidate.py` bytes; that point is excluded from the best/history envelope and must be investigated, not re-scored.
 
 ## Tools
 
@@ -163,12 +171,13 @@ See `references/swarm.md` for the full plan, start, status, advance, select, and
 | --- | --- |
 | `kda_doctor` | installation, delivery, dashboard, harness, environment, device nodes |
 | `kda_configure` | persist distribution, environment, runs root |
-| `kda_wiki_search` | search the knowledge index (mechanisms, normative, backends, operators) |
+| `kda_wiki_search` | metadata-filtered wiki search with bounded body scan, snippets and paging |
 | `kda_operators` | delivery index or a single operator |
 | `kda_start` | prepare a delivery or trusted task run |
 | `kda_status` | stages, rounds, formal results, events, jobs |
 | `kda_advance` | one context/pair/simulate/preflight/evaluate action |
 | `kda_record` | decision before edit, or path review |
+| `kda_restore` | restore exact source bytes into the candidate; never imports scores |
 | `kda_launch` | headless harness loop |
 | `kda_swarm` | plan/start/status/advance/select/stop multi-agent runs |
 | `kda_job` | query or stop a headless job |
@@ -178,10 +187,13 @@ See `references/swarm.md` for the full plan, start, status, advance, select, and
 ## Knowledge retrieval
 
 Use `kda_wiki_search` before inventing a mechanism. It reads the distribution's
-`knowledge/index.json`; exact operator records rank first, then explicit type
-transfers, normative docs, backend contracts, and operator pages. Read a single entry
-with `kda://wiki/<id>` or `kda://wiki/index`. Knowledge is evidence-bound; missing
-records stay missing, and scores remain non-comparable across `reference_kind`.
+`knowledge/index.json`, filters metadata first, then scans a bounded body with
+whole-token matching and a small alias map (`ub`/`mte`/`ptr`). Exact operator records
+rank first; `validated` records rank above observed failures and historical
+observations. Results include `matched_in` and a bounded `snippet`; use `offset` to
+page. Read a single entry with `kda://wiki/<id>` or `kda://wiki/index`. Knowledge is
+evidence-bound; missing records stay missing, and scores remain non-comparable across
+`reference_kind`.
 
 ## References
 

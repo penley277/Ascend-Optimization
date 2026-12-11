@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SCHEMA_VERSION = "kda.plugin/v1"
-PLUGIN_VERSION = "0.6.7"
+PLUGIN_VERSION = "0.7.2"
 REQUIRED_ENVIRONMENT = ("container", "device", "device_python", "sdk", "lock", "kgs_server")
 NVIDIA_ENVIRONMENT = ("device", "device_python", "native_harness", "reference_kind")
 NVIDIA_REFERENCE_KINDS = {"native_pytorch", "pytorch"}
@@ -63,6 +63,7 @@ ACTION_LABELS = {
     "generate": "模型生成",
     "decision": "修改前决策",
     "review": "源码审查",
+    "restore": "恢复源码",
     "prepare": "准备运行",
     "compare-ir": "编译产物对比",
     "profile-host": "宿主 profiling",
@@ -504,16 +505,97 @@ def wiki_index(distribution: Path | None = None) -> tuple[Path, dict]:
     return root, value
 
 
+WIKI_SCAN_BYTES = 64 * 1024
+WIKI_STATUS_RANK = {"validated": 5, "observed_failure": 4,
+                    "historically_observed": 3, "draft": 2, "deprecated": 1}
+WIKI_ALIASES = {
+    "ub": (("unified", "buffer"),),
+    "mte": (("memory", "transfer"),),
+    "ptr": (("pointer",),),
+}
+WIKI_TOKEN = re.compile(r"[a-z0-9_]+|[\u3400-\u9fff]+")
+
+
+def _wiki_tokens(text: str) -> set[str]:
+    return set(WIKI_TOKEN.findall(str(text).lower()))
+
+
+def _wiki_term_groups(term: str) -> tuple[tuple[str, ...], ...]:
+    value = term.lower()
+    return ((value,), *WIKI_ALIASES.get(value, ()))
+
+
+def _wiki_match(term: str, tokens: set[str]) -> bool:
+    for group in _wiki_term_groups(term):
+        matched = True
+        for item in group:
+            if item in tokens:
+                continue
+            if len(item) >= 3 and any(token.startswith(item) for token in tokens):
+                continue
+            matched = False
+            break
+        if matched:
+            return True
+    return False
+
+
+def _wiki_body(root: Path, entry: dict) -> str:
+    path = (root / str(entry.get("path") or "")).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        return ""
+    raw = path.read_bytes()[:(WIKI_SCAN_BYTES * 4)]
+    if path.suffix != ".json":
+        return raw.decode("utf8", "replace")[:WIKI_SCAN_BYTES]
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        return raw.decode("utf8", "replace")[:WIKI_SCAN_BYTES]
+    parts: list[str] = []
+
+    def visit(item) -> None:
+        if isinstance(item, str):
+            parts.append(item)
+        elif isinstance(item, dict):
+            for key, child in item.items():
+                if key in {"id", "path", "sha256", "schema", "source_sha256",
+                           "evidence_checkpoint", "version"}:
+                    continue
+                visit(child)
+        elif isinstance(item, list):
+            for child in item:
+                visit(child)
+
+    visit(value)
+    return "\n".join(parts)[:WIKI_SCAN_BYTES]
+
+
+def _wiki_snippet(text: str, terms: list[str], limit: int = 400) -> str:
+    alternatives = [item for term in terms for group in _wiki_term_groups(term) for item in group]
+    lower = text.lower()
+    positions = [(lower.find(item), item) for item in alternatives]
+    positions = [item for item in positions if item[0] >= 0]
+    if not positions:
+        return ""
+    offset = min(item[0] for item in positions)
+    start = max(0, offset - 120)
+    return " ".join(text[start:start + limit].split())
+
+
 def wiki_search(*, query: str | None = None, kind: str | None = None,
                 operator: str | None = None, operator_type: str | None = None,
                 backend: str | None = None, status: str | None = None,
-                limit: int = 20, distribution: Path | None = None) -> dict:
+                limit: int = 20, offset: int = 0,
+                distribution: Path | None = None) -> dict:
     root, index = wiki_index(distribution)
-    terms = [term for term in (query or "").lower().split() if term]
+    root = root.resolve()
+    terms = WIKI_TOKEN.findall((query or "").lower())
+    if type(offset) is not int or offset < 0:
+        raise KdaError("offset 必须是非负整数")
     items = []
     for entry in index["entries"]:
         applies = entry.get("applies_to") or {}
-        tags = entry.get("tags") or []
+        tags = [str(tag) for tag in (entry.get("tags") or [])]
         if kind and entry.get("kind") != kind:
             continue
         if operator and operator not in (applies.get("operators") or []):
@@ -525,27 +607,59 @@ def wiki_search(*, query: str | None = None, kind: str | None = None,
         if backend and (backend not in (applies.get("backends") or [])
                         and backend not in tags and backend not in str(entry.get("id", ""))):
             continue
-        haystack = " ".join([str(entry.get("id", "")), str(entry.get("title", "")),
-                             str(entry.get("summary", "")), " ".join(tags)]).lower()
-        if terms and not all(term in haystack for term in terms):
-            continue
-        score = 0
-        if operator and operator in (applies.get("operators") or []):
-            score += 3
+        metadata = " ".join([str(entry.get("id", "")), str(entry.get("title", "")),
+                             str(entry.get("summary", "")), " ".join(tags)])
+        metadata_tokens = _wiki_tokens(metadata)
+        body = _wiki_body(root, entry) if terms else ""
+        body_tokens = _wiki_tokens(body) if body else set()
         if terms:
-            score += sum(2 if term in str(entry.get("id", "")).lower()
-                         or term in str(entry.get("title", "")).lower() else 1
-                         for term in terms)
-        items.append(dict(entry, score=score))
-    items.sort(key=lambda item: (-item["score"], item["id"]))
+            combined = metadata_tokens | body_tokens
+            if not all(_wiki_match(term, combined) for term in terms):
+                continue
+            matched_in = []
+            if any(_wiki_match(term, metadata_tokens) for term in terms):
+                matched_in.append("metadata")
+            if body and any(_wiki_match(term, body_tokens) for term in terms):
+                matched_in.append("body")
+            if not matched_in:
+                matched_in.append("metadata")
+        else:
+            matched_in = []
+        score = WIKI_STATUS_RANK.get(str(entry.get("status")), 0)
+        if operator and operator in (applies.get("operators") or []):
+            score += 6
+        if operator_type and operator_type in (applies.get("operator_types") or []):
+            score += 3
+        if backend and backend in (applies.get("backends") or []):
+            score += 2
+        title_tokens = _wiki_tokens(f"{entry.get('id', '')} {entry.get('title', '')}")
+        for term in terms:
+            if _wiki_match(term, title_tokens):
+                score += 2
+            elif _wiki_match(term, metadata_tokens):
+                score += 1
+            elif body and _wiki_match(term, body_tokens):
+                score += 1
+        item = dict(entry, score=score, matched_in=matched_in)
+        if body and terms:
+            snippet = _wiki_snippet(body, terms)
+            if snippet:
+                item["snippet"] = snippet
+        items.append(item)
+    items.sort(key=lambda item: (-item["score"], item.get("kind", ""), item.get("id", "")))
     limit = max(1, min(int(limit or 20), 50))
+    page = items[offset:offset + limit]
     return {
         "schema": "hgkda.wiki-search/v1",
         "index": str(root / "index.json"),
         "source_checkpoint": index.get("source_checkpoint"),
         "total": len(items),
-        "items": items[:limit],
-        "policy": "Exact operator matches rank first; filters apply before the text match. Knowledge is evidence-bound; missing records stay missing.",
+        "offset": offset,
+        "items": page,
+        "next_offset": offset + len(page) if offset + len(page) < len(items) else None,
+        "policy": ("Metadata first, then bounded body scan. Terms match whole tokens (prefix for 3+ chars) "
+                   "with a small alias map; validated records rank above observed failures and historical "
+                   "observations. Filters apply before matching; missing records stay missing."),
     }
 
 
@@ -845,12 +959,17 @@ def prepare_task_run(
     threshold: float | None = None,
     label: str | None = None,
     trusted: bool = False,
+    start_from: str | None = None,
+    start_source: str | None = None,
 ) -> dict:
     document, task_path = load_task(task_reference)
     if not trusted:
         raise KdaError("任务模式会执行 task.json 中的评测命令并可能跳过静态筛查；确认任务目录可信后显式传入 trusted=True")
     task_directory = task_path.parent
     operator = str(document["operator"])
+    warm = _warm_start_plan(start_from, start_source) if start_from else None
+    if warm and warm[0].get("operator") and warm[0]["operator"] != operator:
+        raise KdaError("跨运行恢复要求同一 operator；不同算子的源码不可直接替换")
     source_path = (task_directory / str(document["source"])).resolve()
     policy = optimization_policy if optimization_policy in {"performance_first", "target_only"} else "performance_first"
     run_id = f"{safe_name(operator)}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}"
@@ -928,6 +1047,15 @@ def prepare_task_run(
         "starter_sha256": sha256_file(workspace / "candidate.py"),
     }
     register_run(entry)
+    if warm:
+        origin, origin_path, sha = warm
+        imported = restore(
+            run_reference=run_id,
+            source_run=str(origin_path),
+            source_sha256=sha,
+            reason=f"warm start from {origin.get('id') or start_from}:{sha[:12]}",
+        )
+        entry = _record_start_source(entry, imported)
     return {
         "status": "prepared",
         "run": entry,
@@ -936,6 +1064,7 @@ def prepare_task_run(
         "workspace": str(workspace),
         "task": str(task_path),
         "dashboard": ensure_dashboard(),
+        "start_source": entry.get("start_source"),
     }
 
 
@@ -1168,6 +1297,8 @@ def prepare_run(
     optimization_policy: str = "performance_first",
     threshold: float | None = None,
     label: str | None = None,
+    start_from: str | None = None,
+    start_source: str | None = None,
 ) -> dict:
     distribution = distribution or resolve_distribution()
     if not distribution:
@@ -1177,6 +1308,9 @@ def prepare_run(
     operator_directory = distribution / "operators" / operator
     if not (operator_directory / "manifest.json").is_file():
         raise KdaError(f"算子交付不存在：{operator_directory}")
+    warm = _warm_start_plan(start_from, start_source) if start_from else None
+    if warm and warm[0].get("operator") and warm[0]["operator"] != operator:
+        raise KdaError("跨运行恢复要求同一 operator；不同算子的源码不可直接替换")
     document, environment_path = environment_document(environment, distribution)
     backend = validate_environment(document)
     policy = optimization_policy if optimization_policy in {"performance_first", "target_only"} else "performance_first"
@@ -1225,6 +1359,15 @@ def prepare_run(
                             else config.get("job", {}).get("reference_kind")),
     }
     register_run(entry)
+    if warm:
+        origin, origin_path, sha = warm
+        imported = restore(
+            run_reference=run_id,
+            source_run=str(origin_path),
+            source_sha256=sha,
+            reason=f"warm start from {origin.get('id') or start_from}:{sha[:12]}",
+        )
+        entry = _record_start_source(entry, imported)
     dashboard = ensure_dashboard()
     return {
         "status": "prepared",
@@ -1233,6 +1376,7 @@ def prepare_run(
         "config": str(config_path),
         "workspace": str(target / "workspace"),
         "dashboard": dashboard,
+        "start_source": entry.get("start_source"),
     }
 
 
@@ -1282,6 +1426,10 @@ def _run_task_action(*, entry: dict, run: Path, config: dict, action: str,
                      distribution: Path | None) -> dict:
     source = current_source(run)
     digest = sha256_file(source)
+    if action == "evaluate":
+        existing = _existing_formal(run, digest)
+        if existing:
+            return _formal_conflict(entry, action, existing)
     if action in {"pair", "simulate", "generate"}:
         return {
             "status": "blocked",
@@ -1381,6 +1529,10 @@ def run_action(
         else:
             source = current_source(run)
             digest = sha256_file(source)
+            if action == "evaluate":
+                existing = _existing_formal(run, digest)
+                if existing:
+                    return _formal_conflict(entry, action, existing)
             if action in {"pair", "preflight", "evaluate"} and not (run / "source-reviews" / (digest + ".json")).is_file():
                 return {
                     "status": "blocked",
@@ -1803,7 +1955,7 @@ def refresh_jobs() -> list[dict]:
 
 def launch_prompt(entry: dict, run: Path, extra: str | None) -> str:
     operator = entry.get("operator")
-    prompt = f"""你是 HG-KDA kernel design 子代理，在 DeepSeek harness（omp/dsh）中工作。
+    prompt = f"""你是 HG-KDA 通用算子优化子代理，在 DeepSeek harness（omp/dsh）中工作。
 运行目录：{run}
 算子：{operator}
 工作区：{run / 'workspace'}
@@ -1820,7 +1972,7 @@ kda_advance（context/pair/simulate/preflight/evaluate）和 kda_history（历�
 2. 每次修改候选前，用 kda_record(kind=decision) 登记当前源码 SHA、实际引用证据、机制假设、改法、预期与验证方式。
 3. 修改后逐路径只读审查全部调用路径与依赖，再用 kda_record(kind=review) 登记；静态筛查不能替代审查。
 4. 只有绑定当前源码的正式 KGS 评测和补测才能作为性能结论；预检、通过静态筛查和局部测试都不等于达标。
-5. 严格 Triton：设备计算、搬运、布局转换与回退全部使用 Triton；CANN/Ascend C 仅作参考。
+5. 已交付 Ascend 算子保持严格 Triton：设备计算、搬运、布局转换与回退全部使用 Triton；CANN/Ascend C 仅作参考。通用 task.json 任务按任务定义的语言与评测器执行。
 6. 性能优先：不以验收阈值、默认轮数、耗时或成本结束搜索；短期无收益时换假设、分块或优化层次，保留已验证最佳。
 7. 每次交接评测是阶段边界，不是任务结束；收到 kda_advance(evaluate) 结果后继续依据逐 case 损失优化。
 8. 缺失采集或证据保留为未知；不虚构模拟器、IR 或性能数据。候选源码由你生成，插件与宿主不代写目标实现。
@@ -2219,6 +2371,222 @@ def round_diff(run_reference: str | None, round_id: str) -> dict:
     }
 
 
+def _resource_source(run: Path, sha: str) -> tuple[bytes, str] | None:
+    """Find exact source bytes in a run's immutable snapshots, never a score or review."""
+    if not HEX64.fullmatch(sha or ""):
+        return None
+    paths = [run / "trace/sources" / (sha + ".py")]
+    paths += list(run.glob("formal-*/candidate.py"))
+    paths += list(run.glob("attempts/*/candidate.py"))
+    paths += [run / "workspace/candidate.py", run / "workspace/starter.py"]
+    for path in paths:
+        if path.is_file() and sha256_file(path) == sha:
+            return path.read_bytes(), str(path)
+    return None
+
+
+def _round_source_sha(run: Path, round_id: str) -> str:
+    if str(round_id) == "best":
+        formals = [row for row in _load_formals(run)
+                   if row.get("full_passed") and row.get("score") is not None
+                   and row.get("evidence_verified") is not False]
+        best = max(formals, key=lambda row: row["score"], default=None)
+        if not best or not best.get("source_sha256"):
+            raise KdaError("该运行没有可恢复的最佳合格源码")
+        return best["source_sha256"]
+    records = _round_records(run, _load_formals(run), _load_decisions(run))
+    for record in records:
+        if str(record.get("id")) == str(round_id) or str(record.get("index")) == str(round_id):
+            formal = record.get("formal") or {}
+            sha = formal.get("source_sha256") or record.get("output_sha256") or record.get("input_sha256")
+            if sha:
+                return sha
+    raise KdaError(f"未找到轮次：{round_id}")
+
+
+def _warm_start_plan(start_from: str, start_source: str | None) -> tuple[dict, Path, str]:
+    """Resolve the exact warm-start source before a new run directory is created."""
+    origin = resolve_run(start_from)
+    path = Path(origin["run_directory"]).resolve()
+    selector = str(start_source or "best")
+    sha = selector if HEX64.fullmatch(selector) else _round_source_sha(path, selector)
+    if not _resource_source(path, sha):
+        raise KdaError(f"来源运行没有该源码快照：{sha}")
+    return origin, path, sha
+
+
+def _record_start_source(entry: dict, imported: dict) -> dict:
+    """Attach warm-start provenance without importing reviews, decisions or scores."""
+    entry = dict(entry)
+    delivered = entry.get("starter_sha256")
+    start_source = {
+        "kind": "warm_start",
+        "from_run": imported.get("origin_run") or (imported.get("run") or {}).get("id"),
+        "from_source_sha256": imported.get("source_sha256"),
+        "imported_source_sha256": imported.get("source_sha256"),
+        "scores_imported": False,
+        "reason": imported.get("reason") or "warm start",
+    }
+    if delivered and delivered != imported.get("source_sha256"):
+        entry.setdefault("delivered_sha256", delivered)
+    entry["starter_sha256"] = imported.get("source_sha256")
+    entry["start_source"] = start_source
+    target = Path(entry["run_directory"])
+    config_path = target / "config.json"
+    config = read_json(config_path, default={}) or {}
+    config["start_source"] = start_source
+    write_json(config_path, config, mode=0o644)
+    provenance_path = target / "workspace/starter-provenance.json"
+    provenance = read_json(provenance_path, default={}) or {}
+    if not isinstance(provenance, dict):
+        provenance = {}
+    provenance["warm_start"] = start_source
+    write_json(provenance_path, provenance, mode=0o644)
+    register_run(entry)
+    return entry
+
+
+def restore(
+    *,
+    run_reference: str | None = None,
+    source_sha256: str | None = None,
+    round_id: str | None = None,
+    source_run: str | None = None,
+    expected_source_sha256: str | None = None,
+    reason: str,
+    dry_run: bool = False,
+) -> dict:
+    """Restore exact candidate bytes from this run or an explicit read-only source run.
+
+    Only source bytes move. Reviews, decisions, scores and controller state are not
+    imported; the restored SHA still needs its own review, preflight and formal
+    evaluation in this run.
+    """
+    entry = resolve_run(run_reference)
+    run = Path(entry["run_directory"]).resolve()
+    if not isinstance(reason, str) or not reason.strip():
+        raise KdaError("restore 需要 reason：说明依据哪条证据恢复该源码")
+    origin_entry = resolve_run(source_run) if source_run else entry
+    origin = Path(origin_entry["run_directory"]).resolve()
+    if (source_run and entry.get("operator") and origin_entry.get("operator")
+            and entry["operator"] != origin_entry["operator"]):
+        raise KdaError("跨运行恢复要求同一 operator；不同算子的源码不可直接替换")
+    if source_sha256 and not HEX64.fullmatch(str(source_sha256)):
+        raise KdaError("source_sha256 必须是 64 位小写十六进制")
+    if not source_sha256 and not round_id:
+        raise KdaError("restore 需要 source_sha256 或 round")
+    if not source_sha256:
+        source_sha256 = _round_source_sha(origin, str(round_id))
+    found = _resource_source(origin, str(source_sha256))
+    if not found:
+        raise KdaError(f"来源运行没有该源码快照：{source_sha256}")
+    content, source_path = found
+    destination = run / "workspace/candidate.py"
+    previous = sha256_file(destination) if destination.is_file() else None
+    if expected_source_sha256 and expected_source_sha256 != previous:
+        raise KdaError("当前候选 SHA 与 expected_source_sha256 不一致；先读取当前源码再恢复")
+    active = active_job(entry["id"])
+    if active:
+        raise KdaError(f"该运行有活动无头作业 {active.get('id')}；先 kda_job stop 再恢复")
+    result = {
+        "status": "preview" if dry_run else "restored",
+        "run": entry,
+        "source_sha256": source_sha256,
+        "previous_sha256": previous,
+        "source": source_path,
+        "origin_run": origin_entry.get("id"),
+        "cross_run": origin != run,
+        "scores_imported": False,
+        "review_present": (run / "source-reviews" / (source_sha256 + ".json")).is_file(),
+        "reason": reason.strip(),
+    }
+    if previous == source_sha256 and destination.is_file():
+        result.update(status="unchanged",
+                      hint="候选已是该源码；审查、预检与正式评测按现有 SHA 记录复用。")
+        return result
+    if dry_run:
+        return result
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(destination, content, mode=0o644)
+    event_id = secrets.token_hex(16)
+    event = {
+        "schema": "hgkda.trace-event/v1",
+        "id": event_id,
+        "recorded_at": utcnow(),
+        "kind": "source_restored",
+        "operator": entry.get("operator"),
+        "round_id": round_id or "restore",
+        "action": "restore",
+        "input_source": ({"path": "workspace/candidate.py", "sha256": previous}
+                         if previous else None),
+        "output_source": {"path": "workspace/candidate.py", "sha256": source_sha256},
+        "source_changed": previous != source_sha256,
+        "reason": reason.strip(),
+        "origin": {
+            "run_id": origin_entry.get("id"),
+            "run_directory": str(origin),
+            "snapshot": source_path,
+            "cross_run": origin != run,
+        },
+        "scores_imported": False,
+    }
+    write_json(run / "trace/events" / (event_id + ".json"), event, mode=0o644)
+    result["event_id"] = event_id
+    result["hint"] = ("源码已恢复。审查记录按 SHA 复用；跨运行导入不携带评分、决策或其他运行的状态。"
+                      if result["cross_run"] else
+                      "源码已恢复；审查、预检与正式评测仍以当前源码 SHA 绑定。")
+    return result
+
+
+def _existing_formal(run: Path, digest_value: str) -> dict | None:
+    directory = run / ("formal-" + digest_value[:12])
+    if not directory.is_dir():
+        return None
+    feedback = read_json(directory / "performance-feedback.json", default=None)
+    audit = read_json(directory / "audit-final.json", default=None)
+    evidence = _formal_evidence(directory,
+                                feedback if isinstance(feedback, dict) else None,
+                                audit if isinstance(audit, dict) else None)
+    if isinstance(feedback, dict):
+        result = feedback.get("result") or {}
+        return {"state": "completed", "directory": directory.name,
+                "score": result.get("geo_mean"), "decision": result.get("decision"),
+                "accepted": result.get("accepted"), "evidence": evidence}
+    return {
+        "state": "incomplete", "directory": directory.name, "evidence": evidence,
+        "operation": read_json(directory / "evaluation" / "operation.json", default=None),
+        "transport_error": read_json(directory / "evaluation" / "transport-error.json", default=None),
+        "files": [str(path.relative_to(run)) for path in sorted(directory.rglob("*"))
+                  if path.is_file()][:20],
+    }
+
+
+def _formal_conflict(entry: dict, action: str, existing: dict) -> dict:
+    if existing.get("state") == "completed" and (existing.get("evidence") or {}).get("verified") is False:
+        return {
+            "status": "blocked", "action": action, "code": "FORMAL_EVIDENCE_MISMATCH",
+            "formal": existing, "run": entry,
+            "reason": "正式评测声明的源码与 formal 目录内的 candidate.py 字节不一致。",
+            "next_action": "先核对 formal 目录、audit-final.json 与 request.json 的来源；不要重发，也不要手动改写证据。",
+        }
+    if existing.get("state") == "completed":
+        return {
+            "status": "already_evaluated", "action": action, "reused": True,
+            "source_sha256": (existing.get("evidence") or {}).get("candidate_sha256"),
+            "formal": existing, "run": entry,
+            "reason": "当前源码已有绑定该源码的正式评测；不要重复提交。",
+            "next_action": "使用现有正式结果；需要新结论时先修改源码，或由操作方处理该正式目录。",
+        }
+    return {
+        "status": "blocked", "action": action, "code": "FORMAL_EVALUATION_INCOMPLETE",
+        "formal": existing, "run": entry,
+        "reason": ("当前源码的正式评测目录已存在，但没有完成的 performance-feedback.json；"
+                   "上一次调用可能已被受理或仍在运行。"),
+        "next_action": ("先读取 operation.json / transport-error.json，用其中的 operation_id 查询 KGS；"
+                        "确认未受理或已完成后由操作方处理该目录，禁止自动重发。"),
+    }
+
+
 def _event_summary(event: dict) -> str:
     action = event.get("action") or event.get("kind")
     status = event.get("status")
@@ -2265,6 +2633,45 @@ def _load_decisions(run: Path) -> dict[str, list[dict]]:
     return result
 
 
+def _formal_evidence(directory: Path, feedback: dict | None, audit: dict | None) -> dict:
+    """Verify a formal directory's own bytes against every declared source identity.
+
+    The plugin only reads what the evaluator wrote. When candidate.py exists, every
+    declaration must match its bytes; missing candidate bytes stay explicitly
+    unverifiable instead of being treated as valid.
+    """
+    candidate = directory / "candidate.py"
+    candidate_sha = sha256_file(candidate) if candidate.is_file() else None
+    declared: list[dict] = []
+    audit_row = ((audit or {}).get("rows") or [{}])[0]
+    if isinstance(audit_row, dict) and audit_row.get("source_sha256"):
+        declared.append({"path": "audit-final.json", "sha256": str(audit_row["source_sha256"])})
+    result = (feedback or {}).get("result") or {}
+    for label, container in (("performance-feedback.json", feedback or {}),
+                             ("performance-feedback.json.result", result)):
+        value = container.get("source_sha256") if isinstance(container, dict) else None
+        if value:
+            declared.append({"path": label, "sha256": str(value)})
+    request = read_json(directory / "request.json", default=None)
+    if isinstance(request, dict):
+        sources = (request.get("implementation") or {}).get("sources") or []
+        if (len(sources) == 1 and isinstance(sources[0], dict)
+                and isinstance(sources[0].get("content"), str)):
+            declared.append({"path": "request.json",
+                             "sha256": sha256_bytes(sources[0]["content"].encode("utf8"))})
+    discrepancies = [item for item in declared
+                     if candidate_sha and item["sha256"] != candidate_sha]
+    verified = None if candidate_sha is None else not discrepancies
+    return {
+        "verified": verified,
+        "candidate_sha256": candidate_sha,
+        "declared": declared,
+        "discrepancies": discrepancies,
+        "reason": ("缺少 candidate.py，无法校验证据绑定" if candidate_sha is None else
+                   "正式评测声明的源码与 candidate.py 字节不一致" if discrepancies else ""),
+    }
+
+
 def _load_formals(run: Path) -> list[dict]:
     rows = []
     for directory in sorted(run.glob("formal-*")):
@@ -2274,7 +2681,11 @@ def _load_formals(run: Path) -> list[dict]:
             continue
         result = (feedback or {}).get("result") or {}
         audit_row = ((audit or {}).get("rows") or [{}])[0]
-        source_sha = audit_row.get("source_sha256") or sha256_file(directory / "candidate.py")
+        evidence = _formal_evidence(directory,
+                                    feedback if isinstance(feedback, dict) else None,
+                                    audit if isinstance(audit, dict) else None)
+        declared_sha = next((item["sha256"] for item in evidence["declared"]), None)
+        source_sha = declared_sha or evidence["candidate_sha256"]
         rows.append({
             "directory": directory.name,
             "timestamp": iso_mtime(directory / "performance-feedback.json") or iso_mtime(directory),
@@ -2293,6 +2704,8 @@ def _load_formals(run: Path) -> list[dict]:
             "case_count": len(result.get("ranked_cases") or result.get("selected_cases") or []),
             "candidate_us": (result.get("selected_cases") or [{}])[0].get("candidate_us")
             if result.get("selected_cases") else None,
+            "evidence_verified": evidence["verified"],
+            "evidence": evidence,
         })
     return rows
 
@@ -2324,7 +2737,8 @@ def _formal_binding(run: Path, formal: dict) -> tuple[dict, dict | None]:
 
 def _round_records(run: Path, formals: list[dict], decisions: dict[str, list[dict]]) -> list[dict]:
     records = []
-    by_sha = {row["source_sha256"]: row for row in formals if row.get("source_sha256")}
+    by_sha = {row["source_sha256"]: row for row in formals
+              if row.get("source_sha256") and row.get("evidence_verified") is not False}
     documents = []
     for path in (run / "trace/rounds").glob("*/round.json"):
         value = read_json(path, default=None)
@@ -2463,19 +2877,22 @@ def _round_records(run: Path, formals: list[dict], decisions: dict[str, list[dic
         if not directory or directory in used_formals:
             continue
         timestamp = formal.get("timestamp") or ""
-        candidates = [record for record in records
-                      if record.get("source_kind") == "decision" and not record.get("formal")
-                      and (record.get("started_at") or "") <= timestamp]
+        candidates = ([] if formal.get("evidence_verified") is False else
+                      [record for record in records
+                       if record.get("source_kind") == "decision" and not record.get("formal")
+                       and (record.get("started_at") or "") <= timestamp])
         target = max(candidates, key=lambda record: record.get("started_at") or "", default=None)
         review, preflight = _formal_binding(run, formal)
         if target is None:
             source_sha = formal.get("source_sha256")
             round_id = directory if directory not in trace_ids else _synthetic_round_id("formal", directory)
+            unverified = formal.get("evidence_verified") is False
             records.append({
                 "id": round_id,
                 "index": None,
                 "started_at": formal.get("timestamp"),
-                "status": "baseline_evaluation" if not records else "formal_only",
+                "status": ("evidence_unverified" if unverified else
+                           "baseline_evaluation" if not records else "formal_only"),
                 "error_type": None,
                 "input_sha256": source_sha,
                 "output_sha256": source_sha,
@@ -2491,7 +2908,7 @@ def _round_records(run: Path, formals: list[dict], decisions: dict[str, list[dic
                 "formal": formal,
                 "usage": None,
                 "source_kind": "formal",
-                "formal_binding": "formal_only",
+                "formal_binding": "unverified" if unverified else "formal_only",
                 "diff_available": False,
             })
         else:
@@ -2512,7 +2929,8 @@ def _round_records(run: Path, formals: list[dict], decisions: dict[str, list[dic
     best_index = None
     for index, record in enumerate(records):
         formal = record.get("formal")
-        if formal and formal.get("score") is not None and formal.get("full_passed"):
+        if (formal and formal.get("score") is not None and formal.get("full_passed")
+                and formal.get("evidence_verified") is not False):
             prior = best
             if best is None or formal["score"] >= best:
                 best = formal["score"]
@@ -2533,7 +2951,12 @@ def _pipeline(run: Path, rounds: list[dict], formals: list[dict], events: list[d
     digest = sha256_file(source)
     latest_preflight = read_json(run / "workspace/latest-preflight.json", default=None)
     feedback = read_json(run / "workspace/performance-feedback.json", default=None)
-    current_formal = next((row for row in formals if row.get("source_sha256") == digest), None)
+    current_formal = next((row for row in formals
+                           if row.get("source_sha256") == digest
+                           and row.get("evidence_verified") is not False), None)
+    current_unverified = next((row for row in formals
+                               if row.get("source_sha256") == digest
+                               and row.get("evidence_verified") is False), None)
     context_brief = run / "workspace/context-brief.json"
     paired = sorted(run.glob("paired-*"))
     stages = []
@@ -2581,16 +3004,21 @@ def _pipeline(run: Path, rounds: list[dict], formals: list[dict], events: list[d
         iso_mtime(run / "workspace/latest-preflight.json"), preflight_status,
     )
     evaluate_status = None
+    evaluate_detail = "当前源码尚无正式完整评测"
     if current_formal:
         evaluate_status = "done" if current_formal.get("full_passed") else "failed"
+        evaluate_detail = (f"{current_formal.get('directory')}：geo_mean={current_formal.get('score')}，"
+                           f"{'完整通过' if current_formal.get('full_passed') else '存在失败'}")
+    elif current_unverified:
+        evaluate_status = "failed"
+        reason = ((current_unverified.get("evidence") or {}).get("reason")
+                  or "正式评测声明的源码与 candidate.py 字节不一致")
+        evaluate_detail = f"{current_unverified.get('directory')}：证据绑定校验失败（{reason}）"
     elif not preflight_ok:
         evaluate_status = "blocked"
     add(
-        "evaluate", bool(current_formal),
-        (f"{current_formal.get('directory')}：geo_mean={current_formal.get('score')}，"
-         f"{'完整通过' if current_formal.get('full_passed') else '存在失败'}")
-        if current_formal else "当前源码尚无正式完整评测",
-        current_formal.get("timestamp") if current_formal else None, evaluate_status,
+        "evaluate", bool(current_formal), evaluate_detail,
+        (current_formal or current_unverified or {}).get("timestamp"), evaluate_status,
     )
     feedback_sha = ((feedback or {}).get("result") or {}).get("source_sha256") or (feedback or {}).get("source_sha256")
     feedback_ok = bool(feedback) and feedback_sha == digest
@@ -2614,12 +3042,16 @@ def state_summary(run_reference: str | None = None, *, distribution: Path | None
     stages = _pipeline(run, rounds, formals, events)
     source = current_source(run)
     digest = sha256_file(source)
-    best = max((row for row in formals if row.get("full_passed") and row.get("score") is not None),
+    best = max((row for row in formals if row.get("full_passed") and row.get("score") is not None
+                and row.get("evidence_verified") is not False),
                key=lambda row: row["score"], default=None)
-    accepted_best = max((row for row in formals if row.get("accepted") and row.get("score") is not None),
+    accepted_best = max((row for row in formals if row.get("accepted") and row.get("score") is not None
+                         and row.get("evidence_verified") is not False),
                         key=lambda row: row["score"], default=None)
-    current_candidates = [row for row in formals if row.get("source_sha256") == digest]
+    current_candidates = [row for row in formals if row.get("source_sha256") == digest
+                          and row.get("evidence_verified") is not False]
     current_formal = max(current_candidates, key=lambda row: row.get("timestamp") or "", default=None)
+    unverified_formals = [row for row in formals if row.get("evidence_verified") is False]
     jobs = [refresh_job(job) for job in load_jobs() if job.get("run_id") == entry.get("id")]
     active_stage = next((stage for stage in stages if stage["status"] in {"pending", "blocked", "failed"}), stages[-1])
     status_code = controller.get("status") or ("prepared" if not rounds else "active")
@@ -2637,6 +3069,7 @@ def state_summary(run_reference: str | None = None, *, distribution: Path | None
             "threshold": config.get("threshold"),
             "active_source": source.name,
             "source_sha256": digest,
+            "start_source": entry.get("start_source"),
             "phase": config.get("phase"),
             "formal_cases": config.get("formal_cases"),
             "backend": config.get("backend", "ascend"),
@@ -2654,6 +3087,7 @@ def state_summary(run_reference: str | None = None, *, distribution: Path | None
         "summary": {
             "rounds": len(rounds),
             "formals": len(formals),
+            "unverified_formals": len(unverified_formals),
             "best": best,
             "accepted_best": accepted_best,
             "current": current_formal,
@@ -2754,6 +3188,7 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
                     "full_passed": formal.get("full_passed"),
                     "decision": formal.get("decision"),
                     "source_sha256": formal.get("source_sha256"),
+                    "evidence_verified": formal.get("evidence_verified"),
                     "backend": formal.get("backend"),
                     "reference_kind": formal.get("reference_kind") or state.get("run", {}).get("reference_kind"),
                     "harness": formal.get("harness"),
@@ -2791,6 +3226,7 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
                 "full_passed": formal.get("full_passed"),
                 "decision": formal.get("decision"),
                 "source_sha256": formal.get("source_sha256"),
+                "evidence_verified": formal.get("evidence_verified"),
                 "backend": formal.get("backend"),
                 "reference_kind": formal.get("reference_kind") or state.get("run", {}).get("reference_kind"),
                 "harness": formal.get("harness"),
@@ -2810,7 +3246,8 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
     for index, point in enumerate(points):
         kind = point.get("reference_kind") or "unknown"
         best = running.get(kind)
-        if point.get("full_passed") and point.get("score") is not None:
+        if (point.get("full_passed") and point.get("score") is not None
+                and point.get("evidence_verified") is not False):
             if best is None or point["score"] >= best:
                 best = point["score"]
                 best_index_by_kind[kind] = index
@@ -2829,7 +3266,8 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
         "total_points": len(points),
         "attempts": attempts[-limit:] if limit else attempts,
         "best": max((point for point in points
-                     if point.get("reference_kind") == (points[-1].get("reference_kind") if points else None)),
+                     if point.get("reference_kind") == (points[-1].get("reference_kind") if points else None)
+                     and point.get("evidence_verified") is not False),
                     key=lambda item: item.get("score") or float("-inf"), default=None),
         "best_by_reference": {kind: score for kind, score in running.items() if score is not None},
         "reference_kinds": sorted({point.get("reference_kind") for point in points if point.get("reference_kind")}),
@@ -2865,6 +3303,7 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
         "runs": len(runs),
         "formal_points": 0,
         "attempts": 0,
+        "unverified_points": 0,
     }
     for row in rows:
         name = row.get("operator")
@@ -2877,6 +3316,7 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
         attempts_rows = history.get("attempts") or []
         formal = len(points)
         attempts = len(attempts_rows)
+        unverified = sum(1 for point in points if point.get("evidence_verified") is False)
         stamps = [point.get("timestamp") for point in points if point.get("timestamp")]
         stamps += [attempt.get("timestamp") for attempt in attempts_rows if attempt.get("timestamp")]
         last_at = max(stamps) if stamps else None
@@ -2893,6 +3333,7 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
                 "full_passed": point.get("full_passed"),
                 "decision": point.get("decision"),
                 "source_sha256": point.get("source_sha256"),
+                "evidence_verified": point.get("evidence_verified"),
                 "backend": point.get("backend"),
                 "reference_kind": point.get("reference_kind"),
                 "method": point.get("method"),
@@ -2901,6 +3342,7 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
             totals["accepted"] += 1
         totals["formal_points"] += formal
         totals["attempts"] += attempts
+        totals["unverified_points"] += unverified
         operators.append({
             "operator": name,
             "status": row.get("status"),
@@ -2909,6 +3351,7 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
             "runs": len([entry for entry in runs if entry.get("operator") == name]),
             "formal_points": formal,
             "attempts": attempts,
+            "unverified_points": unverified,
             "best_score": best_point.get("score") if best_point else None,
             "best_full_passed": bool(best_point and best_point.get("full_passed")),
             "best_run_id": best_point.get("run_id") if best_point else None,

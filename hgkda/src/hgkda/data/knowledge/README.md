@@ -44,3 +44,14 @@ Retrieval:
 - `hgkda.context.knowledge(operator)` selects exact operator records first, then records
   explicitly marked `transferable_by_type`, and includes normative documents.
 - The MCP plugin exposes the index through `kda_wiki_search` and `kda://wiki/...` resources.
+  Search filters metadata first, then scans at most 64 KiB of each candidate body with
+  whole-token matching (prefix for 3+ characters) and a small alias map (`ub`/`mte`/`ptr`).
+  Results report `matched_in` and a bounded snippet, rank `validated` above
+  `observed_failure` and `historically_observed`, and support `offset` paging.
+
+Validation:
+
+- `knowledge_build --check` rejects invalid status values, malformed `source_sha256`,
+  dangling `supersedes`/`superseded_by`, incomplete `mechanisms/order.json`, filename/id
+  mismatches, type-directory mismatches, malformed evidence entries, and broken generated
+  Markdown links. It also fails when generated files are stale.

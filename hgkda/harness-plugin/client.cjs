@@ -21,14 +21,18 @@ window.__ModuleLoader__.load({
         {
           width: edge,
           height: edge,
-          viewBox: "0 0 16 16",
-          fill: "currentColor",
+          viewBox: "0 0 24 24",
           "aria-hidden": "true",
           focusable: "false",
         },
-        react.createElement("rect", { x: 2, y: 8.5, width: 2.6, height: 5.5, rx: 0.8 }),
-        react.createElement("rect", { x: 6.7, y: 5, width: 2.6, height: 9, rx: 0.8 }),
-        react.createElement("rect", { x: 11.4, y: 2, width: 2.6, height: 12, rx: 0.8 }),
+        react.createElement("path", {
+          d: "M12 2.5 20.4 7.25v9.5L12 21.5 3.6 16.75v-9.5Z",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: 1.8,
+          strokeLinejoin: "round",
+        }),
+        react.createElement("rect", { x: 8.2, y: 8.2, width: 7.6, height: 7.6, rx: 1.8, fill: "currentColor" }),
       )
     }
 
@@ -81,7 +85,7 @@ window.__ModuleLoader__.load({
           { style: { display: "flex", minHeight: "calc(100vh - 48px)", height: "100%" } },
           react.createElement("iframe", {
             src,
-            title: "HG-KDA 优化历史",
+            title: "HG-KDA 通用算子优化平台",
             style: { flex: "1 1 auto", width: "100%", minHeight: "calc(100vh - 48px)", border: 0, display: "block", background: "transparent" },
           }),
         )
@@ -110,6 +114,7 @@ window.__ModuleLoader__.load({
       }
       const children = [
         react.createElement("h2", { key: "title", style: { margin: 0, fontSize: 18 } }, "HG-KDA"),
+        react.createElement("p", { key: "subtitle", style: { margin: "4px 0 0", opacity: 0.7, fontSize: 12 } }, "通用算子优化平台 · 多后端算子诊断与优化"),
         react.createElement("p", { key: "message", style: { margin: "8px 0 0", maxWidth: 760 } }, message),
       ]
       if (detail && !pythonError && mcpState !== "failed") {

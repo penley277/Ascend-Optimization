@@ -1,11 +1,14 @@
+<img src="harness-plugin/assets/logo.svg" alt="HG-KDA" width="64" height="64">
+
 # HG-KDA
 
-Hardware-Grounded Kernel Design Agent diagnoses Ascend NPU and NVIDIA GPU operators
-using paired hardware profiling, source and compiled IR, instruction hotspot regions,
-pipeline timelines, and versioned knowledge. An agent skill guides the model; a
-standalone Python core computes evidence; optional adapters connect to collection and
-evaluation. Offline analysis uses the Python standard library. The host supplies the
-model.
+Hardware-Grounded Kernel Design Agent (HG-KDA) is a general operator optimization
+platform and agent skill. It diagnoses operators across supported backends (currently
+Ascend NPU and NVIDIA GPU deliveries, plus task-defined evaluators) using paired
+hardware profiling, source and compiled IR, instruction hotspot regions, pipeline
+timelines, and versioned knowledge. An agent skill guides the model; a standalone
+Python core computes evidence; optional adapters connect to collection and evaluation.
+Offline analysis uses the Python standard library. The host supplies the model.
 
 ## Install
 
@@ -54,7 +57,7 @@ regions. Existing outputs are not overwritten. See [examples](docs/examples.md),
 | Hardware telemetry | Optional cross-vendor HG-Profiler probe/sample of utilization, memory, thermal, power, and clocks, kept separate from paired evidence |
 | [Knowledge index](src/hgkda/data/knowledge/README.md) | Structured normative, backend, operator, and mechanism records with a generated index |
 | Context and knowledge | Source-bound evidence, scoped retrieval, and validated deduplication |
-| Evaluation | Strict Triton screening, reviewed formal requests, full results, and performance feedback |
+| Evaluation | Candidate screening, reviewed formal requests, full results, and performance feedback; delivered Ascend operators keep strict Triton rules |
 | Upstream acceptance | Explicit external FlagGems import checks, native correctness tests, and benchmarks |
 
 Fix source and contract, collect paired evidence, inspect source/IR and simulator

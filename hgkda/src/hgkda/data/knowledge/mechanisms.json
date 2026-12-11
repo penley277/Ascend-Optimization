@@ -4,6 +4,7 @@
   "records": [
     {
       "id": "log10-regions-wait-transfer",
+      "title": "log10 wait and transfer regions",
       "operators": [
         "log10_"
       ],
@@ -29,6 +30,7 @@
     },
     {
       "id": "log10-layout-and-streaming",
+      "title": "log10 layout and streaming",
       "operators": [
         "log10_"
       ],
@@ -73,6 +75,7 @@
     },
     {
       "id": "selu-compiled-launch-path",
+      "title": "selu compiled launch path",
       "operators": [
         "selu_"
       ],
@@ -166,6 +169,7 @@
     },
     {
       "id": "pointwise-signed-zero",
+      "title": "Pointwise signed zero",
       "operators": [
         "negative_"
       ],
@@ -185,6 +189,7 @@
     },
     {
       "id": "expm1-precision-buffer",
+      "title": "expm1 precision and buffer",
       "operators": [
         "expm1_"
       ],
@@ -205,6 +210,7 @@
     },
     {
       "id": "gemm-reuse-direction",
+      "title": "GEMM reuse direction",
       "operators": [
         "matmul_bias_activation"
       ],
@@ -224,6 +230,7 @@
     },
     {
       "id": "scatter-scalarized-lowering",
+      "title": "Scatter scalarized lowering",
       "operators": [
         "scatter_add"
       ],
@@ -244,6 +251,7 @@
     },
     {
       "id": "qkv-layout-precision",
+      "title": "QKV layout and precision",
       "operators": [
         "transform_bias_rescale_qkv"
       ],
@@ -263,6 +271,7 @@
     },
     {
       "id": "reference-stability",
+      "title": "Reference stability",
       "operators": [
         "cumulative_trapezoid",
         "_conj_physical",

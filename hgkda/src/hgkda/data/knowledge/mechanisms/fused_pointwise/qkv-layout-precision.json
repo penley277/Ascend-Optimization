@@ -1,5 +1,6 @@
 {
   "id": "qkv-layout-precision",
+  "title": "QKV layout and precision",
   "operators": [
     "transform_bias_rescale_qkv"
   ],

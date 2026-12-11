@@ -184,9 +184,13 @@ function readDashboardState() {
 function dashboardUnavailable(message) {
   const text = escapeHtml(message || 'dashboard is not running')
   const page = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
-<meta http-equiv="refresh" content="3"><title>HG-KDA</title>
+<meta http-equiv="refresh" content="3"><title>HG-KDA · 通用算子优化平台</title>
 <body style="margin:0;padding:32px;font:14px/1.6 system-ui,sans-serif;background:#f4f1ea;color:#201c17">
-<h1 style="font-size:18px">HG-KDA dashboard 尚未运行</h1>
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#1f4e79"/><path d="M12 2.5 20.4 7.25v9.5L12 21.5 3.6 16.75v-9.5Z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><ellipse cx="12" cy="12" rx="8.2" ry="3.4" transform="rotate(-30 12 12)" fill="none" stroke="#fff" stroke-width="1.15" opacity=".92"/><rect x="8.6" y="8.6" width="6.8" height="6.8" rx="1.6" fill="#fff"/><circle cx="19.4" cy="7.7" r="1.2" fill="#fff"/></svg>
+<div><h1 style="font-size:18px;margin:0">HG-KDA</h1><p style="margin:0;color:#6d655a;font-size:12px">通用算子优化平台</p></div>
+</div>
+<h2 style="font-size:16px;margin:0">dashboard 尚未运行</h2>
 <p>MCP server 启动时会自动启动 dashboard，本页每 3 秒重试；也可以在会话中调用 <code>kda_dashboard</code>（action=ensure）。</p>
 <p style="color:#6d655a">${text}</p></body></html>`
   return new Response(page, {

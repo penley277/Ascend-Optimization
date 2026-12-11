@@ -31,7 +31,7 @@ def read_json_argument(value: str | None):
 
 
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(description="HG-KDA kernel design 插件控制面")
+    root = argparse.ArgumentParser(description="HG-KDA 通用算子优化插件控制面")
     root.add_argument("--pretty", action="store_true")
     commands = root.add_subparsers(dest="command", required=True)
 
@@ -58,6 +58,8 @@ def parser() -> argparse.ArgumentParser:
     start.add_argument("--policy", choices=["performance_first", "target_only"], default="performance_first")
     start.add_argument("--threshold", type=float)
     start.add_argument("--label")
+    start.add_argument("--start-from", help="已登记运行 id/目录；从该运行的精确源码热启动")
+    start.add_argument("--start-source", help="best、轮次标识或 64 位源码 SHA；默认 best")
 
     status = commands.add_parser("status", help="运行状态或运行列表")
     status.add_argument("--run")
@@ -85,6 +87,15 @@ def parser() -> argparse.ArgumentParser:
     record.add_argument("--method")
     record.add_argument("--all-branches", action="store_true")
     record.add_argument("--dependencies", action="store_true")
+
+    restore = commands.add_parser("restore", help="把精确源码恢复到候选（不导入评分）")
+    restore.add_argument("--run")
+    restore.add_argument("--sha", dest="source_sha256")
+    restore.add_argument("--round")
+    restore.add_argument("--from-run")
+    restore.add_argument("--expected-sha")
+    restore.add_argument("--reason", required=True)
+    restore.add_argument("--dry-run", action="store_true")
 
     launch = commands.add_parser("launch", help="启动无头 DeepSeek harness")
     launch.add_argument("--run")
@@ -160,6 +171,8 @@ def main(argv=None) -> int:
                     threshold=args.threshold,
                     label=args.label,
                     trusted=args.trusted,
+                    start_from=args.start_from,
+                    start_source=args.start_source,
                 ), args.pretty)
             if not args.operator:
                 raise core.KdaError("start 需要 --operator 或 --task")
@@ -172,6 +185,8 @@ def main(argv=None) -> int:
                 optimization_policy=args.policy,
                 threshold=args.threshold,
                 label=args.label,
+                start_from=args.start_from,
+                start_source=args.start_source,
             ), args.pretty)
         if args.command == "status":
             if args.all:
@@ -218,6 +233,16 @@ def main(argv=None) -> int:
                 dependencies_reviewed=args.dependencies or bool(document.get("dependencies_reviewed")),
                 reviewed_host_bridges=document.get("reviewed_host_bridges") or [],
                 source_sha256=document.get("source_sha256"),
+            ), args.pretty)
+        if args.command == "restore":
+            return emit(core.restore(
+                run_reference=args.run,
+                source_sha256=args.source_sha256,
+                round_id=args.round,
+                source_run=args.from_run,
+                expected_source_sha256=args.expected_sha,
+                reason=args.reason,
+                dry_run=args.dry_run,
             ), args.pretty)
         if args.command == "launch":
             return emit(core.launch_design(

@@ -1,5 +1,6 @@
 {
   "id": "gemm-reuse-direction",
+  "title": "GEMM reuse direction",
   "operators": [
     "matmul_bias_activation"
   ],

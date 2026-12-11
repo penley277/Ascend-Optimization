@@ -16,10 +16,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import posixpath
+import re
 import sys
 from pathlib import Path
 
 KINDS = ("normative", "backend", "mechanism", "operator")
+STATUSES = {"draft", "validated", "historically_observed", "observed_failure", "deprecated"}
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 
 
 def sha(path: Path) -> str:
@@ -66,6 +71,134 @@ def summary_of(text: str, fallback: str = "") -> str:
 def mechanism_files(root: Path) -> list[Path]:
     return sorted(path for path in (root / "mechanisms").glob("*/*.json")
                   if path.parent.name != "legacy")
+
+
+def validate_inputs(root: Path) -> list[str]:
+    """Reject malformed or dangling mechanism records before generating anything."""
+    errors: list[str] = []
+    order_path = root / "mechanisms/order.json"
+    order: list[str] = []
+    if order_path.is_file():
+        try:
+            value = read(order_path)
+        except (OSError, ValueError) as error:
+            errors.append(f"mechanisms/order.json: cannot read JSON: {error}")
+            value = {}
+        ids = value.get("ids") if isinstance(value, dict) else None
+        if not isinstance(ids, list) or not all(isinstance(item, str) and item for item in ids):
+            errors.append("mechanisms/order.json: ids must be a non-empty list of ids")
+        else:
+            order = ids
+    records: dict[str, tuple[dict, Path]] = {}
+    for path in mechanism_files(root):
+        relative = path.relative_to(root).as_posix()
+        try:
+            record = read(path)
+        except (OSError, ValueError) as error:
+            errors.append(f"{relative}: cannot read JSON: {error}")
+            continue
+        if not isinstance(record, dict):
+            errors.append(f"{relative}: mechanism record must be an object")
+            continue
+        record_id = record.get("id")
+        if not isinstance(record_id, str) or not record_id:
+            errors.append(f"{relative}: mechanism without id")
+            continue
+        if record_id in records:
+            errors.append(f"{relative}: duplicate mechanism id {record_id!r}")
+            continue
+        records[record_id] = (record, path)
+        for key in ("operators", "types", "status", "signal", "mechanism", "action", "constraints", "source_sha256"):
+            if key not in record:
+                errors.append(f"{relative}: missing {key}")
+        if record.get("status") not in STATUSES:
+            errors.append(f"{relative}: status must be one of {', '.join(sorted(STATUSES))}")
+        if not SHA256.fullmatch(str(record.get("source_sha256") or "")):
+            errors.append(f"{relative}: source_sha256 must be 64 lowercase hex characters")
+        version = record.get("version", 1)
+        if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+            errors.append(f"{relative}: version must be a positive integer")
+        if "title" in record and (not isinstance(record["title"], str) or not record["title"].strip()):
+            errors.append(f"{relative}: title must be a non-empty string")
+        for key in ("operators", "types", "constraints"):
+            value = record.get(key)
+            if not isinstance(value, list) or not value:
+                errors.append(f"{relative}: {key} must be a non-empty list")
+            elif not all(isinstance(item, str) and item.strip() for item in value):
+                errors.append(f"{relative}: {key} must contain non-empty strings")
+        types = record.get("types")
+        if isinstance(types, list) and path.parent.name not in types:
+            errors.append(f"{relative}: types must include its directory name {path.parent.name!r}")
+        if path.stem != record_id:
+            errors.append(f"{relative}: file name must equal mechanism id {record_id!r}")
+        evidence = record.get("evidence", [])
+        if not isinstance(evidence, list):
+            errors.append(f"{relative}: evidence must be a list")
+        else:
+            for index, item in enumerate(evidence):
+                if isinstance(item, str):
+                    if not item.strip():
+                        errors.append(f"{relative}: evidence[{index}] is empty")
+                elif isinstance(item, dict):
+                    if not isinstance(item.get("path"), str) or not item["path"].strip():
+                        errors.append(f"{relative}: evidence[{index}] needs a path")
+                    if "sha256" in item and not SHA256.fullmatch(str(item["sha256"])):
+                        errors.append(f"{relative}: evidence[{index}].sha256 must be 64 lowercase hex characters")
+                else:
+                    errors.append(f"{relative}: evidence[{index}] must be a string or object")
+        for key, one in (("supersedes", False), ("superseded_by", True)):
+            value = record.get(key)
+            if value is None:
+                continue
+            if one:
+                if not isinstance(value, str) or not value:
+                    errors.append(f"{relative}: {key} must be a mechanism id")
+            elif (not isinstance(value, list)
+                  or not all(isinstance(item, str) and item for item in value)):
+                errors.append(f"{relative}: {key} must be a list of mechanism ids")
+    ids = set(records)
+    for record_id, (record, path) in records.items():
+        relative = path.relative_to(root).as_posix()
+        for item in record.get("supersedes") or []:
+            if item == record_id:
+                errors.append(f"{relative}: supersedes cannot reference itself")
+            elif item not in ids:
+                errors.append(f"{relative}: supersedes unknown id {item!r}")
+        target = record.get("superseded_by")
+        if target == record_id:
+            errors.append(f"{relative}: superseded_by cannot reference itself")
+        elif target and target not in ids:
+            errors.append(f"{relative}: superseded_by unknown id {target!r}")
+    if order:
+        if len(order) != len(set(order)):
+            errors.append("mechanisms/order.json: duplicate ids")
+        unknown = sorted(set(order) - ids)
+        if unknown:
+            errors.append("mechanisms/order.json: unknown ids " + ", ".join(unknown))
+        missing = sorted(ids - set(order))
+        if missing:
+            errors.append("mechanisms/order.json: missing ids " + ", ".join(missing))
+    return errors
+
+
+def validate_links(root: Path, outputs: dict[str, str]) -> list[str]:
+    known = set(outputs) | {path.relative_to(root).as_posix()
+                            for path in root.rglob("*") if path.is_file()}
+    errors: list[str] = []
+    for relative, text in outputs.items():
+        if not relative.endswith(".md"):
+            continue
+        base = posixpath.dirname(relative)
+        for target in LINK.findall(text):
+            target = target.split("#", 1)[0].strip()
+            if not target or "://" in target or target.startswith("mailto:"):
+                continue
+            resolved = posixpath.normpath(posixpath.join(base, target))
+            if resolved in {".", ".."} or resolved.startswith("../"):
+                errors.append(f"{relative}: link escapes knowledge root: {target}")
+            elif resolved not in known:
+                errors.append(f"{relative}: broken link: {target}")
+    return errors
 
 
 def load_records(root: Path) -> list[dict]:
@@ -144,7 +277,8 @@ def mechanism_entries(root: Path) -> list[dict]:
             "id": "mechanism/" + primary + "/" + record["id"],
             "kind": "mechanism",
             "title": record.get("title") or record["id"],
-            "summary": str(record["signal"])[:240],
+            "summary": (" · ".join(part for part in (record.get("mechanism"), record.get("action")) if part)
+                        or str(record.get("signal") or ""))[:240],
             "path": path.relative_to(root).as_posix(),
             "sha256": sha(path),
             "status": record.get("status"),
@@ -263,7 +397,17 @@ def main(argv=None) -> int:
     parser.add_argument("--check", action="store_true", help="fail if generated files are stale")
     args = parser.parse_args(argv)
     root = (args.root or default_root()).resolve()
+    errors = validate_inputs(root)
+    if errors:
+        for error in errors:
+            print(error, file=sys.stderr)
+        return 1
     outputs = build(root)
+    link_errors = validate_links(root, outputs)
+    if link_errors:
+        for error in link_errors:
+            print(error, file=sys.stderr)
+        return 1
     stale = []
     for relative, expected in outputs.items():
         path = root / relative

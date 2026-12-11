@@ -1,5 +1,6 @@
 {
   "id": "reference-stability",
+  "title": "Reference stability",
   "operators": [
     "cumulative_trapezoid",
     "_conj_physical",

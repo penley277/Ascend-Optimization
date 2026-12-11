@@ -17,7 +17,12 @@
     overviewActive: false,
     diff: null,
     loading: false,
-    timer: null
+    timer: null,
+    runsSignature: null,
+    operatorsSignature: null,
+    viewSignature: null,
+    overviewSignature: null,
+    modalReturnFocus: null
   };
 
   function qs(name) {
@@ -58,6 +63,22 @@
   }
 
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function stable(value) {
+    if (Array.isArray(value)) return value.map(stable);
+    if (value && typeof value === "object") {
+      var out = {};
+      Object.keys(value).sort().forEach(function (key) {
+        if (key !== "generated_at") out[key] = stable(value[key]);
+      });
+      return out;
+    }
+    return value;
+  }
+
+  function signature(value) {
+    try { return JSON.stringify(stable(value)); } catch (error) { return ""; }
+  }
 
   function api(path, params) {
     var url = new URL(BASE + path, location.origin);
@@ -118,6 +139,27 @@
     return el("span", { class: klass, text: text });
   }
 
+  function evidenceReason(formal) {
+    var evidence = (formal && formal.evidence) || {};
+    return evidence.reason || "正式评测声明的源码与 candidate.py 字节不一致";
+  }
+
+  function evidenceBadge(formal) {
+    if (!formal) return el("span", { class: "muted", text: "—" });
+    if (formal.evidence_verified === false) {
+      return el("span", { class: "badge bad", text: "证据不符", title: evidenceReason(formal) });
+    }
+    if (formal.evidence_verified === true) {
+      return el("span", { class: "badge ok", text: "已校验" });
+    }
+    return el("span", { class: "badge", text: "未校验", title: "缺少 candidate.py 或声明的源码身份" });
+  }
+
+  function startSourceLabel(start) {
+    if (!start) return "—";
+    return (start.from_run || "来源") + " · " + shortSha(start.from_source_sha256);
+  }
+
   function showError(error) {
     var banner = document.getElementById("error");
     if (!error) { banner.hidden = true; banner.textContent = ""; return; }
@@ -145,7 +187,13 @@
     return Promise.all([api("/api/runs"), api("/api/operators")]).then(function (values) {
       state.runs = values[0].runs || [];
       state.operators = values[1].rows || [];
-      renderSidebar();
+      var runsSignature = signature(state.runs);
+      var operatorsSignature = signature(state.operators);
+      if (runsSignature !== state.runsSignature || operatorsSignature !== state.operatorsSignature) {
+        state.runsSignature = runsSignature;
+        state.operatorsSignature = operatorsSignature;
+        renderSidebar();
+      }
       setConnection("已连接", "pill-ok");
     }).catch(function (error) {
       setConnection("连接失败", "pill-bad");
@@ -189,6 +237,7 @@
         }
         if (!state.roundId && rounds.length) state.roundId = rounds[rounds.length - 1].id;
         updateUrl();
+        state.viewSignature = signature({ run: state.run, history: state.history });
         renderAll();
       });
     }).catch(function (error) {
@@ -204,12 +253,18 @@
     if (state.overviewActive) { loadOverview(); return; }
     if (!state.runId) return;
     api("/api/state", { run: state.runId }).then(function (run) {
-      state.run = run;
       var operator = run.run && run.run.operator;
       var currentRound = state.roundId;
       return api("/api/history", { operator: operator }).then(function (history) {
+        var next = signature({ run: run, history: history });
+        state.run = run;
         state.history = history;
         if (currentRound) state.roundId = currentRound;
+        if (next === state.viewSignature) {
+          setConnection("已连接", "pill-ok");
+          return;
+        }
+        state.viewSignature = next;
         renderAll();
       });
     }).catch(function (error) {
@@ -246,6 +301,7 @@
     state.diff = null;
     document.getElementById("run-view").classList.add("hidden");
     document.getElementById("overview").classList.remove("hidden");
+    state.overviewSignature = null;
     updateUrl();
     loadOverview();
   }
@@ -260,7 +316,10 @@
   function loadOverview() {
     state.loading = true;
     return api("/api/overview").then(function (overview) {
+      var next = signature(overview);
       state.overview = overview;
+      if (next === state.overviewSignature) return;
+      state.overviewSignature = next;
       renderAll();
     }).catch(function (error) {
       showError(error);
@@ -286,7 +345,8 @@
       fact("算子", String(totals.operators || 0)),
       fact("已接收", String(totals.accepted || 0)),
       fact("运行", String(totals.runs || 0)),
-      fact("正式点", String(totals.formal_points || 0), "big")
+      fact("正式点", String(totals.formal_points || 0), "big"),
+      fact("证据未通过", String(totals.unverified_points || 0), totals.unverified_points ? "bad" : "")
     ));
 
     var cards = document.getElementById("overview-cards");
@@ -296,9 +356,10 @@
       ["已接收", totals.accepted || 0],
       ["已登记运行", totals.runs || 0],
       ["正式评测点", totals.formal_points || 0],
-      ["未计分尝试", totals.attempts || 0]
+      ["未计分尝试", totals.attempts || 0],
+      ["证据未通过", totals.unverified_points || 0]
     ].forEach(function (item) {
-      cards.appendChild(el("div", { class: "overview-card" },
+      cards.appendChild(el("div", { class: "overview-card" + (item[0] === "证据未通过" && item[1] ? " warn" : "") },
         el("span", { class: "label", text: item[0] }),
         el("span", { class: "value", text: String(item[1]) })
       ));
@@ -387,11 +448,19 @@
         tabindex: "0",
         on: {
           click: function () { showOperator(row.operator); },
-          keydown: function (event) { if (event.key === "Enter") showOperator(row.operator); }
+          keydown: function (event) {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              showOperator(row.operator);
+            }
+          }
         }
       },
         el("td", null, el("span", { class: row.accepted ? "ok" : "", text: row.operator })),
-        el("td", null, statusBadge(row.status || "unknown")),
+        el("td", null,
+          statusBadge(row.status || "unknown"),
+          row.unverified_points ? el("span", { class: "badge bad", text: "证据 " + row.unverified_points, title: "该算子的正式点中存在源码绑定失败" }) : null
+        ),
         el("td", { class: "num", text: row.cann_score === null || row.cann_score === undefined ? "—" : fmtScore(row.cann_score) }),
         el("td", { class: "num " + bestClass, text: row.best_score === null || row.best_score === undefined ? "—" : fmtScore(row.best_score) }),
         el("td", { class: "num", text: String(row.runs || 0) }),
@@ -413,14 +482,24 @@
         tabindex: "0",
         on: {
           click: function () { openOverviewPoint(row); },
-          keydown: function (event) { if (event.key === "Enter") openOverviewPoint(row); }
+          keydown: function (event) {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              openOverviewPoint(row);
+            }
+          }
         }
       },
         el("td", { class: "mono", text: fmtTime(row.timestamp) }),
         el("td", { text: row.operator }),
         el("td", { class: "mono", text: row.round || "—" }),
-        el("td", { class: "num " + (row.full_passed ? "ok" : "bad"), text: fmtScore(row.score) }),
-        el("td", null, statusBadge(row.full_passed ? "passed" : (row.decision || "unknown"))),
+        el("td", { class: "num " + (row.evidence_verified === false ? "bad" : (row.full_passed ? "ok" : "bad")),
+                   text: fmtScore(row.score),
+                   title: row.evidence_verified === false ? "证据绑定失败：声明源码与 candidate.py 不一致" : null }),
+        el("td", null,
+          statusBadge(row.full_passed ? "passed" : (row.decision || "unknown")),
+          row.evidence_verified === false ? el("span", { class: "badge bad", text: "证据不符" }) : null
+        ),
         el("td", { class: "mono", text: shortSha(row.source_sha256) })
       ));
     });
@@ -601,7 +680,10 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
         el("span", { class: "pill " + statusKlass, text: status.label || status.code }),
         el("span", { text: "阶段：" + (status.stage || "—") }),
         el("span", { text: "策略：" + (run.policy || "—") }),
-        el("span", { text: "后端：" + (run.backend || "ascend") })
+        el("span", { text: "后端：" + (run.backend || "ascend") }),
+        summary.unverified_formals
+          ? el("span", { class: "pill pill-bad", text: "证据校验失败 " + summary.unverified_formals, title: "这些正式点的声明源码与 candidate.py 字节不一致，不进入最佳/历史包络" })
+          : null
       )
     ));
     box.appendChild(el("div", { class: "facts" },
@@ -609,7 +691,12 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       fact("当前源码", shortSha(run.source_sha256)),
       fact("参考", run.reference_kind || "—"),
       fact("轮次", String(summary.rounds || 0)),
-      fact("正式评测", String(summary.formals || 0))
+      fact("正式评测", String(summary.formals || 0)),
+      fact("证据校验",
+        summary.unverified_formals ? summary.unverified_formals + " 未通过"
+          : (summary.formals ? "全部通过" : "尚无"),
+        summary.unverified_formals ? "bad" : (summary.formals ? "ok" : "")),
+      run.start_source ? fact("热启动", startSourceLabel(run.start_source), "") : null
     ));
   }
 
@@ -646,9 +733,13 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     if (state.operatorView) {
       var detail = state.operatorView.detail || {};
       var history = state.operatorView.history || {};
+      var operatorPoints = history.points || [];
+      var operatorUnverified = operatorPoints.filter(function (point) { return point.evidence_verified === false; }).length;
       addSummary(box, "交付分数", detail.index && detail.index.cann_score !== null ? fmtScore(detail.index.cann_score) : "—");
       addSummary(box, "历史正式点", String(history.total_points || 0));
       addSummary(box, "未计分尝试", String((history.attempts || []).length));
+      addSummary(box, "证据校验", operatorUnverified ? operatorUnverified + " 未通过" : (operatorPoints.length ? "全部通过" : "尚无"),
+        operatorUnverified ? "bad" : (operatorPoints.length ? "ok" : ""));
       addSummary(box, "已登记运行", String((detail.runs || []).length));
       addSummary(box, "合同正式用例", String((detail.manifest || {}).formal_cases || "—"));
       addSummary(box, "参考类别", (detail.manifest || {}).reference_kind || "—");
@@ -659,14 +750,18 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     var run = state.run.run || {};
     var summary = state.run.summary || {};
     var status = state.run.status || {};
+    var unverified = summary.unverified_formals || 0;
     addSummary(box, "状态", (status.label || status.code) + " · " + (status.stage || "—"));
     addSummary(box, "最佳合格", summary.best ? fmtScore(summary.best.score) : "—", summary.best ? "ok" : "");
     addSummary(box, "已接受最佳", summary.accepted_best ? fmtScore(summary.accepted_best.score) : "—");
     addSummary(box, "当前源码", shortSha(run.source_sha256));
+    addSummary(box, "证据校验", unverified ? unverified + " 未通过" : (summary.formals ? "全部通过" : "尚无"),
+      unverified ? "bad" : (summary.formals ? "ok" : ""));
     addSummary(box, "正式用例", String(run.formal_cases || "—"));
     addSummary(box, "阈值", run.threshold === null || run.threshold === undefined ? "—" : fmtScore(run.threshold));
     addSummary(box, "轮次 / 评测", (summary.rounds || 0) + " / " + (summary.formals || 0));
     addSummary(box, "创建时间", fmtTime(run.created_at));
+    if (run.start_source) addSummary(box, "起点来源", startSourceLabel(run.start_source));
 
     var jobs = state.run.jobs || [];
     if (jobs.length) {
@@ -704,6 +799,10 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     var captionText = kinds.length > 1
       ? "不同 reference_kind 分段显示，不互相连比"
       : "正式评测相对 " + kindName + " 参考的几何平均加速比";
+    var unverifiedPoints = rows.filter(function (row) { return row.evidence_verified === false; }).length;
+    if (unverifiedPoints) {
+      captionText += " · " + unverifiedPoints + " 个正式点证据绑定失败（孤立显示，不连入曲线/最佳包络）";
+    }
     if (baseline && baseline.score !== null && baseline.score !== undefined) {
       captionText += " · 交付起点 " + fmtScore(baseline.score) + "（" +
         (baseline.reference_kind || "独立参考") + "，独立参考，不连入曲线）";
@@ -754,14 +853,18 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     var segments = [];
     rows.forEach(function (row, index) {
       var kind = row.reference_kind || "unknown";
+      var unverified = row.evidence_verified === false;
       var last = segments[segments.length - 1];
-      if (!last || last.kind !== kind) { last = { kind: kind, items: [] }; segments.push(last); }
+      if (!last || last.kind !== kind || last.unverified !== unverified) {
+        last = { kind: kind, unverified: unverified, items: [] };
+        segments.push(last);
+      }
       last.items.push({ row: row, index: index });
     });
     function segmentPath(field) {
       var path = "";
       segments.forEach(function (segment) {
-        if (segment.items.length < 2) return;
+        if (segment.unverified || segment.items.length < 2) return;
         segment.items.forEach(function (item, position) {
           var value = field === "best" ? item.row.best_so_far : item.row.score;
           if (value === null || value === undefined) value = item.row.score;
@@ -781,11 +884,13 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
 
     rows.forEach(function (row, index) {
       var isBaseline = row.kind === "delivered" || row.kind === "baseline";
+      var unverified = row.evidence_verified === false;
       var group = svgEl("g", {
         class: "point",
         tabindex: "0",
         role: "button",
-        "aria-label": (row.round || row.label || "点") + " 分数 " + fmtScore(row.score)
+        "aria-label": (row.round || row.label || "点") + " 分数 " + fmtScore(row.score) +
+          (unverified ? " 证据绑定失败" : "")
       });
       if (isBaseline) {
         group.appendChild(svgEl("rect", {
@@ -794,8 +899,10 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
         }));
       } else {
         group.appendChild(svgEl("circle", {
-          cx: x(index), cy: y(row.score), r: row.retained ? 5.5 : 4.2,
-          fill: row.full_passed === false ? "var(--bad)" : (row.accepted ? "var(--ok)" : "var(--info)")
+          cx: x(index), cy: y(row.score), r: unverified ? 5.2 : (row.retained ? 5.5 : 4.2),
+          fill: unverified ? "var(--warn)" : (row.full_passed === false ? "var(--bad)" : (row.accepted ? "var(--ok)" : "var(--info)")),
+          stroke: unverified ? "var(--bad)" : null,
+          "stroke-dasharray": unverified ? "2 2" : null
         }));
       }
       group.addEventListener("click", function () {
@@ -856,6 +963,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     legend.appendChild(el("span", null, el("i", { class: "swatch-best" }), "最佳包络"));
     legend.appendChild(el("span", null, el("span", { class: "dot swatch-baseline" }), "交付起点（独立）"));
     legend.appendChild(el("span", null, el("i", { class: "swatch-bad" }), "未计分尝试"));
+    legend.appendChild(el("span", null, el("i", { class: "swatch-warn" }), "证据未通过"));
   }
 
   var tipNode = null;
@@ -870,6 +978,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     if (row.reference_kind) lines.push("参考 " + row.reference_kind);
     if (row.backend) lines.push("后端 " + row.backend);
     if (row.source_sha256) lines.push("源码 " + shortSha(row.source_sha256));
+    if (row.evidence_verified === false) lines.push("证据绑定失败：声明源码与 candidate.py 不一致");
     if (row.run_id) lines.push("运行 " + row.run_id);
     if (row.reason) lines.push("原因 " + row.reason);
     lines.forEach(function (line) { tip.appendChild(el("div", { class: "tip-row", text: line })); });
@@ -904,24 +1013,32 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       var preflightText = shared ? "同源码" : (preflight ? (preflight.status || "—") : (reviewKnown ? (round.review.present ? "待预检" : "缺审查") : "—"));
       var preflightKlass = shared ? "info" : (preflight && preflight.status === "passed" ? "ok" : (preflight && preflight.status === "failed" ? "bad" : (reviewKnown ? "warn" : "info")));
       var row = el("tr", {
-        "aria-selected": selected ? "true" : "false",
+        "aria-current": selected ? "true" : "false",
         tabindex: "0",
         on: {
           click: function () { selectRound(round.id); },
-          keydown: function (event) { if (event.key === "Enter") selectRound(round.id); }
+          keydown: function (event) {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              selectRound(round.id);
+            }
+          }
         }
       },
         el("td", { class: "num", text: String(round.index) }),
         el("td", { class: "mono", text: fmtTime(round.started_at) }),
         el("td", null, statusBadge(round.status)),
-        el("td", { class: "method" },
+        el("td", { class: "method", title: round.method || "" },
           el("div", { text: round.method || "—" }),
-          round.hypothesis ? el("div", { class: "hyp", text: round.hypothesis }) : null
+          round.hypothesis ? el("div", { class: "hyp", text: round.hypothesis, title: round.hypothesis }) : null
         ),
         el("td", { class: "mono", text: shortSha(round.output_sha256) }),
         el("td", null, el("span", { class: "badge " + preflightKlass, text: preflightText })),
-        el("td", { class: "num " + (formal ? (formal.full_passed ? "ok" : "bad") : "") },
-          formal ? fmtScore(formal.score) : "—"),
+        el("td", { class: "num " + (formal ? (formal.evidence_verified === false ? "bad" : (formal.full_passed ? "ok" : "bad")) : "") },
+          formal ? el("div", null,
+            el("span", { text: fmtScore(formal.score) }),
+            formal.evidence_verified === false ? el("div", null, evidenceBadge(formal)) : null
+          ) : "—"),
         el("td", null, round.retained ? el("span", { class: "badge ok", text: "保留" }) : el("span", { class: "muted", text: "—" }))
       );
       body.appendChild(row);
@@ -975,7 +1092,9 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
         var run = state.run.run || {};
         box.appendChild(el("div", { class: "kv" },
           el("dt", { text: "当前源码" }), el("dd", { class: "mono", text: run.source_sha256 || "—" }),
-          el("dt", { text: "运行目录" }), el("dd", { class: "mono", text: run.directory || "—" })
+          el("dt", { text: "运行目录" }), el("dd", { class: "mono", text: run.directory || "—" }),
+          run.start_source ? el("dt", { text: "起点来源" }) : null,
+          run.start_source ? el("dd", { text: startSourceLabel(run.start_source) }) : null
         ));
         actions.appendChild(el("button", {
           class: "button", type: "button", text: "查看当前源码",
@@ -1069,12 +1188,29 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       box.appendChild(el("div", null,
         el("h3", { text: "正式评测" }),
         el("div", { class: "kv" },
-          el("dt", { text: "geo_mean" }), el("dd", { class: "num " + (formal.full_passed ? "ok" : "bad"), text: fmtScore(formal.score) }),
+          el("dt", { text: "geo_mean" }), el("dd", { class: "num " + (formal.evidence_verified === false ? "bad" : (formal.full_passed ? "ok" : "bad")), text: fmtScore(formal.score) }),
           el("dt", { text: "决策" }), el("dd", null, statusBadge(formal.decision || "unknown")),
           el("dt", { text: "完整通过" }), el("dd", { text: formal.full_passed ? "是" : "否" }),
-          el("dt", { text: "正式用例" }), el("dd", { text: String(formal.formal_cases || formal.case_count || "—") })
+          el("dt", { text: "正式用例" }), el("dd", { text: String(formal.formal_cases || formal.case_count || "—") }),
+          el("dt", { text: "证据绑定" }), el("dd", null, evidenceBadge(formal))
         )
       ));
+      var evidence = formal.evidence || {};
+      if (formal.evidence_verified === false) {
+        var mismatches = (evidence.discrepancies || []).map(function (row) {
+          return (row.path || "声明") + " · " + shortSha(row.sha256);
+        });
+        box.appendChild(el("div", { class: "note bad-note" },
+          el("strong", { text: "证据绑定失败：" }),
+          el("span", { text: evidence.reason || "正式评测声明的源码与 candidate.py 字节不一致。" }),
+          mismatches.length ? el("ul", null, mismatches.map(function (line) {
+            return el("li", { class: "mono", text: line });
+          })) : null,
+          evidence.candidate_sha256
+            ? el("div", { class: "muted", text: "candidate.py SHA " + shortSha(evidence.candidate_sha256) })
+            : null
+        ));
+      }
       var checks = formal.checks || {};
       var checkKeys = Object.keys(checks);
       if (checkKeys.length) {
@@ -1099,11 +1235,13 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
             el("th", { text: "代表用例" }), el("th", { text: "dtype" }), el("th", { text: "shape" }), el("th", { text: "加速比" })
           )),
           el("tbody", null, formal.cases.slice(0, 12).map(function (item) {
+            var speedup = Number(item.speedup);
+            var speedupClass = isFinite(speedup) ? (speedup >= 1 ? "ok" : "bad") : "";
             return el("tr", null,
               el("td", { class: "mono", text: item.case || "—" }),
               el("td", { text: item.dtype || "—" }),
               el("td", { class: "mono", text: JSON.stringify(item.shape || []) }),
-              el("td", { class: "num " + (Number(item.speedup) >= 1 ? "ok" : "bad"), text: fmtScore(item.speedup) })
+              el("td", { class: "num " + speedupClass, text: isFinite(speedup) ? fmtScore(item.speedup) : "—" })
             );
           }))
         );
@@ -1187,6 +1325,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     events.slice().reverse().forEach(function (event) {
       var klass = "";
       if (event.status === "raised" || event.status === "failed") klass = "raised";
+      else if (event.action === "restore") klass = "restore";
       list.appendChild(el("li", null,
         el("time", { text: fmtClock(event.recorded_at) }),
         el("div", { class: "event-text " + klass },
@@ -1209,6 +1348,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
   // ------------------------------------------------------------ 模态框
 
   function openModal(title, text) {
+    state.modalReturnFocus = document.activeElement;
     document.getElementById("modal-title").textContent = title;
     document.getElementById("modal-body").textContent = text;
     document.getElementById("modal").hidden = false;
@@ -1216,7 +1356,13 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
   }
 
   function closeModal() {
-    document.getElementById("modal").hidden = true;
+    var modal = document.getElementById("modal");
+    if (modal.hidden) return;
+    modal.hidden = true;
+    if (state.modalReturnFocus && typeof state.modalReturnFocus.focus === "function") {
+      state.modalReturnFocus.focus();
+    }
+    state.modalReturnFocus = null;
   }
 
   // ------------------------------------------------------------ 渲染入口
@@ -1265,6 +1411,23 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") closeModal();
+      if (event.key === "Tab" && !document.getElementById("modal").hidden) {
+        var box = document.querySelector("#modal .modal-box");
+        var focusable = box ? box.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])") : [];
+        if (!focusable.length) return;
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) refresh();
     });
     document.getElementById("run-filter").addEventListener("input", renderSidebar);
     document.getElementById("operator-filter").addEventListener("input", renderSidebar);

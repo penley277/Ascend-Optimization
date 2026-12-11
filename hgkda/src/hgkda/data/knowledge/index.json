@@ -114,10 +114,10 @@
     {
       "id": "mechanism/fused_pointwise/qkv-layout-precision",
       "kind": "mechanism",
-      "title": "qkv-layout-precision",
-      "summary": "Flat indexing produces scattered read/write loops and many output instructions",
+      "title": "QKV layout and precision",
+      "summary": "Explicit sequence-by-head_dim tiling improves compiled transfer organization · Compare actual ttadapter scattered-access markers, device stores, and latency; use sufficient precision for Q and bias before addition",
       "path": "mechanisms/fused_pointwise/qkv-layout-precision.json",
-      "sha256": "5679d3adec59e47f350915ac5ab3fe50428ace9f9f0a5296cf2e61a0fdbff704",
+      "sha256": "68f23a318df46c1624e5538526c89fe812f2c87c8411e222fbd98b92d80e49d7",
       "status": "historically_observed",
       "tags": [
         "fused_pointwise",
@@ -137,10 +137,10 @@
     {
       "id": "mechanism/gemm/gemm-reuse-direction",
       "kind": "mechanism",
-      "title": "gemm-reuse-direction",
-      "summary": "GM/L1 totals are nearly unchanged while UB traffic and MTE instructions differ",
+      "title": "GEMM reuse direction",
+      "summary": "Reuse direction across adjacent output blocks changes internal organization; gains need not come from reduced HBM traffic · Compare shared A/B, K tiling, and interleaving using actual bcmlir, transfer granularity, and full evaluation",
       "path": "mechanisms/gemm/gemm-reuse-direction.json",
-      "sha256": "a1421b98e04d1c7ed7b9785b955e4c8240c8b14d48c43b06714f7d3de16494ad",
+      "sha256": "e781c786a8c7c0d66396861596286b21fb8496a8bcce09fb268197e88d297443",
       "status": "historically_observed",
       "tags": [
         "gemm",
@@ -160,10 +160,10 @@
     {
       "id": "mechanism/pointwise/expm1-precision-buffer",
       "kind": "mechanism",
-      "title": "expm1-precision-buffer",
-      "summary": "Total read/write volume matches, but Vector/movement instruction counts and candidate time are higher",
+      "title": "expm1 precision and buffer",
+      "summary": "Stable formulas, type widening, and buffer lifetimes jointly affect performance · Inspect near-zero formulas, actual IR, tiles, and blocks per iteration by dtype; validate full calls",
       "path": "mechanisms/pointwise/expm1-precision-buffer.json",
-      "sha256": "a4a65f2caf1e07be852f47ddeed95c2f48fc1b8049fce79e97449cf6e19046d4",
+      "sha256": "5365f39afaf71a328d2a143402aa3bdee60d23a876aa72eebd295d3c7b104e7d",
       "status": "historically_observed",
       "tags": [
         "historically_observed",
@@ -183,10 +183,10 @@
     {
       "id": "mechanism/pointwise/log10-layout-and-streaming",
       "kind": "mechanism",
-      "title": "log10-layout-and-streaming",
-      "summary": "The fixed FlagGems starter falls back to PyTorch on non-CUDA devices and uses contiguous/copy_ for strided paths; the historical strict-Triton version passed all 36 formal cases and 66 supplementary cases per reference.",
+      "title": "log10 layout and streaming",
+      "summary": "log10 uses natural logarithm times a base-conversion constant. Explicit FP32 promotion and input-dtype math produce different actual IR and must be compared under fixed precision requirements. Inspect host launch for small inputs, concurren",
       "path": "mechanisms/pointwise/log10-layout-and-streaming.json",
-      "sha256": "d30e9fbdbd831c394f65e8e3273914ef1f2219a802dd73c405dcbac25b69018d",
+      "sha256": "35c64cbf0948d6d91d455a7818579d31bc8ba627d5252afd4430c6d89b366072",
       "status": "historically_observed",
       "tags": [
         "historically_observed",
@@ -206,10 +206,10 @@
     {
       "id": "mechanism/pointwise/log10-regions-wait-transfer",
       "kind": "mechanism",
-      "title": "log10-regions-wait-transfer",
-      "summary": "For the large FP16 input, adjacent double-block prefetch reduced Vector idle and MTE3 waits, but device-task latency rose from 39.26 to 49.64 us and the full score fell from 0.915250 to 0.750783 times CANN.",
+      "title": "log10 wait and transfer regions",
+      "summary": "Waiting may shift to MTE2 or Vector; input transfer granularity also fell from about 16.48 KB to 5.41 KB. Source prefetch does not prove compiled overlap, and reduced idle/wait in one component cannot replace whole-call validation. · Compar",
       "path": "mechanisms/pointwise/log10-regions-wait-transfer.json",
-      "sha256": "4ad793859407f29de9c71101934bb4da8247de529881801fdcce69d2e1c0bcd4",
+      "sha256": "f5cd1dfbc1e755b8543ea881e29560b2a802fbfda177db92d1bc6fd02a1337d0",
       "status": "observed_failure",
       "tags": [
         "observed_failure",
@@ -229,10 +229,10 @@
     {
       "id": "mechanism/pointwise/pointwise-signed-zero",
       "kind": "mechanism",
-      "title": "pointwise-signed-zero",
-      "summary": "Ordinary values are correct but zero signs differ",
+      "title": "Pointwise signed zero",
+      "summary": "Historical Triton negation lowered to 0-x and could lose required negative-zero semantics · Check actual TTIR; test sign-bit flipping and revalidate zeros, NaN/Inf, all dtypes, and layouts",
       "path": "mechanisms/pointwise/pointwise-signed-zero.json",
-      "sha256": "dee3a64de1e3109afce372a797e0a1f42d460342e374fc336fb97a59966b54e6",
+      "sha256": "f98ca218a590051be93aab2e54f5dfcaecd8ae94138298f9e50fb9ad4f2bfae9",
       "status": "historically_observed",
       "tags": [
         "historically_observed",
@@ -252,10 +252,10 @@
     {
       "id": "mechanism/pointwise/selu-compiled-launch-path",
       "kind": "mechanism",
-      "title": "selu-compiled-launch-path",
-      "summary": "Several small-input full calls take about 80-85 us versus about 13 us for CANN; large and small inputs have different performance losses.",
+      "title": "selu compiled launch path",
+      "summary": "Historical implementations cached compiled launchers, function handles, packed metadata, and metadata, launching Triton artifacts with current pointers/streams. Regenerated versions used ordinary JIT dispatch without this path. Comparing th",
       "path": "mechanisms/pointwise/selu-compiled-launch-path.json",
-      "sha256": "1792ab072a3eda0c9e3e5ea3fbf07ac92a890f0746f68e572740e58446cdcc33",
+      "sha256": "9db354660b4d9321dc63c63bc7aafaf32febc07c867e370a74447c57cf37c595",
       "status": "historically_observed",
       "tags": [
         "fused_pointwise",
@@ -279,10 +279,10 @@
     {
       "id": "mechanism/scan/reference-stability",
       "kind": "mechanism",
-      "title": "reference-stability",
-      "summary": "Repeated reference results disagree or traces show CPU fallback",
+      "title": "Reference stability",
+      "summary": "Reference paths, precision ordering, and runtime conditions affect comparability · Fix inputs, inspect allowed reference intervals, actual leaf operators/task paths, and report determinism conditions separately",
       "path": "mechanisms/scan/reference-stability.json",
-      "sha256": "2977e2062bbfabb6bff3b87d518aefa88b0addcebf3737d8dc885084722bf590",
+      "sha256": "9307c94aeb89175bfa437a90e665e043831a510c61e74db674ae462666ee68f6",
       "status": "historically_observed",
       "tags": [
         "historically_observed",
@@ -306,10 +306,10 @@
     {
       "id": "mechanism/scatter/scatter-scalarized-lowering",
       "kind": "mechanism",
-      "title": "scatter-scalarized-lowering",
-      "summary": "Conflict-free writes remain slow, with per-element loops appearing after TTIR lowering",
+      "title": "Scatter scalarized lowering",
+      "summary": "A specific FP16 compilation lowered vector atomic writes into per-lane stores · Inspect current candidate IR and indexing, then test grouping or output-block reductions",
       "path": "mechanisms/scatter/scatter-scalarized-lowering.json",
-      "sha256": "0c90c78b85e47900afd61f448560ca56be66fca3be98ba3f12b4529e8bcda2cc",
+      "sha256": "b9b43c32024a6c0e5bd742b471ac35bf7e5cce9c82dfc55c9f60adef08382bac",
       "status": "historically_observed",
       "tags": [
         "historically_observed",

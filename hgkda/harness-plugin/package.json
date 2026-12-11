@@ -1,12 +1,13 @@
 {
   "name": "hgkda-kernel-design",
-  "version": "0.6.7",
+  "version": "0.7.2",
   "private": true,
   "type": "module",
   "main": "index.js",
-  "description": "HG-KDA kernel design 插件：在 omp 与 DeepSeek Harness 桌面版（dsh）中提供 MCP 工具、skill、命令与本地 dashboard。",
+  "description": "HG-KDA 通用算子优化平台插件：在 omp 与 DeepSeek Harness 桌面版（dsh）中提供 MCP 工具、skill、命令、多后端运行编排与本地 dashboard。",
   "files": [
     ".claude-plugin/plugin.json",
+    "assets/",
     ".mcp.json",
     "README.md",
     "commands/",
@@ -48,5 +49,15 @@
   "scripts": {
     "test": "python3 -m unittest discover -s tests -v",
     "check:versions": "python3 scripts/check_versions.py"
-  }
+  },
+  "keywords": [
+    "operator",
+    "optimization",
+    "platform",
+    "ascend",
+    "nvidia",
+    "triton",
+    "hgkda",
+    "deepseek"
+  ]
 }

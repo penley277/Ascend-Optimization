@@ -1,5 +1,6 @@
 {
   "id": "pointwise-signed-zero",
+  "title": "Pointwise signed zero",
   "operators": [
     "negative_"
   ],

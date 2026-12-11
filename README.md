@@ -1,7 +1,12 @@
-# HG-KDA / Ascend-Optimization
+<img src="hgkda/harness-plugin/assets/logo.svg" alt="HG-KDA" width="64" height="64">
 
-Hardware-Grounded Kernel Design Agent (HG-KDA) connects paired hardware profiling,
-white-box simulator analysis, source/IR inspection, and full operator evaluation.
+# HG-KDA · 通用算子优化平台
+
+HG-KDA is a general operator optimization platform, skill, and plugin. It connects
+paired hardware profiling, white-box simulator analysis, source/IR inspection, and
+full operator evaluation across supported backends. This repository
+(`Ascend-Optimization`) also ships the Ascend/NVIDIA operator deliveries and their
+bound evidence.
 
 | Directory | Purpose | Start here |
 | --- | --- | --- |

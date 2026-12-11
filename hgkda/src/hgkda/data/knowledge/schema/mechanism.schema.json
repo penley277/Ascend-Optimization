@@ -5,6 +5,7 @@
   "required": ["id", "operators", "types", "status", "signal", "mechanism", "action", "constraints", "source_sha256"],
   "properties": {
     "id": {"type": "string", "minLength": 1},
+    "title": {"type": "string", "description": "Human-readable index title; falls back to id."},
     "operators": {"type": "array", "items": {"type": "string"}, "minItems": 1},
     "types": {"type": "array", "items": {"type": "string"}, "minItems": 1},
     "status": {"enum": ["draft", "validated", "historically_observed", "observed_failure", "deprecated"]},

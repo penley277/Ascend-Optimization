@@ -1,4 +1,4 @@
-# dsh bundle layer: mount the HG-KDA kernel-design plugin.
+# dsh bundle layer: mount the HG-KDA operator optimization plugin.
 # index.js registers the hgkda MCP server and the kernel-design skill.
 - insert:
     - id: hgkda-kernel-design

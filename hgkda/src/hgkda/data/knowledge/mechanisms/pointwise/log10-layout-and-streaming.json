@@ -1,5 +1,6 @@
 {
   "id": "log10-layout-and-streaming",
+  "title": "log10 layout and streaming",
   "operators": [
     "log10_"
   ],

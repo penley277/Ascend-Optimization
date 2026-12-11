@@ -9,6 +9,8 @@
   --faint: #948b7e;
   --accent: #2f6f5e;
   --accent-2: #245648;
+  --logo: #1f4e79;
+  --logo-fg: #fff;
   --ok: #2f7d4f;
   --warn: #a86a12;
   --bad: #b23b36;
@@ -30,6 +32,8 @@
     --faint: #7f776c;
     --accent: #79c0a4;
     --accent-2: #9ed6bf;
+    --logo: #2d6a9f;
+    --logo-fg: #fff;
     --ok: #7fc28d;
     --warn: #d8a55a;
     --bad: #e0837d;
@@ -73,9 +77,10 @@ button { font: inherit; }
 .brand-mark {
   display: grid; place-items: center;
   width: 34px; height: 34px; border-radius: 9px;
-  background: var(--accent); color: var(--surface);
-  font-weight: 800;
+  background: var(--logo); color: var(--logo-fg);
+  flex: none;
 }
+.brand-mark svg { width: 22px; height: 22px; display: block; }
 .brand p { color: var(--muted); font-size: 12px; }
 .topbar-right { display: flex; align-items: center; gap: 8px; }
 
@@ -195,6 +200,8 @@ button { font: inherit; }
 .fact .label { font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
 .fact .value { font-family: var(--mono); font-size: 13px; }
 .fact .value.big { font-size: 18px; font-weight: 700; color: var(--ok); }
+.fact .value.ok { color: var(--ok); }
+.fact .value.bad { color: var(--bad); font-weight: 700; }
 
 .pipeline { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
 .stage {
@@ -256,6 +263,7 @@ button { font: inherit; }
 .legend .dot { width: 9px; height: 9px; border-radius: 50%; }
 .legend i.swatch-ok { background: var(--ok); }
 .legend i.swatch-bad { background: var(--bad); }
+.legend i.swatch-warn { background: var(--warn); }
 .legend i.swatch-best { border-top: 2px dashed var(--faint); height: 0; }
 .legend .swatch-baseline { background: var(--baseline); border-radius: 2px; }
 
@@ -276,7 +284,7 @@ button { font: inherit; }
 .rounds th { color: var(--faint); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
 .rounds tbody tr { cursor: pointer; }
 .rounds tbody tr:hover { background: var(--surface-2); }
-.rounds tbody tr[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 11%, var(--surface)); box-shadow: inset 2px 0 var(--accent); }
+.rounds tbody tr[aria-current="true"] { background: color-mix(in srgb, var(--accent) 11%, var(--surface)); box-shadow: inset 2px 0 var(--accent); }
 .rounds td.method { max-width: 300px; }
 .rounds td.method .hyp { color: var(--muted); font-size: 11.5px; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .mono { font-family: var(--mono); font-size: 11.5px; }
@@ -285,6 +293,7 @@ button { font: inherit; }
 .num.bad { color: var(--bad); }
 
 .badge { display: inline-block; border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.badge + .badge { margin-left: 4px; }
 .badge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
 .badge.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }
 .badge.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
@@ -296,6 +305,9 @@ button { font: inherit; }
 .detail .kv dt { color: var(--faint); }
 .detail .kv dd { margin: 0; overflow-wrap: anywhere; }
 .detail .note { border-left: 3px solid var(--border); padding-left: 10px; color: var(--muted); font-size: 12.5px; }
+.detail .note.bad-note { border-left-color: var(--bad); color: var(--fg); }
+.detail .note.bad-note strong { color: var(--bad); }
+.detail .note.bad-note ul { margin: 4px 0 0; padding-left: 16px; }
 .detail ul { margin: 0; padding-left: 18px; }
 .detail li { margin: 3px 0; font-size: 12.5px; }
 .evidence { display: flex; flex-direction: column; gap: 7px; }
@@ -320,6 +332,7 @@ pre.diff .hunk { color: var(--info); }
 .events .event-text { overflow-wrap: anywhere; }
 .events .event-meta { color: var(--muted); font-size: 11px; }
 .events .raised, .events .failed { color: var(--bad); }
+.events .restore { color: var(--info); }
 
 .modal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 24px; }
 .modal[hidden] { display: none; }
@@ -363,6 +376,7 @@ pre.diff .hunk { color: var(--info); }
 }
 .overview-card .label { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .overview-card .value { font-family: var(--mono); font-size: 20px; font-weight: 700; }
+.overview-card.warn .value { color: var(--bad); }
 .chart .ref-line { stroke: var(--faint); stroke-width: 1.2; stroke-dasharray: 4 4; }
 .chart .ov-row { cursor: pointer; }
 .chart .ov-row:hover .ov-bar { filter: brightness(1.15); }

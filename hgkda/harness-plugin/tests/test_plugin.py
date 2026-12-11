@@ -237,12 +237,70 @@ class PluginTests(unittest.TestCase):
                       {item["id"] for item in result["items"]})
         filtered = mcp.call_tool("kda_wiki_search", {"kind": "backend", "backend": "nvidia"})
         self.assertEqual([item["id"] for item in filtered["items"]], ["backend/nvidia"])
+        body = mcp.call_tool("kda_wiki_search", {"query": "only"})
+        self.assertEqual(body["total"], 1)
+        self.assertEqual(body["items"][0]["id"], "mechanism/pointwise/demo-mechanism")
+        self.assertIn("body", body["items"][0]["matched_in"])
+        self.assertIn("fixture only", body["items"][0]["snippet"])
+        first = mcp.call_tool("kda_wiki_search", {"query": "fixture", "limit": 1, "offset": 0})
+        second = mcp.call_tool("kda_wiki_search", {"query": "fixture", "limit": 1, "offset": 1})
+        self.assertGreaterEqual(first["total"], 2)
+        self.assertEqual(second["offset"], 1)
+        self.assertTrue(second["items"])
         index = mcp.handle({"jsonrpc": "2.0", "id": 20, "method": "resources/read",
                             "params": {"uri": "kda://wiki/index"}})
         self.assertIn("demo-mechanism", index["result"]["contents"][0]["text"])
         record = mcp.handle({"jsonrpc": "2.0", "id": 21, "method": "resources/read",
                              "params": {"uri": "kda://wiki/mechanism/pointwise/demo-mechanism"}})
         self.assertIn("demo mechanism", record["result"]["contents"][0]["text"])
+
+    def test_wiki_body_tokens_aliases_and_status_rank(self):
+        with tempfile.TemporaryDirectory() as temp:
+            distribution = Path(temp)
+            root = distribution / "hgkda/src/hgkda/data/knowledge"
+            (root / "mechanisms/pointwise").mkdir(parents=True)
+            (root / "operators").mkdir(parents=True)
+            (root / "mechanisms/pointwise/body-a.json").write_text(
+                json.dumps({"constraints": ["constexpr UB overflow and unified buffer"]}), encoding="utf8")
+            (root / "mechanisms/pointwise/body-b.json").write_text(
+                json.dumps({"mechanism": "validated constexpr note",
+                            "constraints": ["memory transfer pointer"]}), encoding="utf8")
+            (root / "operators/subtract_.md").write_text(
+                "# subtract_\n\nElementwise subtraction.\n", encoding="utf8")
+            entries = [
+                {"id": "mechanism/pointwise/body-a", "kind": "mechanism", "title": "Body A",
+                 "summary": "summary without target words", "path": "mechanisms/pointwise/body-a.json",
+                 "sha256": "a" * 64, "status": "historically_observed", "tags": ["pointwise"],
+                 "applies_to": {"operators": ["demo"], "operator_types": ["pointwise"], "backends": ["ascend"]}},
+                {"id": "mechanism/pointwise/body-b", "kind": "mechanism", "title": "Body B",
+                 "summary": "summary without target words", "path": "mechanisms/pointwise/body-b.json",
+                 "sha256": "b" * 64, "status": "validated", "tags": ["pointwise"],
+                 "applies_to": {"operators": ["demo"], "operator_types": ["pointwise"], "backends": ["ascend"]}},
+                {"id": "operator/subtract_", "kind": "operator", "title": "subtract",
+                 "summary": "elementwise subtraction", "path": "operators/subtract_.md",
+                 "sha256": "c" * 64, "status": "accepted", "tags": ["operator"]},
+            ]
+            write(root / "index.json", {"schema": "hgkda.knowledge-index/v1",
+                                        "source_checkpoint": "test", "entries": entries})
+            hits = core.wiki_search(query="constexpr", distribution=distribution)
+            self.assertEqual([item["id"] for item in hits["items"]],
+                             ["mechanism/pointwise/body-b", "mechanism/pointwise/body-a"])
+            self.assertTrue(all("body" in item["matched_in"] for item in hits["items"]))
+            self.assertTrue(hits["items"][0].get("snippet"))
+            ub = core.wiki_search(query="ub", distribution=distribution)
+            self.assertEqual({item["id"] for item in ub["items"]}, {"mechanism/pointwise/body-a"})
+            mte = core.wiki_search(query="mte", distribution=distribution)
+            self.assertEqual({item["id"] for item in mte["items"]}, {"mechanism/pointwise/body-b"})
+            self.assertEqual(core.wiki_search(query="ub", operator="nobody",
+                                              distribution=distribution)["total"], 0)
+            page = core.wiki_search(query="constexpr", limit=1, offset=1,
+                                    distribution=distribution)
+            self.assertEqual(page["total"], 2)
+            self.assertEqual(page["offset"], 1)
+            self.assertEqual([item["id"] for item in page["items"]],
+                             ["mechanism/pointwise/body-a"])
+            with self.assertRaises(core.KdaError):
+                core.wiki_search(query="constexpr", offset=-1, distribution=distribution)
 
     def test_operator_detail(self):
         detail = core.operator_detail(self.data["distribution"], "demo")
@@ -255,6 +313,7 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(data["totals"]["operators"], 1)
         self.assertEqual(data["totals"]["accepted"], 1)
         self.assertEqual(data["totals"]["formal_points"], 1)
+        self.assertEqual(data["totals"]["unverified_points"], 0)
         row = data["operators"][0]
         self.assertEqual(row["operator"], "demo")
         self.assertEqual(row["best_score"], 0.9)
@@ -269,6 +328,7 @@ class PluginTests(unittest.TestCase):
         for key in ("prepared", "context", "baseline", "design", "review", "preflight", "evaluate", "feedback"):
             self.assertEqual(stages[key]["status"], "done", key)
         self.assertEqual(state["summary"]["best"]["score"], 0.9)
+        self.assertEqual(state["summary"]["unverified_formals"], 0)
         self.assertEqual(state["rounds"][0]["method"], "二维仿射分块")
         self.assertEqual(state["rounds"][0]["preflight"]["supplementary"]["passed"], 3)
         self.assertTrue(state["rounds"][0]["retained"])
@@ -280,6 +340,7 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(history["points"][0]["score"], 0.9)
         self.assertEqual(history["best"]["score"], 0.9)
         self.assertEqual(history["points"][0]["source_sha256"], self.data["candidate_sha"])
+        self.assertIs(history["points"][0]["evidence_verified"], True)
 
     def test_legacy_decisions_and_formals_become_rounds(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -315,6 +376,127 @@ class PluginTests(unittest.TestCase):
             self.assertFalse(rounds[0]["diff_available"])
             self.assertTrue(rounds[0]["retained"])
 
+    def test_formal_evidence_verification_excludes_tampered_point(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp) / "run"
+            shutil.copytree(self.data["run"], run)
+            formal = next(run.glob("formal-*"))
+            (formal / "candidate.py").write_text("def run(A):\n    return A - 1\n", encoding="utf8")
+            entry = dict(self.data["entry"], id="demo-tampered", run_directory=str(run))
+            core.register_run(entry)
+            self.addCleanup(core.remove_run, entry["id"])
+
+            formals = core._load_formals(run)
+            self.assertEqual(len(formals), 1)
+            self.assertIs(formals[0]["evidence_verified"], False)
+            self.assertTrue(formals[0]["evidence"]["discrepancies"])
+
+            state = core.state_summary(entry["id"])
+            self.assertIsNone(state["summary"]["best"])
+            self.assertEqual(state["summary"]["unverified_formals"], 1)
+            stages = {stage["key"]: stage for stage in state["pipeline"]}
+            self.assertEqual(stages["evaluate"]["status"], "failed")
+            self.assertIn("证据绑定校验失败", stages["evaluate"]["detail"])
+
+            history = core.operator_history("demo")
+            points = [point for point in history["points"] if point["run_id"] == entry["id"]]
+            self.assertTrue(points)
+            self.assertIs(points[0]["evidence_verified"], False)
+            self.assertNotEqual((history.get("best") or {}).get("run_id"), entry["id"])
+
+            blocked = core.run_action(run_reference=entry["id"], action="evaluate",
+                                      distribution=self.data["distribution"])
+            self.assertEqual(blocked["status"], "blocked")
+            self.assertEqual(blocked["code"], "FORMAL_EVIDENCE_MISMATCH")
+
+    def test_restore_exact_source_dry_run_guard_and_cross_run(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp) / "run"
+            shutil.copytree(self.data["run"], run)
+            entry = dict(self.data["entry"], id="demo-restore", run_directory=str(run))
+            core.register_run(entry)
+            self.addCleanup(core.remove_run, entry["id"])
+            starter_sha = digest("def run(A):\n    return A\n")
+            current_sha = core.sha256_file(run / "workspace/candidate.py")
+
+            preview = core.restore(run_reference=entry["id"], source_sha256=starter_sha,
+                                   reason="unit preview", dry_run=True)
+            self.assertEqual(preview["status"], "preview")
+            self.assertEqual(core.sha256_file(run / "workspace/candidate.py"), current_sha)
+
+            with self.assertRaises(core.KdaError):
+                core.restore(run_reference=entry["id"], source_sha256=starter_sha,
+                             expected_source_sha256="0" * 64, reason="wrong guard")
+
+            restored = core.restore(run_reference=entry["id"], source_sha256=starter_sha,
+                                    expected_source_sha256=current_sha, reason="retain baseline")
+            self.assertEqual(restored["status"], "restored")
+            self.assertEqual(restored["previous_sha256"], current_sha)
+            self.assertFalse(restored["scores_imported"])
+            self.assertEqual(core.sha256_file(run / "workspace/candidate.py"), starter_sha)
+
+            events = [json.loads(path.read_text(encoding="utf8"))
+                      for path in (run / "trace/events").glob("*.json")]
+            self.assertTrue(any(event.get("kind") == "source_restored"
+                                and event.get("reason") == "retain baseline" for event in events))
+            self.assertFalse((run / "source-reviews" / (starter_sha + ".json")).exists())
+
+            cross = core.restore(run_reference=entry["id"], source_run=self.data["entry"]["id"],
+                                 round_id="best", reason="warm start from verified best")
+            self.assertTrue(cross["cross_run"])
+            self.assertEqual(cross["source_sha256"], self.data["candidate_sha"])
+            self.assertEqual(core.sha256_file(run / "workspace/candidate.py"),
+                             self.data["candidate_sha"])
+
+    def test_start_from_imports_only_source_bytes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            task = root / "task"
+            task.mkdir()
+            (task / "starter.py").write_text("def run(A):\n    return A\n", encoding="utf8")
+            write(task / "task.json", {
+                "schema": "hgkda.task/v1", "operator": "demo", "source": "starter.py",
+                "backend": "generic", "gate": "none",
+                "evaluate": {"command": ["python3", "-c", "print('{}')"], "result": "result.json"},
+            })
+            result = core.prepare_task_run(
+                task, run_directory=str(root / "run"), trusted=True,
+                start_from=self.data["entry"]["id"], start_source="best",
+            )
+            entry = result["run"]
+            self.addCleanup(core.remove_run, entry["id"])
+            self.assertEqual(entry["start_source"]["from_run"], self.data["entry"]["id"])
+            self.assertEqual(entry["start_source"]["from_source_sha256"], self.data["candidate_sha"])
+            self.assertFalse(entry["start_source"]["scores_imported"])
+            self.assertEqual((root / "run/workspace/candidate.py").read_text(encoding="utf8"),
+                             (self.data["run"] / "workspace/candidate.py").read_text(encoding="utf8"))
+            config = json.loads((root / "run/config.json").read_text(encoding="utf8"))
+            self.assertEqual(config["start_source"], entry["start_source"])
+            provenance = json.loads((root / "run/workspace/starter-provenance.json").read_text(encoding="utf8"))
+            self.assertEqual(provenance["warm_start"], entry["start_source"])
+
+    def test_existing_formal_is_not_resubmitted(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp) / "run"
+            shutil.copytree(self.data["run"], run)
+            entry = dict(self.data["entry"], id="demo-eval-guard", run_directory=str(run))
+            core.register_run(entry)
+            self.addCleanup(core.remove_run, entry["id"])
+
+            reused = core.run_action(run_reference=entry["id"], action="evaluate",
+                                     distribution=self.data["distribution"])
+            self.assertEqual(reused["status"], "already_evaluated")
+            self.assertTrue(reused["reused"])
+            self.assertEqual(reused["formal"]["state"], "completed")
+
+            formal = next(run.glob("formal-*"))
+            (formal / "performance-feedback.json").unlink()
+            blocked = core.run_action(run_reference=entry["id"], action="evaluate",
+                                      distribution=self.data["distribution"])
+            self.assertEqual(blocked["status"], "blocked")
+            self.assertEqual(blocked["code"], "FORMAL_EVALUATION_INCOMPLETE")
+            self.assertIn("operation_id", blocked["next_action"])
+
     def test_diff_and_source(self):
         diff = core.round_diff("demo-run", "attempt-001")
         self.assertIn("+    return A + 1", diff["diff"])
@@ -328,6 +510,7 @@ class PluginTests(unittest.TestCase):
         tools = mcp.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
         names = {tool["name"] for tool in tools["result"]["tools"]}
         self.assertIn("kda_advance", names)
+        self.assertIn("kda_restore", names)
         status = mcp.handle({
             "jsonrpc": "2.0", "id": 3, "method": "tools/call",
             "params": {"name": "kda_status", "arguments": {"run": "demo-run"}},

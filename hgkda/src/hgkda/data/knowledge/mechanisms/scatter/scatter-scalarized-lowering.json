@@ -1,5 +1,6 @@
 {
   "id": "scatter-scalarized-lowering",
+  "title": "Scatter scalarized lowering",
   "operators": [
     "scatter_add"
   ],

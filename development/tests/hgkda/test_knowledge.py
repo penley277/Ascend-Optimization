@@ -8,7 +8,7 @@ from pathlib import Path
 
 from hgkda.curation import organize, retrieve
 from hgkda.context import knowledge
-from hgkda.knowledge_build import build, default_root
+from hgkda.knowledge_build import build, default_root, validate_inputs, validate_links
 
 
 class KnowledgeTests(unittest.TestCase):
@@ -59,7 +59,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_knowledge_tree_is_generated_and_consistent(self):
         root = default_root()
+        self.assertEqual(validate_inputs(root), [])
         outputs = build(root)
+        self.assertEqual(validate_links(root, outputs), [])
         for relative, expected in outputs.items():
             self.assertEqual((root / relative).read_text(encoding="utf8"), expected, relative)
         index = json.loads((root / "index.json").read_text(encoding="utf8"))
@@ -84,6 +86,34 @@ class KnowledgeTests(unittest.TestCase):
         result = knowledge("log10_")
         self.assertEqual(result["index"]["schema"], "hgkda.knowledge-index/v1")
         self.assertTrue(all(document["id"].startswith("normative/") for document in result["documents"]))
+
+    def test_validation_rejects_invalid_records_and_links(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            mechanism = root / "mechanisms/pointwise/demo.json"
+            mechanism.parent.mkdir(parents=True)
+            record = {
+                "id": "demo", "title": "Demo", "operators": ["demo"], "types": ["pointwise"],
+                "status": "bogus", "signal": "signal", "mechanism": "mechanism",
+                "action": "action", "constraints": ["constraint"], "source_sha256": "0" * 64,
+            }
+            mechanism.write_text(json.dumps(record), encoding="utf8")
+            (root / "mechanisms/order.json").write_text(
+                json.dumps({"schema": "hgkda.mechanism-order/v1", "ids": ["other"]}), encoding="utf8")
+            errors = validate_inputs(root)
+            self.assertTrue(any("status" in error for error in errors), errors)
+            self.assertTrue(any("order.json" in error and "missing ids demo" in error
+                                for error in errors), errors)
+            record["superseded_by"] = "absent"
+            mechanism.write_text(json.dumps(record), encoding="utf8")
+            errors = validate_inputs(root)
+            self.assertTrue(any("superseded_by unknown id" in error for error in errors), errors)
+            links = validate_links(root, {
+                "operators/demo.md": "[missing](../mechanisms/missing.json)\n",
+                "operators/ok.md": "[demo](../mechanisms/pointwise/demo.json)\n",
+            })
+            self.assertEqual(len(links), 1, links)
+            self.assertIn("broken link", links[0])
 
     def test_operator_knowledge_is_scoped(self):
         result=knowledge('expm1_')

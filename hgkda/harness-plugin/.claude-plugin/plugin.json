@@ -1,9 +1,18 @@
 {
   "name": "hgkda-kernel-design",
-  "version": "0.6.7",
-  "description": "在 DeepSeek harness（omp）中调起 HG-KDA：准备运行、执行显式 hgkda 动作、登记决策/审查、启动无头或多子代理 kernel design 循环，并提供流程与优化历史前端。",
+  "version": "0.7.2",
+  "description": "在 DeepSeek harness（omp）中调起 HG-KDA 通用算子优化平台：准备运行、执行显式 hgkda 动作、登记决策/审查、启动无头或多子代理优化循环，并提供流程、证据校验与优化历史前端。",
   "author": {
     "name": "HG-KDA"
   },
-  "keywords": ["ascend", "triton", "kernel", "performance", "hgkda", "deepseek"]
+  "keywords": [
+    "operator",
+    "optimization",
+    "platform",
+    "ascend",
+    "nvidia",
+    "triton",
+    "hgkda",
+    "deepseek"
+  ]
 }

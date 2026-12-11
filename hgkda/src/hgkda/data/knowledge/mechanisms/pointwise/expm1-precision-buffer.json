@@ -1,5 +1,6 @@
 {
   "id": "expm1-precision-buffer",
+  "title": "expm1 precision and buffer",
   "operators": [
     "expm1_"
   ],

@@ -1,5 +1,6 @@
 {
   "id": "selu-compiled-launch-path",
+  "title": "selu compiled launch path",
   "operators": [
     "selu_"
   ],

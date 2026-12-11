@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HG-KDA kernel design MCP server（stdio，JSON-RPC 2.0）。
+"""HG-KDA operator optimization MCP server（stdio，JSON-RPC 2.0）。
 
 只暴露显式动作：准备运行、执行 hgkda 动作、登记决策/审查、启动无头 harness、
 读取运行状态与优化历史，以及打开本地 dashboard。所有写操作都落在运行目录或
@@ -80,24 +80,25 @@ TOOLS = [
     ),
     _tool(
         "kda_wiki_search", "搜索知识索引",
-        "在分发根的 knowledge/index.json 中检索机制、规范、后端与算子页；支持 kind、operator、operator_type、backend、status 与文本词过滤。",
+        "在分发根的 knowledge/index.json 中检索机制、规范、后端与算子页；先按元数据过滤，再对有限正文做 token 检索，支持 kind、operator、operator_type、backend、status 与分页。",
         {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "description": "空格分隔的关键词；要求全部命中"},
+                "query": {"type": "string", "description": "空格分隔的关键词；要求全部命中，支持少量别名（ub/mte/ptr）"},
                 "kind": {"type": "string", "enum": ["mechanism", "normative", "backend", "operator"]},
                 "operator": {"type": "string"},
                 "operator_type": {"type": "string"},
                 "backend": {"type": "string"},
                 "status": {"type": "string"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+                "offset": {"type": "integer", "minimum": 0, "default": 0},
             },
             "additionalProperties": False,
         },
         read_only=True,
     ),
     _tool(
-        "kda_start", "启动 kernel design 运行",
+        "kda_start", "启动算子优化运行",
         "从 operators 交付或通用 task.json 建立新运行并登记。交付算子需要设备环境；通用任务由 task.json 定义评测器。",
         {
             "type": "object",
@@ -111,6 +112,8 @@ TOOLS = [
                 "optimization_policy": {"type": "string", "enum": ["performance_first", "target_only"], "default": "performance_first"},
                 "threshold": {"type": "number", "description": "验收阈值；只用于保留判断，不是默认停止条件"},
                 "label": {"type": "string", "description": "可读标签"},
+                "start_from": {"type": "string", "description": "可选：已登记运行 id/目录；从该运行的精确源码热启动"},
+                "start_source": {"type": "string", "description": "start_from 的源码选择：best（默认）、轮次标识或 64 位源码 SHA"},
             },
             "additionalProperties": False,
         },
@@ -206,8 +209,27 @@ TOOLS = [
         },
     ),
     _tool(
+        "kda_restore", "恢复精确源码到候选",
+        "把本运行或显式来源运行中的精确源码字节恢复到 workspace/candidate.py。只导入源码，不导入评分、决策、审查或运行状态；恢复后仍须按新 SHA 完成审查、预检和正式评测。",
+        {
+            "type": "object",
+            "properties": {
+                "run": RUN,
+                "source_sha256": {"type": "string", "description": "要恢复的 64 位源码 SHA；与 round 二选一"},
+                "round": {"type": "string", "description": "轮次标识、索引或 best；与 source_sha256 二选一"},
+                "from_run": {"type": "string", "description": "来源运行 id/目录；省略时从当前运行恢复"},
+                "expected_source_sha256": {"type": "string", "description": "当前候选预期 SHA；不一致时拒绝覆盖"},
+                "reason": {"type": "string", "description": "恢复依据；写入 trace 事件"},
+                "dry_run": {"type": "boolean", "description": "只校验并返回预览，不写入"},
+            },
+            "required": ["reason"],
+            "additionalProperties": False,
+        },
+        read_only=False,
+    ),
+    _tool(
         "kda_launch", "启动无头 DeepSeek harness",
-        "在运行工作区启动一个无头 kernel design 子代理（omp -p 或 dsh headless）；共享运行目录、dashboard 与插件工具。作业在后台运行。",
+        "在运行工作区启动一个无头算子优化子代理（omp -p 或 dsh headless）；共享运行目录、dashboard 与插件工具。作业在后台运行。",
         {
             "type": "object",
             "properties": {
@@ -392,11 +414,15 @@ def summarize(name: str, result: dict) -> str:
         return "\n".join(lines)
     if name == "kda_start":
         run = result.get("run") or {}
-        return (f"运行已准备：{run.get('operator')} · {run.get('id')}\n"
-                f"- 模式：{run.get('mode') or 'delivery'}\n"
-                f"- 目录：{run.get('run_directory')}\n"
-                f"- 起点源码 SHA：{result.get('source_sha256')}\n"
-                f"- dashboard：{result.get('dashboard', {}).get('url')}")
+        lines = [f"运行已准备：{run.get('operator')} · {run.get('id')}",
+                 f"- 模式：{run.get('mode') or 'delivery'}",
+                 f"- 目录：{run.get('run_directory')}",
+                 f"- 起点源码 SHA：{result.get('source_sha256')}",
+                 f"- dashboard：{result.get('dashboard', {}).get('url')}"]
+        start = result.get("start_source") or run.get("start_source")
+        if start:
+            lines.append(f"- 热启动：{start.get('from_run')} · {core.short_sha(start.get('from_source_sha256'))} · 未导入评分")
+        return "\n".join(lines)
     if name == "kda_status":
         if "runs" in result:
             rows = result.get("runs") or []
@@ -415,6 +441,11 @@ def summarize(name: str, result: dict) -> str:
             f"- 轮次：{summary.get('rounds')}；正式评测：{summary.get('formals')}",
             f"- 当前源码：{core.short_sha(run.get('source_sha256'))}；预算：{run.get('policy')}",
         ]
+        if summary.get("unverified_formals"):
+            lines.append(f"- 证据警告：{summary['unverified_formals']} 个正式点的源码绑定校验失败，已排除出最佳/历史包络")
+        if run.get("start_source"):
+            start = run["start_source"]
+            lines.append(f"- 热启动：{start.get('from_run')} · {core.short_sha(start.get('from_source_sha256'))} · 未导入评分")
         if best:
             lines.append(f"- 最佳合格：{best.get('score')} · {best.get('directory')} · {core.short_sha(best.get('source_sha256'))}")
         for stage in result.get("pipeline") or []:
@@ -424,6 +455,9 @@ def summarize(name: str, result: dict) -> str:
             lines.append(f"- dashboard：{dash}")
         return "\n".join(lines)
     if name == "kda_advance":
+        if result.get("status") in {"already_evaluated", "blocked"} and result.get("reason"):
+            return (f"{result.get('action')}：{result.get('status')} · {result.get('reason')}\n"
+                    f"{result.get('next_action') or ''}")
         parsed = result.get("parsed")
         return (f"{result.get('label')}：{result.get('status')} · rc={result.get('returncode')} · {result.get('seconds')}s\n"
                 f"controller：{result.get('controller_state')}\n" + _text(parsed, 2400))
@@ -431,6 +465,18 @@ def summarize(name: str, result: dict) -> str:
         if result.get("status") == "recorded":
             return f"修改前决策已登记：{result.get('decision', {}).get('decision_id')} · 源码 {core.short_sha(result.get('source_sha256'))}"
         return f"审查已登记：{result.get('path')} · 源码 {core.short_sha(result.get('source_sha256'))}"
+    if name == "kda_restore":
+        if result.get("status") == "preview":
+            return (f"将恢复源码 {core.short_sha(result.get('source_sha256'))}"
+                    f"（当前 {core.short_sha(result.get('previous_sha256'))}）"
+                    f" · 来源 {result.get('origin_run') or '当前运行'}")
+        if result.get("status") == "unchanged":
+            return f"候选已是该源码：{core.short_sha(result.get('source_sha256'))}"
+        return (f"源码已恢复：{core.short_sha(result.get('source_sha256'))}"
+                f"（原 {core.short_sha(result.get('previous_sha256'))}）\n"
+                f"- 来源：{result.get('origin_run') or '当前运行'}"
+                f" · 跨运行={result.get('cross_run')} · 审查记录={result.get('review_present')}\n"
+                f"- 未导入评分；按当前 SHA 继续审查/预检/正式评测。")
     if name == "kda_launch":
         job = result.get("job") or {}
         return (f"无头 harness 已启动：{job.get('id')} · pid {job.get('pid')}\n"
@@ -527,6 +573,7 @@ def call_tool(name: str, args: dict) -> dict:
             query=args.get("query"), kind=args.get("kind"), operator=args.get("operator"),
             operator_type=args.get("operator_type"), backend=args.get("backend"),
             status=args.get("status"), limit=int(args.get("limit") or 20),
+            offset=int(args.get("offset") or 0),
         )
     if name == "kda_start":
         if args.get("task"):
@@ -537,6 +584,8 @@ def call_tool(name: str, args: dict) -> dict:
                 threshold=args.get("threshold"),
                 label=args.get("label"),
                 trusted=bool(args.get("trusted")),
+                start_from=args.get("start_from"),
+                start_source=args.get("start_source"),
             )
         if not args.get("operator"):
             raise core.KdaError("kda_start 需要 operator 或 task")
@@ -548,6 +597,8 @@ def call_tool(name: str, args: dict) -> dict:
             optimization_policy=args.get("optimization_policy", "performance_first"),
             threshold=args.get("threshold"),
             label=args.get("label"),
+            start_from=args.get("start_from"),
+            start_source=args.get("start_source"),
         )
     if name == "kda_status":
         if args.get("all"):
@@ -596,6 +647,16 @@ def call_tool(name: str, args: dict) -> dict:
                 source_sha256=args.get("source_sha256"),
             )
         raise core.KdaError("kind 必须是 decision 或 review")
+    if name == "kda_restore":
+        return core.restore(
+            run_reference=default_run(args),
+            source_sha256=args.get("source_sha256"),
+            round_id=args.get("round") or args.get("round_id"),
+            source_run=args.get("from_run"),
+            expected_source_sha256=args.get("expected_source_sha256"),
+            reason=args.get("reason", ""),
+            dry_run=bool(args.get("dry_run")),
+        )
     if name == "kda_launch":
         return core.launch_design(
             run_reference=default_run(args),
@@ -700,7 +761,7 @@ def handle(request: dict) -> dict | None:
             },
             "serverInfo": {"name": SERVER_NAME, "version": core.PLUGIN_VERSION},
             "instructions": (
-                "HG-KDA kernel design 控制面。首次使用按 kda_doctor → kda_operators → kda_start 建立运行；"
+                "HG-KDA 通用算子优化控制面。首次使用按 kda_doctor → kda_operators → kda_start 建立运行；"
                 "候选源码由模型生成；工具只执行显式 hgkda 动作、保存决策/审查并读取证据。"
                 "性能结论只来自绑定当前源码的正式 KGS 评测。"
             ),

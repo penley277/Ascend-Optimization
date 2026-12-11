@@ -1,5 +1,6 @@
 {
   "id": "log10-regions-wait-transfer",
+  "title": "log10 wait and transfer regions",
   "operators": [
     "log10_"
   ],
