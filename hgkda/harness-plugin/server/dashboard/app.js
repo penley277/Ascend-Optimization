@@ -160,6 +160,16 @@
     return (start.from_run || "来源") + " · " + shortSha(start.from_source_sha256);
   }
 
+  function runStatusBadge(status) {
+    if (!status) return el("span", { class: "badge", text: "—" });
+    var tone = status.tone || "info";
+    return el("span", {
+      class: "badge " + tone,
+      text: status.label || status.code,
+      title: status.reason || status.detail || ""
+    });
+  }
+
   function showError(error) {
     var banner = document.getElementById("error");
     if (!error) { banner.hidden = true; banner.textContent = ""; return; }
@@ -464,6 +474,7 @@
         el("td", { class: "num", text: row.cann_score === null || row.cann_score === undefined ? "—" : fmtScore(row.cann_score) }),
         el("td", { class: "num " + bestClass, text: row.best_score === null || row.best_score === undefined ? "—" : fmtScore(row.best_score) }),
         el("td", { class: "num", text: String(row.runs || 0) }),
+        el("td", null, runStatusBadge(row.latest_run_status)),
         el("td", { class: "num", text: String(row.formal_points || 0) }),
         el("td", { class: "num", text: String(row.attempts || 0) }),
         el("td", { class: "muted", text: fmtTime(row.last_at) })
@@ -540,6 +551,7 @@
         },
           el("span", { class: "name", text: run.operator || run.id }),
           el("span", { class: "meta" },
+            runStatusBadge(run.status),
             el("span", { text: run.id }),
             el("span", { text: run.policy || "" })
           )
@@ -672,7 +684,9 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     var status = state.run.status || {};
     var summary = state.run.summary || {};
     var best = summary.best || null;
-    var statusKlass = status.code === "target_met" ? "pill-ok" : (status.code === "requires_attention" ? "pill-bad" : "pill-warn");
+    var statusKlass = status.tone === "ok" ? "pill-ok"
+      : status.tone === "bad" ? "pill-bad"
+      : status.tone === "info" ? "pill-muted" : "pill-warn";
     box.appendChild(el("div", { class: "title" },
       el("div", { class: "operator", text: run.operator || "运行" }),
       el("div", { class: "sub" },

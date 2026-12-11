@@ -319,6 +319,8 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(row["best_score"], 0.9)
         self.assertTrue(row["best_full_passed"])
         self.assertEqual(row["runs"], 1)
+        self.assertEqual(row["latest_run_status"]["code"], "target_met")
+        self.assertEqual(row["latest_run_status"]["tone"], "ok")
         self.assertEqual(data["recent"][0]["operator"], "demo")
 
     def test_state_pipeline_rounds_and_feedback(self):
@@ -329,9 +331,61 @@ class PluginTests(unittest.TestCase):
             self.assertEqual(stages[key]["status"], "done", key)
         self.assertEqual(state["summary"]["best"]["score"], 0.9)
         self.assertEqual(state["summary"]["unverified_formals"], 0)
+        self.assertEqual(state["status"]["code"], "target_met")
+        self.assertEqual(state["status"]["tone"], "ok")
+        self.assertEqual(state["status"]["label"], "已达标")
         self.assertEqual(state["rounds"][0]["method"], "二维仿射分块")
         self.assertEqual(state["rounds"][0]["preflight"]["supplementary"]["passed"], 3)
         self.assertTrue(state["rounds"][0]["retained"])
+
+    def test_run_status_state_machine(self):
+        cases = [
+            ({"running": True}, "running"),
+            ({"controller": {"status": "requires_attention"}}, "needs_attention"),
+            ({"controller": {"error": "boom"}}, "needs_attention"),
+            ({"incomplete_formal": True}, "needs_attention"),
+            ({"current_unverified": {"evidence": {"reason": "sha mismatch"}}}, "evidence_mismatch"),
+            ({"current_formal": {"accepted": True, "evidence_verified": True}}, "target_met"),
+            ({"current_formal": {"accepted": False, "full_passed": True}}, "evaluated"),
+            ({"current_formal": {"accepted": False, "full_passed": False}}, "evaluation_failed"),
+            ({"controller": {"status": "awaiting_source_review"}}, "waiting_review"),
+            ({"controller": {"status": "awaiting_preflight_source_review"}}, "waiting_review"),
+            ({"controller": {"status": "agent_generating_and_preflighting"}}, "interrupted"),
+            ({"evidence": True}, "active"),
+            ({}, "prepared"),
+        ]
+        for kwargs, expected in cases:
+            status = core._derive_run_status(**kwargs)
+            self.assertEqual(status["code"], expected, kwargs)
+            self.assertIn("label", status)
+            self.assertIn("tone", status)
+        self.assertEqual(core._derive_run_status(
+            current_formal={"accepted": True, "evidence_verified": True})["tone"], "ok")
+        self.assertEqual(core._derive_run_status(
+            current_formal={"accepted": False, "full_passed": False})["tone"], "bad")
+
+    def test_list_runs_and_prepared_status(self):
+        runs = core.list_runs()["runs"]
+        demo = next(row for row in runs if row["id"] == "demo-run")
+        self.assertEqual(demo["status"]["code"], "target_met")
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp) / "run"
+            shutil.copytree(self.data["run"], run)
+            for name in ("trace/rounds", "trace/decisions", "attempts"):
+                shutil.rmtree(run / name, ignore_errors=True)
+            for directory in run.glob("formal-*"):
+                shutil.rmtree(directory)
+            (run / "workspace/performance-feedback.json").unlink(missing_ok=True)
+            (run / "workspace/latest-preflight.json").unlink(missing_ok=True)
+            write(run / "controller-state.json", {"status": "prepared"})
+            entry = dict(self.data["entry"], id="demo-prepared", run_directory=str(run))
+            core.register_run(entry)
+            self.addCleanup(core.remove_run, entry["id"])
+            state = core.state_summary(entry["id"])
+            self.assertEqual(state["status"]["code"], "prepared")
+            self.assertEqual(state["status"]["tone"], "info")
+            listed = next(row for row in core.list_runs()["runs"] if row["id"] == entry["id"])
+            self.assertEqual(listed["status"]["code"], "prepared")
 
     def test_history_keeps_baseline_and_points(self):
         history = core.operator_history("demo")
@@ -392,6 +446,7 @@ class PluginTests(unittest.TestCase):
             self.assertTrue(formals[0]["evidence"]["discrepancies"])
 
             state = core.state_summary(entry["id"])
+            self.assertEqual(state["status"]["code"], "evidence_mismatch")
             self.assertIsNone(state["summary"]["best"])
             self.assertEqual(state["summary"]["unverified_formals"], 1)
             stages = {stage["key"]: stage for stage in state["pipeline"]}

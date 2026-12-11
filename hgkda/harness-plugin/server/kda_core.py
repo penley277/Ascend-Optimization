@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SCHEMA_VERSION = "kda.plugin/v1"
-PLUGIN_VERSION = "0.7.2"
+PLUGIN_VERSION = "0.7.3"
 REQUIRED_ENVIRONMENT = ("container", "device", "device_python", "sdk", "lock", "kgs_server")
 NVIDIA_ENVIRONMENT = ("device", "device_python", "native_harness", "reference_kind")
 NVIDIA_REFERENCE_KINDS = {"native_pytorch", "pytorch"}
@@ -2549,9 +2549,14 @@ def _existing_formal(run: Path, digest_value: str) -> dict | None:
                                 audit if isinstance(audit, dict) else None)
     if isinstance(feedback, dict):
         result = feedback.get("result") or {}
+        audit_row = ((audit or {}).get("rows") or [{}])[0]
         return {"state": "completed", "directory": directory.name,
                 "score": result.get("geo_mean"), "decision": result.get("decision"),
-                "accepted": result.get("accepted"), "evidence": evidence}
+                "accepted": result.get("accepted"),
+                "full_passed": (audit_row.get("full_passed")
+                                if isinstance(audit_row, dict) else None),
+                "evidence_verified": evidence["verified"],
+                "evidence": evidence}
     return {
         "state": "incomplete", "directory": directory.name, "evidence": evidence,
         "operation": read_json(directory / "evaluation" / "operation.json", default=None),
@@ -2585,6 +2590,93 @@ def _formal_conflict(entry: dict, action: str, existing: dict) -> dict:
         "next_action": ("先读取 operation.json / transport-error.json，用其中的 operation_id 查询 KGS；"
                         "确认未受理或已完成后由操作方处理该目录，禁止自动重发。"),
     }
+
+
+RUN_STATUS_LABELS = {
+    "prepared": ("已准备", "info"),
+    "running": ("运行中", "warn"),
+    "waiting_review": ("待审查", "warn"),
+    "active": ("进行中", "warn"),
+    "evaluated": ("已评测", "ok"),
+    "evaluation_failed": ("评测未通过", "bad"),
+    "target_met": ("已达标", "ok"),
+    "needs_attention": ("需处理", "bad"),
+    "evidence_mismatch": ("证据异常", "bad"),
+    "interrupted": ("已中断", "warn"),
+}
+WAITING_RUN_STATUSES = {"awaiting_source_review", "awaiting_preflight_source_review"}
+FAILED_RUN_STATUSES = {"requires_attention", "failed", "blocked", "error"}
+
+
+def _status_value(code: str, reason: str = "", tone: str | None = None) -> dict:
+    label, default_tone = RUN_STATUS_LABELS.get(code, (code, "info"))
+    return {"code": code, "label": label, "tone": tone or default_tone, "reason": reason}
+
+
+def _derive_run_status(*, controller: dict | None = None,
+                       current_formal: dict | None = None,
+                       current_unverified: dict | None = None,
+                       incomplete_formal: bool = False,
+                       evidence: bool = False, running: bool = False) -> dict:
+    """Derive one run status from facts; controller-state is only a fallback."""
+    controller = controller or {}
+    controller_status = str(controller.get("status") or "")
+    if running:
+        return _status_value("running", "存在活动的无头作业")
+    if controller_status in FAILED_RUN_STATUSES or controller.get("error"):
+        return _status_value("needs_attention",
+                             str(controller.get("error") or controller_status or "运行需要处理"))
+    if incomplete_formal:
+        return _status_value("needs_attention",
+                             "正式评测目录存在但没有完成的 performance-feedback.json")
+    if current_unverified:
+        reason = ((current_unverified.get("evidence") or {}).get("reason")
+                  or "正式评测声明的源码与 candidate.py 字节不一致")
+        return _status_value("evidence_mismatch", reason)
+    if current_formal:
+        if (current_formal.get("accepted")
+                and current_formal.get("evidence_verified") is not False):
+            return _status_value("target_met", "当前源码有已接受的正式评测")
+        if current_formal.get("full_passed") is False:
+            return _status_value("evaluation_failed", "正式评测存在失败用例")
+        return _status_value("evaluated", "正式评测已完成，尚未达标")
+    if controller_status in WAITING_RUN_STATUSES:
+        return _status_value("waiting_review", controller_status)
+    if controller_status == "agent_generating_and_preflighting":
+        return _status_value("interrupted", "上次生成/预检未留下活动作业")
+    if evidence:
+        return _status_value("active", "已记录轮次/决策，当前源码尚无正式评测")
+    return _status_value("prepared", "尚未记录轮次或正式评测")
+
+
+def _has_run_evidence(run: Path) -> bool:
+    return (any((run / "trace/rounds").glob("*/round.json"))
+            or any((run / "trace/decisions").glob("*.json"))
+            or any(run.glob("formal-*"))
+            or any((run / "attempts").glob("*/preflight.json")))
+
+
+def _run_status_for_entry(entry: dict, jobs: list[dict] | None = None) -> dict:
+    """Lightweight status for list views; full state_summary uses the same helper."""
+    run = Path(str(entry.get("run_directory") or "")).resolve()
+    controller = read_json(run / "controller-state.json", default={}) or {}
+    jobs = load_jobs() if jobs is None else jobs
+    running = any(job.get("run_id") == entry.get("id") and _job_running(job) for job in jobs)
+    try:
+        digest = sha256_file(current_source(run))
+    except (KdaError, OSError):
+        digest = None
+    formal = _existing_formal(run, digest) if digest else None
+    completed = formal if formal and formal.get("state") == "completed" else None
+    unverified = completed if completed and completed.get("evidence_verified") is False else None
+    return _derive_run_status(
+        controller=controller,
+        current_formal=completed,
+        current_unverified=unverified,
+        incomplete_formal=bool(formal and formal.get("state") != "completed"),
+        evidence=_has_run_evidence(run),
+        running=running,
+    )
 
 
 def _event_summary(event: dict) -> str:
@@ -3052,11 +3144,24 @@ def state_summary(run_reference: str | None = None, *, distribution: Path | None
                           and row.get("evidence_verified") is not False]
     current_formal = max(current_candidates, key=lambda row: row.get("timestamp") or "", default=None)
     unverified_formals = [row for row in formals if row.get("evidence_verified") is False]
+    current_unverified = next((row for row in unverified_formals
+                               if row.get("source_sha256") == digest), None)
+    formal_directory = run / ("formal-" + digest[:12])
+    incomplete_formal = (formal_directory.is_dir()
+                         and not (formal_directory / "performance-feedback.json").is_file())
     jobs = [refresh_job(job) for job in load_jobs() if job.get("run_id") == entry.get("id")]
+    running = any(_job_running(job) for job in jobs)
     active_stage = next((stage for stage in stages if stage["status"] in {"pending", "blocked", "failed"}), stages[-1])
-    status_code = controller.get("status") or ("prepared" if not rounds else "active")
-    if current_formal and current_formal.get("accepted"):
-        status_code = "target_met"
+    status = _derive_run_status(
+        controller=controller,
+        current_formal=current_formal,
+        current_unverified=current_unverified,
+        incomplete_formal=incomplete_formal,
+        evidence=_has_run_evidence(run),
+        running=running,
+    )
+    status.update(stage=active_stage["key"], detail=active_stage["detail"],
+                  error=controller.get("error"))
     return {
         "schema": "kda.run-state/v1",
         "generated_at": utcnow(),
@@ -3076,13 +3181,7 @@ def state_summary(run_reference: str | None = None, *, distribution: Path | None
             "reference_kind": config.get("reference_kind") or config.get("job", {}).get("reference_kind"),
             "harness": config.get("native") if str(config.get("backend") or "ascend").lower() == "nvidia" else None,
         },
-        "status": {
-            "code": status_code,
-            "label": "已达标" if status_code == "target_met" else ("进行中" if rounds else "已准备"),
-            "stage": active_stage["key"],
-            "detail": active_stage["detail"],
-            "error": controller.get("error"),
-        },
+        "status": status,
         "pipeline": stages,
         "summary": {
             "rounds": len(rounds),
@@ -3292,6 +3391,7 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
     distribution = distribution or resolve_distribution()
     rows = operator_rows(distribution)
     runs = load_registry()
+    jobs = load_jobs()
     grouped: dict[str, list[dict]] = {}
     for entry in runs:
         grouped.setdefault(entry.get("operator"), []).append(entry)
@@ -3321,6 +3421,9 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
         stamps += [attempt.get("timestamp") for attempt in attempts_rows if attempt.get("timestamp")]
         last_at = max(stamps) if stamps else None
         best_point = history.get("best")
+        operator_runs = [entry for entry in runs if entry.get("operator") == name]
+        latest_entry = max(operator_runs, key=lambda item: item.get("created_at") or "", default=None)
+        latest_status = _run_status_for_entry(latest_entry, jobs) if latest_entry else None
         for point in points:
             recent.append({
                 "operator": name,
@@ -3348,7 +3451,9 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
             "status": row.get("status"),
             "accepted": bool(row.get("accepted")),
             "cann_score": row.get("cann_score"),
-            "runs": len([entry for entry in runs if entry.get("operator") == name]),
+            "runs": len(operator_runs),
+            "latest_run_id": latest_entry.get("id") if latest_entry else None,
+            "latest_run_status": latest_status,
             "formal_points": formal,
             "attempts": attempts,
             "unverified_points": unverified,
@@ -3382,6 +3487,8 @@ def list_runs(operator: str | None = None) -> dict:
     if operator:
         rows = [row for row in rows if row.get("operator") == operator]
     rows = sorted(rows, key=lambda row: row.get("created_at") or "", reverse=True)
+    jobs = load_jobs()
+    rows = [{**entry, "status": _run_status_for_entry(entry, jobs)} for entry in rows]
     return {
         "schema": "kda.runs/v1",
         "runs": rows,

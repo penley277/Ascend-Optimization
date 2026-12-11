@@ -188,7 +188,7 @@ The role prompt is written to a job file and passed on stdin. Prerequisites:
 
 1. Install the same plugin version into the headless profile:
    ```sh
-   dsh plugin --profile headless add ~/.dsh/plugins/hgkda-kernel-design-0.7.2.tgz
+   dsh plugin --profile headless add ~/.dsh/plugins/hgkda-kernel-design-0.7.3.tgz
    ```
 2. Give the headless profile the MCP manager and credentials, and select the same
    model route as the desktop Host. Example `~/.dsh/profiles/headless/cordis.patch.yml`:
@@ -329,6 +329,7 @@ NVIDIA 运行使用同一插件和 dashboard，但设备环境与正式评测来
 - **优化历史**：交付起点、正式评测点、最佳包络、未计分尝试；点击点跳转对应运行和轮次。
 - **优化轮次**：状态、方法、源码 SHA、预检、正式分数、是否保留。
 - **轮次详情**：决策证据与 finding、预期、预检补测、正式评测 checks 与逐 case 加速比、证据绑定校验、源码 diff。
+- **运行状态**：从活动作业、controller、当前源码正式评测和轮次证据推导：运行中、待审查、进行中、已评测、评测未通过、已达标、需处理、证据异常、已中断；侧栏和总览显示，`controller-state` 仅作回退。
 - **证据完整性**：正式点显示“已校验/证据不符”；未通过点孤立显示，不连入曲线或最佳包络；运行头与总览显示未通过计数。
 - **热启动**：运行头与状态卡显示来源运行和源码 SHA，并标记未导入评分。
 - **流程事件**：trace 事件时间线。
@@ -372,8 +373,8 @@ cd Ascend-Optimization
 python3 -m unittest discover -s hgkda/harness-plugin/tests -v
 
 git add hgkda/harness-plugin .omp-plugin .claude-plugin README.md hgkda/README.md
-git commit -m "harness-plugin: release v0.7.2"
-git tag v0.7.2
+git commit -m "harness-plugin: release v0.7.3"
+git tag v0.7.3
 git push origin main --tags
 ```
 
@@ -436,13 +437,13 @@ python3 /opt/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py doctor -
 ```bash
 cd hgkda/harness-plugin
 npm pack --pack-destination ../../dist
-# -> ../../dist/hgkda-kernel-design-0.7.2.tgz
+# -> ../../dist/hgkda-kernel-design-0.7.3.tgz
 ```
 
 本地桌面版：先启动一次 Desktop 初始化 `desktop` profile，完全退出后安装，再重新打开：
 
 ```bash
-dsh plugin --profile desktop add ../../dist/hgkda-kernel-design-0.7.2.tgz
+dsh plugin --profile desktop add ../../dist/hgkda-kernel-design-0.7.3.tgz
 dsh plugin --profile desktop list
 ```
 
@@ -461,7 +462,7 @@ dsh plugin --profile desktop list
 
 1. 插件安装到**远端** profile，而不是 Windows 的 `desktop` profile。连上远端后，插件页操作的就是远端 Host；也可以在远端执行：
    ```bash
-   dsh plugin --profile <远端 profile> add /path/to/hgkda-kernel-design-0.7.2.tgz
+   dsh plugin --profile <远端 profile> add /path/to/hgkda-kernel-design-0.7.3.tgz
    ```
 2. 在**远端**会话中调用 `kda_configure` 保存分发根与环境；也可以在远端启动 dsh 的环境中设置 `HGKDA_DISTRIBUTION`、`HGKDA_ENVIRONMENT`、`HGKDA_PYTHON`（如需要），不是 Windows 环境变量。
 3. Desktop 内置 Remote 插件的“同步”只接受可解析的 npm/Git 依赖；本地 tgz 或 `file:`/`link:` 安装会显示 `local-path dependency; it cannot be resolved on the remote`。要用同步，请把插件发布到 npm 或独立 Git 仓库后再安装；否则直接把 tgz 拷到远端安装。
@@ -471,9 +472,9 @@ MCP server 启动时会自动启动 dashboard。面板会显示当前 MCP 状态
 
 #### 面板 404 / 连接失败 / 左栏不出现
 
-- `dashboard/` 或 `/hgkda/dashboard/` 返回 404：Host 半区没有注册代理。确认当前 profile 的 `hgkda-kernel-design` 是 0.7.2，并完整重启 Host；远端模式必须在远端 profile 安装，不能只装在 Windows 本地。
+- `dashboard/` 或 `/hgkda/dashboard/` 返回 404：Host 半区没有注册代理。确认当前 profile 的 `hgkda-kernel-design` 是 0.7.3，并完整重启 Host；远端模式必须在远端 profile 安装，不能只装在 Windows 本地。
 - 在 Host 上打开 `http://127.0.0.1:3080/hgkda/healthz`：应返回 `{"status":"ok","plugin":"hgkda-kernel-design","python":{"ok":true,...},"mcp":{...},"dashboard":{"running":true,...}}`。404 表示代理未注册；`running:false` 表示 dashboard 未启动（看 `dashboard.error`）；`mcp.state=failed` 时看 `mcp.lastError`。
-- 面板显示 `MCP ... Connection closed`：0.3.1 注册 MCP server 时没有设置 `cwd`，DSH 的 schema 会把它填成空字符串，Node 对空 `cwd` 的 `spawn` 返回 `ENOENT`，最终表现为连接关闭。0.3.2 起设置 `cwd`；0.3.4 起改用用户主目录，并容忍进程 cwd 失效。确认安装的是 0.7.2 并完整重启 Host。
+- 面板显示 `MCP ... Connection closed`：0.3.1 注册 MCP server 时没有设置 `cwd`，DSH 的 schema 会把它填成空字符串，Node 对空 `cwd` 的 `spawn` 返回 `ENOENT`，最终表现为连接关闭。0.3.2 起设置 `cwd`；0.3.4 起改用用户主目录，并容忍进程 cwd 失效。确认安装的是 0.7.3 并完整重启 Host。
 - 面板或工具返回 `[Errno 2] No such file or directory`：升级时 pnpm 替换了插件目录，仍在运行的旧 MCP 进程 cwd 随之消失，`Path.cwd()` 抛出 `FileNotFoundError`。0.3.4 已捕获该情况且不再以插件目录为 cwd；升级后完整重启 Host 即可。
 - 面板显示 `python.ok=false`：Host 找不到可用的 Python 3.10+。Windows 优先使用 `py -3`，其次 `python`、`python3`；也可以设置 `HGKDA_PYTHON` 指向 `python.exe` 的绝对路径后重启 Host。`python.error` 会给出实际启动错误。
 - 面板能打开但一直显示“连接失败”或没有数据：常见原因是旧版本只注册了 `/hgkda/` 前缀，导致 `/hgkda/dashboard/api/*` 404。升级到包含当前路由修复的版本并重启 Host。
@@ -504,7 +505,7 @@ omp --plugin-dir ./hgkda/harness-plugin
   "plugins": [
     {
       "name": "hgkda-kernel-design",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "source": "./"
     }
   ]
@@ -523,7 +524,7 @@ omp --plugin-dir ./hgkda/harness-plugin
     "source": "git-subdir",
     "url": "https://github.com/<owner>/Ascend-Optimization.git",
     "path": "hgkda/harness-plugin",
-    "ref": "v0.7.2"
+    "ref": "v0.7.3"
   }
 }
 ```

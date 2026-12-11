@@ -427,7 +427,7 @@ def summarize(name: str, result: dict) -> str:
         if "runs" in result:
             rows = result.get("runs") or []
             lines = [f"{len(rows)} 个已登记运行"] + [
-                f"- {row.get('id')} · {row.get('operator')} · {row.get('policy')}" for row in rows[:30]
+                f"- {row.get('id')} · {row.get('operator')} · {(row.get('status') or {}).get('label') or '—'} · {row.get('policy')}" for row in rows[:30]
             ]
             if result.get("guidance"):
                 lines.append(result["guidance"])
