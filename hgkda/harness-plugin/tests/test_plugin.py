@@ -467,6 +467,18 @@ class PluginTests(unittest.TestCase):
                 self.assertEqual(item["operator_count"], 1)
                 self.assertEqual(len(item["runs"]), 1)
 
+    def test_machine_separates_same_device_label_across_hosts(self):
+        first = core._machine_identity({"transport": {"ssh_host": "10.0.0.1"}})
+        second = core._machine_identity({"transport": {"ssh_host": "10.0.0.2"}})
+        self.assertNotEqual(first["machine_key"], second["machine_key"])
+        self.assertIn("10.0.0.1", first["machine_label"])
+        left = core._series_identity("nvidia", "native_pytorch", "cuda:0", first)
+        right = core._series_identity("nvidia", "native_pytorch", "cuda:0", second)
+        self.assertNotEqual(left["series_key"], right["series_key"])
+        local = core._machine_identity({"machine": "node-a"})
+        self.assertEqual(local["machine_label"], "node-a")
+        self.assertEqual(local["machine_key"], "node-a")
+
     def test_legacy_decisions_and_formals_become_rounds(self):
         with tempfile.TemporaryDirectory() as temp:
             run = Path(temp)

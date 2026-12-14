@@ -164,7 +164,7 @@
       "title": "dcu · Hygon DCU",
       "summary": "dcu_native_pytorch",
       "path": "backends/dcu/backend.json",
-      "sha256": "c3034a3d6e06ece979f4ed990a5e6c362bd9eb0de470a0d99dd33b782710fa1b",
+      "sha256": "c4017ad440b71de8e7b419c13d0a636cc33f7a58ce5240c909d398cb191841d3",
       "status": "declared",
       "tags": [
         "backend",
@@ -183,7 +183,7 @@
       "title": "nvidia · NVIDIA GPU",
       "summary": "native_pytorch",
       "path": "backends/nvidia/backend.json",
-      "sha256": "e74524eb604db1eeb9378b52e064dd942636e7d4d9ccaa78f01d8bc823aad6be",
+      "sha256": "560561656ea2f23bbe73298637b62bb1c8a6f236a7736b094d894eb5c48dab6b",
       "status": "declared",
       "tags": [
         "backend",

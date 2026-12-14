@@ -52,7 +52,8 @@ Environment JSON:
 `device_label`/`device_identity` identifies the DCU model when the harness reports only
 `cuda:0`; local runs also query `torch.cuda.get_device_properties` automatically. Remote
 transports skip that query, so set it explicitly when several DCUs or GPU models are in
-use; runs with the same backend and label share one history series.
+use; runs with the same backend and label share one history series. The dashboard
+labels the machine from `transport.ssh_host`; `machine`/`machine_ip` override it.
 `preflight` runs the harness `verify` layer. `evaluate` runs `verify` plus the delivered
 full-call timing contract and writes `performance-feedback.json`, `audit-final.json`,
 and the raw harness result under `formal-<sha>/`. The harness receives

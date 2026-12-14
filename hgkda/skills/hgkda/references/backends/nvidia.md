@@ -51,6 +51,8 @@ Environment JSON:
 `device_label`/`device_identity` is optional: local native runs query
 `torch.cuda.get_device_properties` automatically, but a remote harness or a host that
 reports only `cuda:0` should declare the GPU model so history separates devices.
+Remote runs label the machine from `transport.ssh_host`; set `machine`/`machine_ip`
+to override it.
 `preflight` runs the harness `verify` layer. `evaluate` runs `verify` plus the
 delivered full-call timing contract and writes `performance-feedback.json`,
 `audit-final.json`, and the raw harness result under `formal-<sha>/`.

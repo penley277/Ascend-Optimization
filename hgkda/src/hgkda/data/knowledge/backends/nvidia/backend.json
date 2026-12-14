@@ -14,7 +14,7 @@
   },
   "environment": {
     "required": ["backend", "device", "device_python", "native_harness", "reference_kind"],
-    "optional": ["lock", "harness_version", "device_pythonpath", "device_environment", "transport", "device_label", "device_identity"]
+    "optional": ["lock", "harness_version", "device_pythonpath", "device_environment", "transport", "device_label", "device_identity", "machine", "machine_ip"]
   },
   "actions": {
     "supported": ["context", "preflight", "evaluate"],

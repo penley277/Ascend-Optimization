@@ -85,7 +85,6 @@
         <div class="card-head">
           <div>
             <h2>算子最佳正式分数</h2>
-            <p class="muted">只统计绑定源码的正式评测；交付起点是独立参考，不连入图表</p>
           </div>
           <div id="overview-legend" class="legend"></div>
         </div>
@@ -96,7 +95,6 @@
         <div class="card-head">
           <div>
             <h2>算子总览</h2>
-            <p class="muted">点击行进入算子视图</p>
           </div>
         </div>
         <div class="table-wrap">
@@ -107,7 +105,7 @@
                 <th scope="col">交付状态</th>
                 <th scope="col">交付分数</th>
                 <th scope="col">最佳正式</th>
-                <th scope="col">最佳设备</th>
+                <th scope="col">机器 / 设备</th>
                 <th scope="col">运行数</th>
                 <th scope="col">运行状态</th>
                 <th scope="col">正式点</th>
@@ -124,7 +122,6 @@
         <div class="card-head">
           <div>
             <h2>最近正式评测</h2>
-            <p class="muted">跨算子，按时间倒序</p>
           </div>
         </div>
         <div class="table-wrap">
@@ -133,6 +130,7 @@
               <tr>
                 <th scope="col">时间</th>
                 <th scope="col">算子</th>
+                <th scope="col">机器</th>
                 <th scope="col">设备</th>
                 <th scope="col">轮次</th>
                 <th scope="col">分数</th>
@@ -153,13 +151,13 @@
         <div class="card-head">
           <div>
             <h2>设备</h2>
-            <p class="muted">按后端与设备标识分组；不同 GPU 不合并，点击行查看该设备上的算子与运行</p>
           </div>
         </div>
         <div class="table-wrap">
           <table class="rounds">
             <thead>
               <tr>
+                <th scope="col">机器</th>
                 <th scope="col">设备</th>
                 <th scope="col">后端</th>
                 <th scope="col">参考类别</th>
@@ -178,7 +176,6 @@
         <div class="card-head">
           <div>
             <h2 id="device-detail-title">设备详情</h2>
-            <p class="muted">该设备上的算子；点击算子进入按该设备筛选的历史</p>
           </div>
         </div>
         <div class="table-wrap">
@@ -197,7 +194,6 @@
         </div>
         <div class="card-head">
           <h2>运行</h2>
-          <span class="muted">该设备上的已登记运行</span>
         </div>
         <div class="table-wrap">
           <table class="rounds">
@@ -223,7 +219,7 @@
         <div class="card-head">
           <div>
             <h2>优化历史</h2>
-            <p class="muted" id="history-caption">正式评测相对同轮 CANN 参考的几何平均加速比</p>
+            <p class="muted" id="history-caption">正式评测加速比</p>
           </div>
           <div class="history-controls">
             <select id="history-series" aria-label="按设备与参考筛选"></select>
@@ -243,7 +239,6 @@
     <section class="card">
       <div class="card-head">
         <h2>优化轮次</h2>
-        <p class="muted">选择一轮查看决策、预检、正式评测与 diff</p>
       </div>
       <div class="table-wrap">
         <table class="rounds">

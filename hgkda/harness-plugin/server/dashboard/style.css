@@ -283,6 +283,12 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
 .chart-tip .tip-row { color: var(--muted); font-family: var(--mono); font-size: 11px; }
 
 .run-list .device-tag, .device-tag { color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 10.5px; white-space: nowrap; }
+.run-group { margin-top: 8px; }
+.run-group:first-child { margin-top: 0; }
+.run-group-head { display: flex; align-items: center; gap: 6px; padding: 5px 8px 4px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+.run-group-head .machine { color: var(--fg); font-weight: 600; font-size: 12px; overflow-wrap: anywhere; }
+.run-group-head .count { margin-left: auto; font-family: var(--mono); }
+.run-group-list { list-style: none; margin: 0; padding: 4px 0 0 8px; display: flex; flex-direction: column; gap: 3px; }
 .history-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .history-controls select { background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 7px; font: inherit; font-size: 11.5px; max-width: 320px; }
 .legend { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 11.5px; }

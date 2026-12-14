@@ -76,7 +76,9 @@ contract records a new hash. Native runs may set optional `device_label` or
 `device_identity`; local evaluation also queries `torch.cuda.get_device_properties`, so
 history separates GPU models even when the harness reports only `cuda:0`. Remote
 transports skip that local query: set `device_identity` explicitly when the remote
-harness reports only `cuda:N`, otherwise runs from different GPUs share one series. Reviews live in
+harness reports only `cuda:N`, otherwise runs from different GPUs share one series.
+Remote runs label the machine from `transport.ssh_host`; set `machine` or `machine_ip`
+to override it, and the dashboard shows the machine beside the device. Reviews live in
 `source-reviews/<SHA>.json` and expire
 when source changes. Preflight cannot replace full evaluation.
 

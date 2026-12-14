@@ -413,13 +413,13 @@
     header.appendChild(el("div", { class: "title" },
       el("div", { class: "operator", text: "设备视图" }),
       el("div", { class: "sub" },
-        el("span", { text: data.distribution || "未找到分发根" }),
-        el("span", { text: data.generated_at ? "生成于 " + fmtTime(data.generated_at) : "" })
+        el("span", { text: data.distribution || "未找到分发根" })
       )
     ));
     var cards = document.getElementById("device-cards");
     clear(cards);
     [
+      ["机器", totals.machines || 0],
       ["设备", totals.devices || 0],
       ["算子", totals.operators || 0],
       ["已登记运行", totals.runs || 0],
@@ -454,6 +454,7 @@
           }
         }
       },
+        el("td", { class: "muted", text: device.machine_label || device.machine || "—" }),
         el("td", null, el("strong", { text: device.device_label || device.key })),
         el("td", { text: device.backend || "—" }),
         el("td", { class: "muted", text: (device.reference_kinds || []).join(" · ") || "—" }),
@@ -471,7 +472,8 @@
     }
     detail.classList.remove("hidden");
     document.getElementById("device-detail-title").textContent =
-      (chosen.device_label || chosen.key) + " · " + (chosen.backend || "backend");
+      [chosen.machine_label || chosen.machine, chosen.device_label || chosen.key,
+       chosen.backend || "backend"].filter(Boolean).join(" · ");
     var operatorBody = document.getElementById("device-operators-body");
     clear(operatorBody);
     (chosen.operators || []).forEach(function (row) {
@@ -526,8 +528,7 @@
     header.appendChild(el("div", { class: "title" },
       el("div", { class: "operator", text: "总览" }),
       el("div", { class: "sub" },
-        el("span", { text: overview.distribution || "未找到分发根" }),
-        el("span", { text: overview.generated_at ? "生成于 " + fmtTime(overview.generated_at) : "" })
+        el("span", { text: overview.distribution || "未找到分发根" })
       )
     ));
 
@@ -645,7 +646,7 @@
         ),
         el("td", { class: "num", text: row.cann_score === null || row.cann_score === undefined ? "—" : fmtScore(row.cann_score) }),
         el("td", { class: "num " + bestClass, text: row.best_score === null || row.best_score === undefined ? "—" : fmtScore(row.best_score) }),
-        el("td", { class: "muted", text: row.best_device || "—", title: row.best_series_key || "" }),
+        el("td", { class: "muted", text: [row.best_machine, row.best_device].filter(Boolean).join(" · ") || "—", title: row.best_series_key || "" }),
         el("td", { class: "num", text: String(row.runs || 0) }),
         el("td", null, runStatusBadge(row.latest_run_status)),
         el("td", { class: "num", text: String(row.formal_points || 0) }),
@@ -676,6 +677,7 @@
       },
         el("td", { class: "mono", text: fmtTime(row.timestamp) }),
         el("td", { text: row.operator }),
+        el("td", { class: "muted", text: row.machine_label || row.machine || "—" }),
         el("td", { class: "muted", text: row.device_label || "—" }),
         el("td", { class: "mono", text: row.round || "—" }),
         el("td", { class: "num " + (row.evidence_verified === false ? "bad" : (row.full_passed ? "ok" : "bad")),
@@ -710,7 +712,9 @@
     document.getElementById("devices-entry").setAttribute("aria-current", state.devicesActive ? "true" : "false");
 
     var runs = state.runs.filter(function (run) {
-      var text = (String(run.id) + " " + String(run.operator) + " " + String(run.device_label || "")).toLowerCase();
+      var text = (String(run.id) + " " + String(run.operator) + " "
+        + String(run.machine_label || run.machine || "") + " "
+        + String(run.device_label || "")).toLowerCase();
       return !runFilter || text.indexOf(runFilter) >= 0;
     });
     var runCount = document.getElementById("run-count");
@@ -718,22 +722,45 @@
     var runList = document.getElementById("run-list");
     clear(runList);
     if (!runs.length) runList.appendChild(el("li", { class: "empty", text: "尚无运行。" }));
+    var groups = {};
     runs.forEach(function (run) {
-      var selected = run.id === state.runId;
-      runList.appendChild(el("li", null,
-        el("button", {
-          type: "button",
-          "aria-current": selected ? "true" : "false",
-          on: { click: function () { selectRun(run.id); } }
-        },
-          el("span", { class: "name", text: run.operator || run.id }),
-          el("span", { class: "meta" },
-            runStatusBadge(run.status),
-            el("span", { text: run.id }),
-            run.device_label ? el("span", { class: "device-tag", text: run.device_label }) : null,
-            el("span", { text: run.policy || "" })
+      var key = run.device_key || [run.machine_key, run.backend, run.device_label].join("|");
+      if (!groups[key]) {
+        groups[key] = {
+          machine: run.machine_label || run.machine || "",
+          device: run.device_label || "",
+          runs: []
+        };
+      }
+      groups[key].runs.push(run);
+    });
+    Object.keys(groups).forEach(function (key) {
+      var group = groups[key];
+      var sub = el("ul", { class: "run-group-list" });
+      group.runs.forEach(function (run) {
+        var selected = run.id === state.runId;
+        sub.appendChild(el("li", null,
+          el("button", {
+            type: "button",
+            "aria-current": selected ? "true" : "false",
+            on: { click: function () { selectRun(run.id); } }
+          },
+            el("span", { class: "name", text: run.operator || run.id }),
+            el("span", { class: "meta" },
+              runStatusBadge(run.status),
+              el("span", { text: run.id }),
+              el("span", { text: run.policy || "" })
+            )
           )
-        )
+        ));
+      });
+      runList.appendChild(el("li", { class: "run-group" },
+        el("div", { class: "run-group-head" },
+          el("span", { class: "machine", text: group.machine || "未记录机器" }),
+          group.device ? el("span", { class: "device-tag", text: group.device }) : null,
+          el("span", { class: "count", text: String(group.runs.length) })
+        ),
+        sub
       ));
     });
 
@@ -854,8 +881,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     }
     if (!state.run) {
       box.appendChild(el("div", { class: "title" },
-        el("div", { class: "operator", text: "选择运行或算子" }),
-        el("div", { class: "sub", text: "左侧列出已登记运行；算子视图展示交付起点与历史。" })
+        el("div", { class: "operator", text: "选择运行或算子" })
       ));
       box.appendChild(el("p", { class: "muted", text: "还没有运行：在会话中调用 kda_operators 选择算子，再调用 kda_start 建立运行。" }));
       return;
@@ -882,6 +908,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       fact("最佳合格", best ? fmtScore(best.score) : "—", "big"),
       fact("当前源码", shortSha(run.source_sha256)),
       fact("参考", run.reference_kind || "—"),
+      fact("机器", run.machine_label || run.machine || "—"),
       fact("设备", run.device_label || run.device || "—"),
       fact("轮次", String(summary.rounds || 0)),
       fact("正式评测", String(summary.formals || 0)),
@@ -942,7 +969,6 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       addSummary(box, "证据校验", operatorUnverified ? operatorUnverified + " 未通过" : (operatorPoints.length ? "全部通过" : "尚无"),
         operatorUnverified ? "bad" : (operatorPoints.length ? "ok" : ""));
       addSummary(box, "参考类别", (detail.manifest || {}).reference_kind || "—");
-      jobsBox.appendChild(el("p", { class: "muted", text: "算子视图来自交付索引；选择具体运行可查看轮次与决策。" }));
       return;
     }
     if (!state.run) {
@@ -957,6 +983,8 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     addSummary(box, "阈值", run.threshold === null || run.threshold === undefined ? "—" : fmtScore(run.threshold));
     addSummary(box, "策略", run.policy || "—");
     addSummary(box, "后端", run.backend || "ascend");
+    addSummary(box, "机器", run.machine_label || run.machine || "—");
+    addSummary(box, "设备", run.device_label || run.device || "—");
     addSummary(box, "创建时间", fmtTime(run.created_at));
     if (run.start_source) addSummary(box, "起点来源", startSourceLabel(run.start_source));
 
@@ -982,9 +1010,10 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
   // ------------------------------------------------------------ 历史图
 
   function seriesLabel(item) {
+    var machine = item && (item.machine_label || item.machine);
     var device = (item && (item.device_label || item.device_key)) || "设备未知";
     var kind = (item && item.reference_kind) || "参考";
-    return device + " · " + kind;
+    return (machine ? machine + " · " : "") + device + " · " + kind;
   }
 
   function renderHistory() {
@@ -1026,32 +1055,24 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     var captionText;
     if (selectedSeries) {
       var chosen = series.find(function (item) { return item.key === selectedSeries; });
-      captionText = "仅显示 " + seriesLabel(chosen) + " 的正式评测几何平均加速比";
+      captionText = seriesLabel(chosen);
     } else if (series.length > 1) {
-      captionText = "不同设备/参考类别分段显示，不互相连比 · " +
-        series.map(seriesLabel).join(" | ");
+      captionText = "按机器 / 设备 / 参考分段";
     } else if (series.length === 1) {
-      captionText = "正式评测相对 " + seriesLabel(series[0]) + " 的几何平均加速比";
+      captionText = "相对 " + seriesLabel(series[0]) + " 的加速比";
     } else {
-      captionText = kinds.length > 1
-        ? "不同 reference_kind 分段显示，不互相连比"
-        : "正式评测相对 " + kindName + " 参考的几何平均加速比";
+      captionText = kinds.length > 1 ? "按参考类别分段" : "相对 " + kindName + " 的加速比";
     }
     var unverifiedPoints = rows.filter(function (row) { return row.evidence_verified === false; }).length;
     if (unverifiedPoints) {
-      captionText += " · " + unverifiedPoints + " 个正式点证据绑定失败（孤立显示，不连入曲线/最佳包络）";
-    }
-    if (baseline && baseline.score !== null && baseline.score !== undefined) {
-      captionText += " · 交付起点 " + fmtScore(baseline.score) + "（" +
-        (baseline.reference_kind || "独立参考") + "，独立参考，不连入曲线）";
+      captionText += " · 证据失败 " + unverifiedPoints;
     }
     caption.textContent = captionText;
     if (!rows.length) {
       empty.hidden = false;
       box.hidden = true;
       if (baseline && baseline.score !== null && baseline.score !== undefined) {
-        empty.textContent = "尚无正式评测点；交付起点分数 " + fmtScore(baseline.score) + "（" +
-          (baseline.reference_kind || "独立参考") + "），参考不同，未连入曲线。";
+        empty.textContent = "尚无正式评测点 · 交付起点 " + fmtScore(baseline.score);
       } else {
         empty.textContent = "尚无正式评测点。";
       }
@@ -1215,6 +1236,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     if (row.hypothesis) lines.push(row.hypothesis.slice(0, 160));
     if (row.reference_kind) lines.push("参考 " + row.reference_kind);
     if (row.backend) lines.push("后端 " + row.backend);
+    if (row.machine_label || row.machine) lines.push("机器 " + (row.machine_label || row.machine));
     if (row.device_label) lines.push("设备 " + row.device_label);
     if (row.series_key) lines.push("系列 " + row.series_key);
     if (row.source_sha256) lines.push("源码 " + shortSha(row.source_sha256));
