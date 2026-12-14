@@ -285,9 +285,10 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
 .run-list .device-tag, .device-tag { color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 10.5px; white-space: nowrap; }
 .run-group { margin-top: 8px; }
 .run-group:first-child { margin-top: 0; }
-.run-group-head { display: flex; align-items: center; gap: 6px; padding: 5px 8px 4px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+.run-list .run-group-head { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding: 5px 8px 4px; border-bottom: 1px solid var(--border); border-radius: 0; color: var(--muted); font-size: 11px; }
 .run-group-head .machine { color: var(--fg); font-weight: 600; font-size: 12px; overflow-wrap: anywhere; }
 .run-group-head .count { margin-left: auto; font-family: var(--mono); }
+.run-group-head .chevron { width: 12px; text-align: center; color: var(--muted); }
 .run-group-list { list-style: none; margin: 0; padding: 4px 0 0 8px; display: flex; flex-direction: column; gap: 3px; }
 .operator-group { margin-top: 8px; }
 .operator-group:first-child { margin-top: 0; }

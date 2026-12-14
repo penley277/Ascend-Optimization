@@ -15,6 +15,7 @@
     historySeries: null,
     operatorView: null,
     groupCollapsed: {},
+    runGroupCollapsed: {},
     overview: null,
     overviewActive: false,
     devicesData: null,
@@ -746,32 +747,47 @@
     });
     Object.keys(groups).forEach(function (key) {
       var group = groups[key];
-      var sub = el("ul", { class: "run-group-list" });
-      group.runs.forEach(function (run) {
-        var selected = run.id === state.runId;
-        sub.appendChild(el("li", null,
-          el("button", {
-            type: "button",
-            "aria-current": selected ? "true" : "false",
-            on: { click: function () { selectRun(run.id); } }
-          },
-            el("span", { class: "name", text: run.operator || run.id }),
-            el("span", { class: "meta" },
-              runStatusBadge(run.status),
-              el("span", { text: run.id }),
-              el("span", { text: run.policy || "" })
+      var collapsed = Object.prototype.hasOwnProperty.call(state.runGroupCollapsed, key)
+        ? state.runGroupCollapsed[key] : false;
+      var head = el("button", {
+        type: "button",
+        class: "run-group-head",
+        "aria-expanded": collapsed ? "false" : "true",
+        on: {
+          click: function () {
+            state.runGroupCollapsed[key] = !collapsed;
+            renderSidebar();
+          }
+        }
+      },
+        el("span", { class: "machine", text: group.machine || "未记录机器" }),
+        group.device ? el("span", { class: "device-tag", text: group.device }) : null,
+        el("span", { class: "count", text: String(group.runs.length) }),
+        el("span", { class: "chevron", text: collapsed ? "\u25b8" : "\u25be" })
+      );
+      var item = el("li", { class: "run-group" }, head);
+      if (!collapsed) {
+        var sub = el("ul", { class: "run-group-list" });
+        group.runs.forEach(function (run) {
+          var selected = run.id === state.runId;
+          sub.appendChild(el("li", null,
+            el("button", {
+              type: "button",
+              "aria-current": selected ? "true" : "false",
+              on: { click: function () { selectRun(run.id); } }
+            },
+              el("span", { class: "name", text: run.operator || run.id }),
+              el("span", { class: "meta" },
+                runStatusBadge(run.status),
+                el("span", { text: run.id }),
+                el("span", { text: run.policy || "" })
+              )
             )
-          )
-        ));
-      });
-      runList.appendChild(el("li", { class: "run-group" },
-        el("div", { class: "run-group-head" },
-          el("span", { class: "machine", text: group.machine || "未记录机器" }),
-          group.device ? el("span", { class: "device-tag", text: group.device }) : null,
-          el("span", { class: "count", text: String(group.runs.length) })
-        ),
-        sub
-      ));
+          ));
+        });
+        item.appendChild(sub);
+      }
+      runList.appendChild(item);
     });
 
     var operators = state.operators.filter(function (row) {
