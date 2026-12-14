@@ -1,6 +1,6 @@
 ---
 name: kernel-design
-description: Drive HG-KDA evidence-bound operator optimization across supported backends through kda_* MCP tools: candidate work, device preflight, formal evaluation, independent retest, and optimization history. Supports delivered Ascend/NVIDIA/Hygon DCU operators and trusted task.json workflows.
+description: Drive HG-KDA evidence-bound operator optimization across supported backends through kda_* MCP tools: candidate work, device preflight, formal evaluation, independent retest, and optimization history. Supports delivered Ascend/NVIDIA/Hygon DCU operators and trusted task.json workflows, including NVIDIA ncu compute-triage routing when the bottleneck is unknown.
 ---
 
 # HG-KDA Operator Optimization
@@ -75,7 +75,11 @@ Never overwrite these records. Evidence is bound to source SHA; diagnostics and 
 - `kda_status`: stage, source SHA, best accepted version, recent events.
 - `kda_advance(action="context")`: refresh `context-brief.json` and knowledge.
 - Ascend only: `pair` and `simulate`; confirm the case name comes from the contract.
-- NVIDIA/DCU/task: `pair` and `simulate` are blocked; use external diagnostics (ncu/nsys or rocprof/rocprof-sys) as evidence, not formal scores. Remote native runs execute the same `preflight`/`evaluate` actions through the transport driver.
+- NVIDIA/DCU/task: `pair` and `simulate` are blocked; use external diagnostics (ncu/nsys or rocprof/rocprof-sys) as evidence, not formal scores. On NVIDIA, when no source-bound capture explains the current candidate, follow `references/ncu-triage.md` and record the capture as `probe` evidence before the next edit. Remote native runs execute the same `preflight`/`evaluate` actions through the transport driver.
+
+### 1a. Triage before guessing (NVIDIA)
+
+Skipping the profile turns the next round into a guess. When the current candidate has no bound capture, collect one launch with the packaged helper (`scripts/ncu_triage.py`), route Decisions 0-2 through `hgkda triage`, and finish Decisions 3-7 from the counters. See `references/ncu-triage.md`. A decision that names a bottleneck without a duration and a dominant limiter is an unknown, not evidence.
 
 ### 2. Decision before edit
 
@@ -204,4 +208,5 @@ evidence-bound; missing records stay missing, and scores remain non-comparable a
 - `references/task-mode.md`: task schema, result contract, trust and snapshot rules.
 - `references/backends.md`: Ascend/NVIDIA/Hygon DCU environment, actions, reference semantics, migration.
 - `references/swarm.md`: multi-agent modes, role contracts, selection, and failure handling.
+- `references/ncu-triage.md`: NVIDIA ncu capture, `facts.json`, `hgkda triage` Decisions 0-2, source-level 3-7, and the decision→Triton action map.
 - The run's `workspace/skills/hgkda/` contains the HG-KDA interface and backend references for delivery runs.
