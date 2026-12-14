@@ -14,6 +14,7 @@
     history: null,
     historySeries: null,
     operatorView: null,
+    groupCollapsed: {},
     overview: null,
     overviewActive: false,
     devicesData: null,
@@ -205,6 +206,7 @@
     if (state.devicesActive && state.deviceKey) params.set("device", state.deviceKey);
     if (state.runId) params.set("run", state.runId);
     if (state.roundId) params.set("round", state.roundId);
+    if (TOKEN) params.set("token", TOKEN);
     history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params.toString() : ""));
   }
 
@@ -301,7 +303,7 @@
     });
   }
 
-  function showOperator(name, seriesKey) {
+  function showOperator(name, seriesKey, deviceKey) {
     hideDevices();
     hideOverview();
     state.operatorView = { name: name, detail: null, history: null };
@@ -315,6 +317,14 @@
         state.operatorView.detail = values[0];
         state.operatorView.history = values[1];
         state.history = values[1];
+        if (!state.historySeries && deviceKey) {
+          var match = (values[1].series || []).filter(function (item) {
+            return item.device_key === deviceKey;
+          }).sort(function (a, b) {
+            return String(b.last_at || "").localeCompare(String(a.last_at || ""));
+          })[0];
+          if (match) state.historySeries = match.key;
+        }
         if (state.historySeries && !(values[1].series || []).some(function (item) { return item.key === state.historySeries; })) {
           state.historySeries = null;
         }
@@ -772,19 +782,83 @@
     var operatorList = document.getElementById("operator-list");
     clear(operatorList);
     if (!operators.length) operatorList.appendChild(el("li", { class: "empty", text: "尚无算子索引。" }));
-    operators.forEach(function (row) {
-      var focused = !state.overviewActive && state.operatorView && state.operatorView.name === row.operator;
-      operatorList.appendChild(el("li", null,
-        el("button", {
-          type: "button",
-          "aria-current": focused ? "true" : "false",
-          title: row.status || "",
-          on: { click: function () { showOperator(row.operator); } }
-        },
-          el("span", { class: row.accepted ? "ok" : "", text: row.operator }),
-          el("span", { class: "score", text: row.cann_score === null || row.cann_score === undefined ? "—" : fmtScore(row.cann_score) })
-        )
-      ));
+
+    var deviceGroups = {};
+    state.runs.forEach(function (run) {
+      if (!run.operator) return;
+      var key = run.device_key || "unknown";
+      if (!deviceGroups[key]) {
+        deviceGroups[key] = {
+          key: key,
+          machine: run.machine_label || run.machine || "",
+          device: run.device_label || "",
+          names: {}
+        };
+      }
+      deviceGroups[key].names[run.operator] = true;
+    });
+    var assigned = {};
+    var groups = Object.keys(deviceGroups).map(function (key) {
+      var source = deviceGroups[key];
+      var rows = operators.filter(function (row) { return source.names[row.operator]; });
+      rows.forEach(function (row) { assigned[row.operator] = true; });
+      return { key: key, machine: source.machine, device: source.device,
+               rows: rows, defaultCollapsed: false };
+    });
+    var unassigned = operators.filter(function (row) { return !assigned[row.operator]; });
+    if (unassigned.length) {
+      groups.push({ key: "__unassigned__", machine: "未登记运行", device: "",
+                    rows: unassigned, defaultCollapsed: true });
+    }
+    groups = groups.filter(function (group) { return group.rows.length > 0; });
+    groups.forEach(function (group) {
+      var focusedHere = !state.overviewActive && state.operatorView
+        && group.rows.some(function (row) { return row.operator === state.operatorView.name; });
+      var hasExplicit = Object.prototype.hasOwnProperty.call(state.groupCollapsed, group.key);
+      var collapsed = hasExplicit
+        ? state.groupCollapsed[group.key]
+        : (focusedHere || operatorFilter ? false : group.defaultCollapsed);
+      var head = el("button", {
+        type: "button",
+        class: "operator-group-head",
+        "aria-expanded": collapsed ? "false" : "true",
+        on: {
+          click: function () {
+            state.groupCollapsed[group.key] = !collapsed;
+            renderSidebar();
+          }
+        }
+      },
+        el("span", { class: "machine", text: group.machine || "未记录机器" }),
+        group.device ? el("span", { class: "device-tag", text: group.device }) : null,
+        el("span", { class: "count", text: String(group.rows.length) }),
+        el("span", { class: "chevron", text: collapsed ? "\u25b8" : "\u25be" })
+      );
+      var item = el("li", { class: "operator-group" }, head);
+      if (!collapsed) {
+        var sub = el("ul", { class: "operator-group-list" });
+        group.rows.forEach(function (row) {
+          var focused = !state.overviewActive && state.operatorView && state.operatorView.name === row.operator;
+          sub.appendChild(el("li", null,
+            el("button", {
+              type: "button",
+              "aria-current": focused ? "true" : "false",
+              title: row.status || "",
+              on: {
+                click: function () {
+                  showOperator(row.operator, null,
+                               group.key === "__unassigned__" ? null : group.key);
+                }
+              }
+            },
+              el("span", { class: row.accepted ? "ok" : "", text: row.operator }),
+              el("span", { class: "score", text: row.cann_score === null || row.cann_score === undefined ? "—" : fmtScore(row.cann_score) })
+            )
+          ));
+        });
+        item.appendChild(sub);
+      }
+      operatorList.appendChild(item);
     });
   }
 
@@ -1655,7 +1729,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       if (state.devicesActive) return loadDevices();
       if (state.overviewActive) return loadOverview();
       if (state.runId) return loadRun();
-      if (state.operatorView) return showOperator(state.operatorView.name);
+      if (state.operatorView) return showOperator(state.operatorView.name, state.historySeries);
       renderAll();
     }).catch(function (error) {
       showError(error);

@@ -289,6 +289,13 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
 .run-group-head .machine { color: var(--fg); font-weight: 600; font-size: 12px; overflow-wrap: anywhere; }
 .run-group-head .count { margin-left: auto; font-family: var(--mono); }
 .run-group-list { list-style: none; margin: 0; padding: 4px 0 0 8px; display: flex; flex-direction: column; gap: 3px; }
+.operator-group { margin-top: 8px; }
+.operator-group:first-child { margin-top: 0; }
+.operator-list .operator-group-head { padding: 5px 8px 4px; border-bottom: 1px solid var(--border); border-radius: 0; color: var(--muted); font-size: 11px; }
+.operator-group-head .machine { color: var(--fg); font-weight: 600; font-size: 12px; overflow-wrap: anywhere; }
+.operator-group-head .count { margin-left: auto; font-family: var(--mono); }
+.operator-group-head .chevron { width: 12px; text-align: center; color: var(--muted); }
+.operator-group-list { list-style: none; margin: 0; padding: 4px 0 0 8px; display: flex; flex-direction: column; gap: 3px; }
 .history-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .history-controls select { background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 7px; font: inherit; font-size: 11.5px; max-width: 320px; }
 .legend { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 11.5px; }

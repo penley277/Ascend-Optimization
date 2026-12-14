@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SCHEMA_VERSION = "kda.plugin/v1"
-PLUGIN_VERSION = "0.8.7"
+PLUGIN_VERSION = "0.8.9"
 REQUIRED_ENVIRONMENT = ("container", "device", "device_python", "sdk", "lock", "kgs_server")
 NATIVE_ENVIRONMENT = ("device", "device_python", "native_harness", "reference_kind")
 NVIDIA_ENVIRONMENT = NATIVE_ENVIRONMENT
