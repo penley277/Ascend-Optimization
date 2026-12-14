@@ -46,6 +46,14 @@
       </svg>
       <span>总览</span>
     </button>
+    <button id="devices-entry" class="overview-entry" type="button" aria-current="false" title="按设备查看算子与运行">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+        <rect x="2" y="3" width="12" height="3" rx="1"></rect>
+        <rect x="2" y="8" width="12" height="3" rx="1"></rect>
+        <rect x="2" y="13" width="7" height="1.5" rx=".7"></rect>
+      </svg>
+      <span>设备</span>
+    </button>
     <section class="side-section">
       <div class="side-head">
         <h2>运行 <span id="run-count" class="count"></span></h2>
@@ -99,6 +107,7 @@
                 <th scope="col">交付状态</th>
                 <th scope="col">交付分数</th>
                 <th scope="col">最佳正式</th>
+                <th scope="col">最佳设备</th>
                 <th scope="col">运行数</th>
                 <th scope="col">运行状态</th>
                 <th scope="col">正式点</th>
@@ -124,6 +133,7 @@
               <tr>
                 <th scope="col">时间</th>
                 <th scope="col">算子</th>
+                <th scope="col">设备</th>
                 <th scope="col">轮次</th>
                 <th scope="col">分数</th>
                 <th scope="col">评测</th>
@@ -136,6 +146,75 @@
         <div id="overview-recent-empty" class="empty" hidden>尚无正式评测点。</div>
       </section>
     </section>
+    <section id="devices" class="overview hidden" aria-label="设备视图">
+      <section id="devices-header" class="run-header" aria-live="polite"></section>
+      <div id="device-cards" class="overview-cards"></div>
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>设备</h2>
+            <p class="muted">按后端与设备标识分组；不同 GPU 不合并，点击行查看该设备上的算子与运行</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="rounds">
+            <thead>
+              <tr>
+                <th scope="col">设备</th>
+                <th scope="col">后端</th>
+                <th scope="col">参考类别</th>
+                <th scope="col">算子</th>
+                <th scope="col">运行</th>
+                <th scope="col">正式点</th>
+                <th scope="col">最近更新</th>
+              </tr>
+            </thead>
+            <tbody id="device-body"></tbody>
+          </table>
+        </div>
+        <div id="device-empty" class="empty" hidden>尚无设备数据。</div>
+      </section>
+      <section id="device-detail" class="card hidden">
+        <div class="card-head">
+          <div>
+            <h2 id="device-detail-title">设备详情</h2>
+            <p class="muted">该设备上的算子；点击算子进入按该设备筛选的历史</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="rounds">
+            <thead>
+              <tr>
+                <th scope="col">算子</th>
+                <th scope="col">最佳正式</th>
+                <th scope="col">参考类别</th>
+                <th scope="col">正式点</th>
+                <th scope="col">运行</th>
+              </tr>
+            </thead>
+            <tbody id="device-operators-body"></tbody>
+          </table>
+        </div>
+        <div class="card-head">
+          <h2>运行</h2>
+          <span class="muted">该设备上的已登记运行</span>
+        </div>
+        <div class="table-wrap">
+          <table class="rounds">
+            <thead>
+              <tr>
+                <th scope="col">运行</th>
+                <th scope="col">算子</th>
+                <th scope="col">状态</th>
+                <th scope="col">策略</th>
+                <th scope="col">创建时间</th>
+              </tr>
+            </thead>
+            <tbody id="device-runs-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
     <div id="run-view">
     <section id="run-header" class="run-header" aria-live="polite"></section>
     <section id="pipeline" class="pipeline" aria-label="优化流程"></section>
@@ -146,7 +225,10 @@
             <h2>优化历史</h2>
             <p class="muted" id="history-caption">正式评测相对同轮 CANN 参考的几何平均加速比</p>
           </div>
-          <div id="history-legend" class="legend"></div>
+          <div class="history-controls">
+            <select id="history-series" aria-label="按设备与参考筛选"></select>
+            <div id="history-legend" class="legend"></div>
+          </div>
         </div>
         <div id="history-chart" class="chart" role="img" aria-label="算子优化历史曲线"></div>
         <div id="history-empty" class="empty" hidden>尚无正式评测点。</div>

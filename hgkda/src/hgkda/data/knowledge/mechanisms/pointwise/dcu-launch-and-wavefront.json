@@ -1,0 +1,28 @@
+{
+  "id": "dcu-launch-and-wavefront",
+  "title": "DCU launch path and wavefront geometry",
+  "operators": [
+    "log10_"
+  ],
+  "types": [
+    "pointwise"
+  ],
+  "backends": [
+    "dcu"
+  ],
+  "status": "draft",
+  "signal": "A delivered Ascend pointwise kernel is copied to a DCU run; its stream bridge, launcher ABI, and 40-program/32768-element geometry execute poorly before any target measurement.",
+  "mechanism": "Ascend `torch_npu`/`torch.npu` stream lookup, Triton Ascend launcher internals, and UB-sized tiles do not map to ROCm waves, LDS, or the AMD Triton launcher. The target needs its own current-stream lookup, grid derived from wavefront/compute-unit count, and a tile bounded by LDS/registers.",
+  "action": "Record a portability decision, remove or isolate Ascend launch paths, resolve the current HIP stream through torch.cuda.current_stream() or the installed Triton driver, and derive grid/tile from DCU properties before profiling. Then test one geometry change at a time against the pinned native harness.",
+  "constraints": [
+    "Draft hypothesis derived from an Ascend delivery; there is no source-bound DCU capture or formal result yet.",
+    "Do not copy Ascend UB tiles, 40-core grids, positional launcher ABI, `msprof` branches, or torch_npu stream calls onto DCU.",
+    "A slow first run from an Ascend wrapper is a portability defect, not a DCU baseline; do not optimize around it.",
+    "Validate correctness, layouts, tails, and full-call timing after the rewrite; profiler replay is not formal latency."
+  ],
+  "source": "operators/log10_/versions/independent_strict/retained/kernel.py",
+  "source_sha256": "d5ba772425b156c2f9377b8c07ceb338c5045024f81169042d76690645c5f049",
+  "scope": "DCU portability hypothesis for the delivered log10_ kernel; no DCU capture yet",
+  "evidence": [],
+  "version": 1
+}

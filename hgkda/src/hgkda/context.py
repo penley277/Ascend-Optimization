@@ -12,7 +12,7 @@ from .hotspots import instruction_hotspots
 from .regions import analyze as analyze_regions
 
 
-def knowledge(operator, hypotheses=()):
+def knowledge(operator, hypotheses=(), backend=None):
     from .diagnostics import TYPES
     kind = TYPES.get(operator, "unknown")
     root = files("hgkda").joinpath("data", "knowledge")
@@ -49,6 +49,9 @@ def knowledge(operator, hypotheses=()):
         transferable = record.get("transferable_by_type") is True and kind in record.get("types", [])
         if not (exact or transferable):
             continue
+        applicable = record.get("backends") or []
+        if backend and applicable and str(backend).lower() not in {str(item).lower() for item in applicable}:
+            continue
         selected.append(dict(record, match="operator" if exact else "explicit_type_transfer",
             application='Observed method; new source, shapes, and compiler versions require independent validation'))
     selected.sort(key=lambda record: (0 if record["match"] == "operator" else 1,
@@ -56,6 +59,14 @@ def knowledge(operator, hypotheses=()):
     names = ["normative/contract.md", "normative/evidence.md", "normative/rules/operator-types.md"]
     if hypotheses:
         names.append("normative/rules/metrics.md")
+    target = str(backend or "").lower()
+    if target == "dcu":
+        names.append("normative/rules/dcu-metrics.md")
+    if target == "nvidia":
+        names.append("normative/rules/nvidia-compute-triage.md")
+    if target in {"nvidia", "dcu"}:
+        names.append("normative/rules/cross-backend-portability.md")
+    names = [name for name in names if root.joinpath(name).is_file()]
     documents = []
     for name in names:
         path = root.joinpath(name)

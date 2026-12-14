@@ -56,7 +56,7 @@ kda_swarm(action="select", swarm="swarm-...")
 ```
 
 Each hypothesis gets its own prepared run and author. Selection ranks only formal
-points bound to the current run; different `reference_kind` values are never compared.
+points bound to the current run; different backend/device/reference series are never compared.
 
 ## Start a staged run
 

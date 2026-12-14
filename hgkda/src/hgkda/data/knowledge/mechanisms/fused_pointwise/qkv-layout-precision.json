@@ -7,6 +7,8 @@
   "types": [
     "fused_pointwise"
   ],
+  "backends": ["ascend"],
+  "triage": ["decision-5", "decision-6"],
   "status": "historically_observed",
   "signal": "Flat indexing produces scattered read/write loops and many output instructions",
   "mechanism": "Explicit sequence-by-head_dim tiling improves compiled transfer organization",

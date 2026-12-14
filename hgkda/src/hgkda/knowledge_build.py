@@ -129,6 +129,14 @@ def validate_inputs(root: Path) -> list[str]:
         types = record.get("types")
         if isinstance(types, list) and path.parent.name not in types:
             errors.append(f"{relative}: types must include its directory name {path.parent.name!r}")
+        backends = record.get("backends")
+        if backends is not None and (not isinstance(backends, list) or not backends
+                                     or not all(isinstance(item, str) and item.strip() for item in backends)):
+            errors.append(f"{relative}: backends must be a non-empty list of names")
+        triage = record.get("triage")
+        if triage is not None and (not isinstance(triage, list) or not triage
+                                   or not all(isinstance(item, str) and item.strip() for item in triage)):
+            errors.append(f"{relative}: triage must be a non-empty list of decision ids")
         if path.stem != record_id:
             errors.append(f"{relative}: file name must equal mechanism id {record_id!r}")
         evidence = record.get("evidence", [])
@@ -255,6 +263,12 @@ def normative_entries(root: Path) -> list[dict]:
             tags = ["contract"]
         elif stem == "evidence":
             tags = ["evidence"]
+        backends = []
+        for line in text.splitlines():
+            match = re.match(r"^Backends:\s*(.+)$", line.strip())
+            if match:
+                backends = [item.strip() for item in match.group(1).split(",") if item.strip()]
+                break
         entries.append({
             "id": "normative/" + stem,
             "kind": "normative",
@@ -263,7 +277,8 @@ def normative_entries(root: Path) -> list[dict]:
             "path": relative,
             "sha256": sha(path),
             "status": "stable",
-            "tags": tags,
+            "tags": sorted(set(tags + backends)),
+            "applies_to": {"operators": [], "operator_types": [], "backends": backends},
             "version": 1,
         })
     return entries
@@ -282,7 +297,8 @@ def mechanism_entries(root: Path) -> list[dict]:
             "path": path.relative_to(root).as_posix(),
             "sha256": sha(path),
             "status": record.get("status"),
-            "tags": sorted(set(list(record.get("types") or []) + [str(record.get("status"))])),
+            "tags": sorted(set(list(record.get("types") or []) + [str(record.get("status"))]
+                                + ["triage/" + item for item in (record.get("triage") or [])])),
             "applies_to": {
                 "operators": record.get("operators") or [],
                 "operator_types": record.get("types") or [],

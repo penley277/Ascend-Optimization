@@ -4,7 +4,7 @@
 
 Hardware-Grounded Kernel Design Agent (HG-KDA) is a general operator optimization
 platform and agent skill. It diagnoses operators across supported backends (currently
-Ascend NPU and NVIDIA GPU deliveries, plus task-defined evaluators) using paired
+Ascend NPU, NVIDIA GPU, and Hygon DCU, plus task-defined evaluators) using paired
 hardware profiling, source and compiled IR, instruction hotspot regions, pipeline
 timelines, and versioned knowledge. An agent skill guides the model; a standalone
 Python core computes evidence; optional adapters connect to collection and evaluation.
@@ -78,10 +78,15 @@ in [public runtime](docs/runtime.md). The package works without `development/`.
 Validated collection uses Ascend 910B and CANN 9.0.0 `msprof op` / `msprof op simulator`.
 Newer MindStudio Ops Profiler documentation calls the standalone tool `msopprof`.
 The tool invokes the vendor simulation library; formal performance comes from real
-hardware. NVIDIA collection uses Nsight Compute and Nsight Systems with a pinned native
+hardware. NVIDIA collection uses Nsight Compute and Nsight Systems; Hygon DCU collection
+uses rocprof/rocprofv3 and rocprof-sys. Both native backends use a pinned native
 full-call contract; packaged collection adapters remain Ascend-specific. See the
-[NVIDIA backend](skills/hgkda/references/backends/nvidia.md). Strict candidates use Triton
-throughout; CANN/Ascend C, CUDA libraries, and PyTorch references are recorded separately.
+[NVIDIA backend](skills/hgkda/references/backends/nvidia.md) and
+[Hygon DCU backend](skills/hgkda/references/backends/dcu.md). Native runs can execute
+their pinned harness on a remote SSH server and container while the control host keeps
+source and runs; see [remote server execution](skills/hgkda/references/remote-execution.md).
+Strict candidates use Triton throughout; CANN/Ascend C, CUDA/ROCm libraries, and PyTorch
+references are recorded separately.
 Optional cross-vendor device telemetry is collected with `hgkda hardware` through the
 external HG-Profiler CLI and stays separate from profiling and timing; see
 [optional backends](docs/backends.md#hardware-telemetry-cross-backend).

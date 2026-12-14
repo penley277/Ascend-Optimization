@@ -22,8 +22,9 @@ does not generate candidates or collect evidence by itself.
 
 - omp 19 or newer for the plugin workflow. The commands below were verified with
   omp 19.4.7.
-- Device-specific tools only when that backend is used: Ascend CANN/`msprof`, or
-  NVIDIA CUDA/`ncu`/`nsys`, plus a pinned FlagGems workspace for upstream work.
+- Device-specific tools only when that backend is used: Ascend CANN/`msprof`,
+  NVIDIA CUDA/`ncu`/`nsys`, or Hygon DCU DTK/`rocprof`/`rocprof-sys`, plus a pinned
+  FlagGems workspace for upstream work.
 
 Installing the skill does not install the device stack, a model client, KGS, or
 FlagGems. Keep environments, caches, run directories, and credentials outside the
@@ -194,11 +195,12 @@ not relabel another backend's artifacts.
    the full formal contract plus supplementary checks.
 6. Return full results to the host; accept, retain, or continue based on evidence.
 
-The packaged CLI parsers currently target Ascend `msprof` formats. NVIDIA and new
-backends use their own collectors and must follow the normalized evidence contract; do
-not feed `ncu`/`nsys` exports into Ascend parsers. See
+The packaged CLI parsers currently target Ascend `msprof` formats. NVIDIA, Hygon DCU,
+and new backends use their own collectors and must follow the normalized evidence
+contract; do not feed `ncu`/`nsys` or `rocprof` exports into Ascend parsers. See
 [Ascend](../skills/hgkda/references/backends/ascend.md),
-[NVIDIA](../skills/hgkda/references/backends/nvidia.md), and
+[NVIDIA](../skills/hgkda/references/backends/nvidia.md),
+[Hygon DCU](../skills/hgkda/references/backends/dcu.md), and
 [template](../skills/hgkda/references/backends/template.md).
 
 ## Caveats
@@ -226,8 +228,8 @@ not feed `ncu`/`nsys` exports into Ascend parsers. See
 - Use one backend per experiment and bind its device, tool versions, source, case, and
   reference provenance. Never mix candidate and reference from different vendors.
 - The packaged `compare`, `hotspots`, `regions`, and `timeline` commands decode Ascend
-  schemas. Do not relabel NVIDIA SASS, `nsys` lanes, or CUDA artifacts as Ascend
-  simulator evidence.
+  schemas. Do not relabel NVIDIA SASS, `nsys` lanes, CUDA artifacts, AMDGPU ISA, or
+  `rocprof` lanes as Ascend simulator evidence.
 - Profiler support is environment-specific. For example, Nsight Compute 2024.1 does not
   support RTX 5090 `sm_120`; record the unsupported capability and use an available
   evidence path instead of inventing counters.

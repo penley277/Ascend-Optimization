@@ -9,6 +9,8 @@
     "fused_pointwise",
     "indexed_pointwise"
   ],
+  "backends": ["ascend"],
+  "triage": ["decision-2", "decision-6"],
   "transferable_by_type": true,
   "status": "historically_observed",
   "signal": "Several small-input full calls take about 80-85 us versus about 13 us for CANN; large and small inputs have different performance losses.",

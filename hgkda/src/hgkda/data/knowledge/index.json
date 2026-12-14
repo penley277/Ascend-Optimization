@@ -13,6 +13,11 @@
       "tags": [
         "contract"
       ],
+      "applies_to": {
+        "operators": [],
+        "operator_types": [],
+        "backends": []
+      },
       "version": 1
     },
     {
@@ -26,6 +31,55 @@
       "tags": [
         "evidence"
       ],
+      "applies_to": {
+        "operators": [],
+        "operator_types": [],
+        "backends": []
+      },
+      "version": 1
+    },
+    {
+      "id": "normative/rules/cross-backend-portability",
+      "kind": "normative",
+      "title": "Cross-backend portability",
+      "summary": "Backends: nvidia, dcu",
+      "path": "normative/rules/cross-backend-portability.md",
+      "sha256": "8a68506e5ba227c0a72c306546a10324699ef0c815c2a9928584ff34873b3e7d",
+      "status": "stable",
+      "tags": [
+        "dcu",
+        "nvidia",
+        "rule"
+      ],
+      "applies_to": {
+        "operators": [],
+        "operator_types": [],
+        "backends": [
+          "nvidia",
+          "dcu"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "normative/rules/dcu-metrics",
+      "kind": "normative",
+      "title": "Hygon DCU metrics and optimization hypotheses",
+      "summary": "Backends: dcu",
+      "path": "normative/rules/dcu-metrics.md",
+      "sha256": "12089abf443d9843c2f99a6041e2dddbaf6953d3a001456e1a41ca14e9e6ae2d",
+      "status": "stable",
+      "tags": [
+        "dcu",
+        "rule"
+      ],
+      "applies_to": {
+        "operators": [],
+        "operator_types": [],
+        "backends": [
+          "dcu"
+        ]
+      },
       "version": 1
     },
     {
@@ -39,6 +93,32 @@
       "tags": [
         "rule"
       ],
+      "applies_to": {
+        "operators": [],
+        "operator_types": [],
+        "backends": []
+      },
+      "version": 1
+    },
+    {
+      "id": "normative/rules/nvidia-compute-triage",
+      "kind": "normative",
+      "title": "NVIDIA ComputeTriage entry",
+      "summary": "Backends: nvidia",
+      "path": "normative/rules/nvidia-compute-triage.md",
+      "sha256": "0616b748b12997923dae11a13da84f0c545ec53c3f4860828cb71e9c90032dc8",
+      "status": "stable",
+      "tags": [
+        "nvidia",
+        "rule"
+      ],
+      "applies_to": {
+        "operators": [],
+        "operator_types": [],
+        "backends": [
+          "nvidia"
+        ]
+      },
       "version": 1
     },
     {
@@ -52,6 +132,11 @@
       "tags": [
         "rule"
       ],
+      "applies_to": {
+        "operators": [],
+        "operator_types": [],
+        "backends": []
+      },
       "version": 1
     },
     {
@@ -74,12 +159,31 @@
       "version": 1
     },
     {
+      "id": "backend/dcu",
+      "kind": "backend",
+      "title": "dcu · Hygon DCU",
+      "summary": "dcu_native_pytorch",
+      "path": "backends/dcu/backend.json",
+      "sha256": "c3034a3d6e06ece979f4ed990a5e6c362bd9eb0de470a0d99dd33b782710fa1b",
+      "status": "declared",
+      "tags": [
+        "backend",
+        "dcu"
+      ],
+      "applies_to": {
+        "backends": [
+          "dcu"
+        ]
+      },
+      "version": 1
+    },
+    {
       "id": "backend/nvidia",
       "kind": "backend",
       "title": "nvidia · NVIDIA GPU",
       "summary": "native_pytorch",
       "path": "backends/nvidia/backend.json",
-      "sha256": "396a95de9699969578285d8d123fbe64615151c45a4c04c845bb0bda0f087731",
+      "sha256": "e74524eb604db1eeb9378b52e064dd942636e7d4d9ccaa78f01d8bc823aad6be",
       "status": "declared",
       "tags": [
         "backend",
@@ -98,7 +202,7 @@
       "title": "template · new vendor",
       "summary": "template",
       "path": "backends/template/backend.json",
-      "sha256": "917d9f2cf2f4fd1d2f94525e07be6c047d006623d1b8e627532ded71d88d195d",
+      "sha256": "563c3fe577076568e512dba5b095b77d41682112c018e70bd0afb6ea1a3d4178",
       "status": "declared",
       "tags": [
         "backend",
@@ -112,16 +216,16 @@
       "version": 1
     },
     {
-      "id": "mechanism/fused_pointwise/qkv-layout-precision",
+      "id": "mechanism/fused_pointwise/dcu-lds-and-matrix-layout",
       "kind": "mechanism",
-      "title": "QKV layout and precision",
-      "summary": "Explicit sequence-by-head_dim tiling improves compiled transfer organization · Compare actual ttadapter scattered-access markers, device stores, and latency; use sufficient precision for Q and bias before addition",
-      "path": "mechanisms/fused_pointwise/qkv-layout-precision.json",
-      "sha256": "68f23a318df46c1624e5538526c89fe812f2c87c8411e222fbd98b92d80e49d7",
-      "status": "historically_observed",
+      "title": "DCU LDS footprint and matrix layout",
+      "summary": "Ascend Cube/UB tiling and reuse direction describe a different memory hierarchy. On DCU, MFMA/vector instructions, LDS bank behavior, wave occupancy, and L2 reuse determine whether fused bias/rescale work overlaps or serializes. · Inspect A",
+      "path": "mechanisms/fused_pointwise/dcu-lds-and-matrix-layout.json",
+      "sha256": "010e52e6c59280344b89c9b9257a6462c05fb77861662a612de7509e7a6ed6f4",
+      "status": "draft",
       "tags": [
-        "fused_pointwise",
-        "historically_observed"
+        "draft",
+        "fused_pointwise"
       ],
       "applies_to": {
         "operators": [
@@ -130,7 +234,36 @@
         "operator_types": [
           "fused_pointwise"
         ],
-        "backends": []
+        "backends": [
+          "dcu"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/fused_pointwise/qkv-layout-precision",
+      "kind": "mechanism",
+      "title": "QKV layout and precision",
+      "summary": "Explicit sequence-by-head_dim tiling improves compiled transfer organization · Compare actual ttadapter scattered-access markers, device stores, and latency; use sufficient precision for Q and bias before addition",
+      "path": "mechanisms/fused_pointwise/qkv-layout-precision.json",
+      "sha256": "e5290bd771431b74450c81eb371a5f4883ac2db53c8940f56ebf36f92b196382",
+      "status": "historically_observed",
+      "tags": [
+        "fused_pointwise",
+        "historically_observed",
+        "triage/decision-5",
+        "triage/decision-6"
+      ],
+      "applies_to": {
+        "operators": [
+          "transform_bias_rescale_qkv"
+        ],
+        "operator_types": [
+          "fused_pointwise"
+        ],
+        "backends": [
+          "ascend"
+        ]
       },
       "version": 1
     },
@@ -140,11 +273,13 @@
       "title": "GEMM reuse direction",
       "summary": "Reuse direction across adjacent output blocks changes internal organization; gains need not come from reduced HBM traffic · Compare shared A/B, K tiling, and interleaving using actual bcmlir, transfer granularity, and full evaluation",
       "path": "mechanisms/gemm/gemm-reuse-direction.json",
-      "sha256": "e781c786a8c7c0d66396861596286b21fb8496a8bcce09fb268197e88d297443",
+      "sha256": "b1ec6eb87cad892840a4f3989a67c3d22cbb0742724b4891cc1e3eebf167ad5b",
       "status": "historically_observed",
       "tags": [
         "gemm",
-        "historically_observed"
+        "historically_observed",
+        "triage/decision-4",
+        "triage/decision-5"
       ],
       "applies_to": {
         "operators": [
@@ -153,7 +288,34 @@
         "operator_types": [
           "gemm"
         ],
-        "backends": []
+        "backends": [
+          "ascend"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/pointwise/dcu-launch-and-wavefront",
+      "kind": "mechanism",
+      "title": "DCU launch path and wavefront geometry",
+      "summary": "Ascend `torch_npu`/`torch.npu` stream lookup, Triton Ascend launcher internals, and UB-sized tiles do not map to ROCm waves, LDS, or the AMD Triton launcher. The target needs its own current-stream lookup, grid derived from wavefront/comput",
+      "path": "mechanisms/pointwise/dcu-launch-and-wavefront.json",
+      "sha256": "3d86177ec135876326f7620503fa5528ebc3f014d024d1d5ad119ba52bf3ef96",
+      "status": "draft",
+      "tags": [
+        "draft",
+        "pointwise"
+      ],
+      "applies_to": {
+        "operators": [
+          "log10_"
+        ],
+        "operator_types": [
+          "pointwise"
+        ],
+        "backends": [
+          "dcu"
+        ]
       },
       "version": 1
     },
@@ -163,11 +325,13 @@
       "title": "expm1 precision and buffer",
       "summary": "Stable formulas, type widening, and buffer lifetimes jointly affect performance · Inspect near-zero formulas, actual IR, tiles, and blocks per iteration by dtype; validate full calls",
       "path": "mechanisms/pointwise/expm1-precision-buffer.json",
-      "sha256": "5365f39afaf71a328d2a143402aa3bdee60d23a876aa72eebd295d3c7b104e7d",
+      "sha256": "2647fce5b7f72500f8c9feb94eb4ef85123b884ac6189c87eb4e8ce75a6e6da0",
       "status": "historically_observed",
       "tags": [
         "historically_observed",
-        "pointwise"
+        "pointwise",
+        "triage/decision-4",
+        "triage/decision-6"
       ],
       "applies_to": {
         "operators": [
@@ -176,7 +340,9 @@
         "operator_types": [
           "pointwise"
         ],
-        "backends": []
+        "backends": [
+          "ascend"
+        ]
       },
       "version": 1
     },
@@ -186,11 +352,13 @@
       "title": "log10 layout and streaming",
       "summary": "log10 uses natural logarithm times a base-conversion constant. Explicit FP32 promotion and input-dtype math produce different actual IR and must be compared under fixed precision requirements. Inspect host launch for small inputs, concurren",
       "path": "mechanisms/pointwise/log10-layout-and-streaming.json",
-      "sha256": "35c64cbf0948d6d91d455a7818579d31bc8ba627d5252afd4430c6d89b366072",
+      "sha256": "34fa253fe0f00074d9daada547e8a977fdd54315d44ea3cfa428a1a67e2aa398",
       "status": "historically_observed",
       "tags": [
         "historically_observed",
-        "pointwise"
+        "pointwise",
+        "triage/decision-5",
+        "triage/decision-6"
       ],
       "applies_to": {
         "operators": [
@@ -199,7 +367,9 @@
         "operator_types": [
           "pointwise"
         ],
-        "backends": []
+        "backends": [
+          "ascend"
+        ]
       },
       "version": 1
     },
@@ -209,11 +379,12 @@
       "title": "log10 wait and transfer regions",
       "summary": "Waiting may shift to MTE2 or Vector; input transfer granularity also fell from about 16.48 KB to 5.41 KB. Source prefetch does not prove compiled overlap, and reduced idle/wait in one component cannot replace whole-call validation. · Compar",
       "path": "mechanisms/pointwise/log10-regions-wait-transfer.json",
-      "sha256": "f5cd1dfbc1e755b8543ea881e29560b2a802fbfda177db92d1bc6fd02a1337d0",
+      "sha256": "0c6011efbd7f4715218eaefc5e49643ca68545117b5b7b30afd251758c1dbc5d",
       "status": "observed_failure",
       "tags": [
         "observed_failure",
-        "pointwise"
+        "pointwise",
+        "triage/decision-3"
       ],
       "applies_to": {
         "operators": [
@@ -222,7 +393,9 @@
         "operator_types": [
           "pointwise"
         ],
-        "backends": []
+        "backends": [
+          "ascend"
+        ]
       },
       "version": 1
     },
@@ -232,7 +405,7 @@
       "title": "Pointwise signed zero",
       "summary": "Historical Triton negation lowered to 0-x and could lose required negative-zero semantics · Check actual TTIR; test sign-bit flipping and revalidate zeros, NaN/Inf, all dtypes, and layouts",
       "path": "mechanisms/pointwise/pointwise-signed-zero.json",
-      "sha256": "f98ca218a590051be93aab2e54f5dfcaecd8ae94138298f9e50fb9ad4f2bfae9",
+      "sha256": "9e78ac0e012acebe5b0824fd60e59a8c622964b3ebc6707ecbdcabca0766b889",
       "status": "historically_observed",
       "tags": [
         "historically_observed",
@@ -245,7 +418,11 @@
         "operator_types": [
           "pointwise"
         ],
-        "backends": []
+        "backends": [
+          "ascend",
+          "nvidia",
+          "dcu"
+        ]
       },
       "version": 1
     },
@@ -255,13 +432,15 @@
       "title": "selu compiled launch path",
       "summary": "Historical implementations cached compiled launchers, function handles, packed metadata, and metadata, launching Triton artifacts with current pointers/streams. Regenerated versions used ordinary JIT dispatch without this path. Comparing th",
       "path": "mechanisms/pointwise/selu-compiled-launch-path.json",
-      "sha256": "9db354660b4d9321dc63c63bc7aafaf32febc07c867e370a74447c57cf37c595",
+      "sha256": "6a549dec65fe95d8b9501395c0ca52969e41045af58e486d5bbcfca307265621",
       "status": "historically_observed",
       "tags": [
         "fused_pointwise",
         "historically_observed",
         "indexed_pointwise",
-        "pointwise"
+        "pointwise",
+        "triage/decision-2",
+        "triage/decision-6"
       ],
       "applies_to": {
         "operators": [
@@ -272,7 +451,9 @@
           "fused_pointwise",
           "indexed_pointwise"
         ],
-        "backends": []
+        "backends": [
+          "ascend"
+        ]
       },
       "version": 1
     },
@@ -282,12 +463,13 @@
       "title": "Reference stability",
       "summary": "Reference paths, precision ordering, and runtime conditions affect comparability · Fix inputs, inspect allowed reference intervals, actual leaf operators/task paths, and report determinism conditions separately",
       "path": "mechanisms/scan/reference-stability.json",
-      "sha256": "9307c94aeb89175bfa437a90e665e043831a510c61e74db674ae462666ee68f6",
+      "sha256": "07bdb27bb0e56c023a2e3945c5f742672f57510434357f0717016353b89aa794",
       "status": "historically_observed",
       "tags": [
         "historically_observed",
         "sampling",
-        "scan"
+        "scan",
+        "triage/decision-0"
       ],
       "applies_to": {
         "operators": [
@@ -299,20 +481,24 @@
           "scan",
           "sampling"
         ],
-        "backends": []
+        "backends": [
+          "ascend",
+          "nvidia",
+          "dcu"
+        ]
       },
       "version": 1
     },
     {
-      "id": "mechanism/scatter/scatter-scalarized-lowering",
+      "id": "mechanism/scatter/dcu-atomic-contention",
       "kind": "mechanism",
-      "title": "Scatter scalarized lowering",
-      "summary": "A specific FP16 compilation lowered vector atomic writes into per-lane stores · Inspect current candidate IR and indexing, then test grouping or output-block reductions",
-      "path": "mechanisms/scatter/scatter-scalarized-lowering.json",
-      "sha256": "b9b43c32024a6c0e5bd742b471ac35bf7e5cce9c82dfc55c9f60adef08382bac",
-      "status": "historically_observed",
+      "title": "DCU atomic contention and wave serialization",
+      "summary": "Ascend vector atomic organization does not establish DCU wave-level contention. On DCU, atomic updates serialize at memory/L2, and Triton lowering may scalarize per-lane stores when indices are not grouped. · Inspect actual AMDGPU ISA and r",
+      "path": "mechanisms/scatter/dcu-atomic-contention.json",
+      "sha256": "f94bba136483be32e598cbb1a9edc62d1cb4c5f16cc6972b0481c1cd5047a6d7",
+      "status": "draft",
       "tags": [
-        "historically_observed",
+        "draft",
         "scatter"
       ],
       "applies_to": {
@@ -322,7 +508,36 @@
         "operator_types": [
           "scatter"
         ],
-        "backends": []
+        "backends": [
+          "dcu"
+        ]
+      },
+      "version": 1
+    },
+    {
+      "id": "mechanism/scatter/scatter-scalarized-lowering",
+      "kind": "mechanism",
+      "title": "Scatter scalarized lowering",
+      "summary": "A specific FP16 compilation lowered vector atomic writes into per-lane stores · Inspect current candidate IR and indexing, then test grouping or output-block reductions",
+      "path": "mechanisms/scatter/scatter-scalarized-lowering.json",
+      "sha256": "6eb92af4ee1a850552e914310f1aa390b672b7fecd238824f8f961c0d8d741b1",
+      "status": "historically_observed",
+      "tags": [
+        "historically_observed",
+        "scatter",
+        "triage/decision-5",
+        "triage/decision-6"
+      ],
+      "applies_to": {
+        "operators": [
+          "scatter_add"
+        ],
+        "operator_types": [
+          "scatter"
+        ],
+        "backends": [
+          "ascend"
+        ]
       },
       "version": 1
     },
@@ -609,7 +824,7 @@
       "title": "log10_",
       "summary": "accepted · CANN 0.9409112764624419",
       "path": "operators/log10_.md",
-      "sha256": "b30511f2d356e3e3ead7713473a3d79b31796f9af895931b52d70177ba0c051f",
+      "sha256": "3d381d0cc9073917bd767ec8018847d176da830f461b23710c128c205ed889f0",
       "status": "accepted",
       "tags": [
         "operator",
@@ -828,7 +1043,7 @@
       "title": "scatter_add",
       "summary": "accepted · CANN 1.8918747719680011",
       "path": "operators/scatter_add.md",
-      "sha256": "c4e83e668fd63d76ed7ea50e06326c863bf8e00a0039a61a06e3dda7914be642",
+      "sha256": "4abb302b243920779165c57aec33addd5505c2d2bce57f3e8ccdee3541440571",
       "status": "accepted",
       "tags": [
         "operator",
@@ -958,7 +1173,7 @@
       "title": "transform_bias_rescale_qkv",
       "summary": "accepted · CANN 0.941332756642375",
       "path": "operators/transform_bias_rescale_qkv.md",
-      "sha256": "bc144d32dbe3a2d80b6e6b08b5e4b2519041a8ac2aff8d7b2401af4ca0bf49f1",
+      "sha256": "2da5c226dcfac9102e6870cad08f4ea6fd147a627578afa21649b56d19d924a0",
       "status": "accepted",
       "tags": [
         "operator",

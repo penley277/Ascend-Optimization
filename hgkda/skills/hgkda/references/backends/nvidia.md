@@ -42,11 +42,15 @@ Environment JSON:
   "native_harness": "/path/to/nvidia-native-harness/harness.py",
   "harness_version": "nvidia-native-harness/1",
   "reference_kind": "native_pytorch",
-  "lock": "/path/to/device.lock"
+  "lock": "/path/to/device.lock",
+  "device_label": "NVIDIA GeForce RTX 5090"
 }
 ```
 
 `prepare` records the harness version and SHA; a changed harness is rejected.
+`device_label`/`device_identity` is optional: local native runs query
+`torch.cuda.get_device_properties` automatically, but a remote harness or a host that
+reports only `cuda:0` should declare the GPU model so history separates devices.
 `preflight` runs the harness `verify` layer. `evaluate` runs `verify` plus the
 delivered full-call timing contract and writes `performance-feedback.json`,
 `audit-final.json`, and the raw harness result under `formal-<sha>/`.
@@ -55,6 +59,14 @@ The formal reference is the delivered `references/pytorch/oracle.py` CUDA/PyTorc
 implementation. Scores are only comparable within `reference_kind=native_pytorch`;
 they never enter CANN/Ascend records and must not be shown against a CANN score.
 `pair` and `simulate` remain Ascend-only; ncu/nsys evidence is diagnostic.
+
+### Remote execution
+
+Add a `transport` block to run the same pinned harness on an SSH server and
+container while source, contracts, reviews, and run directories stay on the control
+host. The packaged driver pushes frozen bytes under `remote_root`, verifies their
+SHA-256, runs the harness with the remote `device_python`, and pulls the JSON back.
+See [remote server execution](../remote-execution.md) for fields and preconditions.
 
 Device nodes must be visible to the process that runs the harness. A bwrap-style
 sandbox with no `/dev/nvidia*` or `CapEff=0` produces a driver-communication error
@@ -96,7 +108,30 @@ Cache only immutable metadata and function handles; validate dtype, shape, strid
 alignment, device, and current stream every call. Never cache tensor values or old
 streams.
 
-## 1. Full-call and stage evidence
+Before the first measurement, replace any Ascend-only launch path from a delivered
+source. Ascend launcher internals (`packed_metadata`, `enable_msprof_register_tensor`),
+`torch_npu`/`torch.npu` stream lookup, UB-sized tiles, and 40-core grids do not transfer;
+derive the current-stream call, grid, and tile from this device.
+
+## 1. ComputeTriage entry
+
+Use the NVIDIA ComputeTriage order: trust the collection, check whether the workload
+fills the GPU, classify latency versus throughput, then follow the dominant limit. The
+packaged router consumes explicit `ncu`/`nsys` facts and returns the next decision; it
+does not invent missing metrics.
+
+```sh
+hgkda triage --facts triage-facts.json --output triage.json
+```
+
+Start with Nsight Systems when kernel priority is unclear. Keep capture settings stable,
+change one mechanism at a time, and treat kernel duration as ground truth; SOL
+percentages can fall while the kernel gets faster. The full procedure and thresholds are
+in [NVIDIA ComputeTriage](../normative/rules/nvidia-compute-triage.md) and
+`data/knowledge/triage/nvidia-compute-triage.json`. Do not skip Decision 0 (metric
+trust) or Decision 1 (undersized grid) before memory/pipeline micro-optimization.
+
+## 2. Full-call and stage evidence
 
 Use Nsight Systems before Nsight Compute: it shows the real call structure, host gaps,
 copy/compute overlap, and which kernels actually run.
@@ -123,7 +158,7 @@ For a stable full-call measurement, warm up, synchronize, then time the complete
 with CUDA events or the pinned harness, using the same stream, allocator, cache state,
 and inputs for candidate and reference. Keep the distribution and the clock state.
 
-## 2. Per-kernel evidence
+## 3. Per-kernel evidence
 
 Profile only the candidate kernel and the matching reference kernel on the same input.
 Collect a focused set rather than the whole `full` set by default.
@@ -168,7 +203,7 @@ Start with these questions, then narrow metrics:
 - Scheduler/warp state: issue rate and the dominant stall reasons.
 - Source counters: SASS/source lines carrying sampled stalls or execution counts.
 
-## 3. Actual IR and SASS
+## 4. Actual IR and SASS
 
 Dump what the installed Triton compiler actually emitted. Environment variable names and
 dump locations are version-dependent; confirm the directory and file extensions.
@@ -196,7 +231,7 @@ async copy/TMA use, tensor-core instruction selection, and occupancy limiters. A
 loop does not prove a compiled loop, and a source-level reuse pattern does not prove a
 reduction in DRAM traffic.
 
-## 4. Hotspots and timelines
+## 5. Hotspots and timelines
 
 ncu rule results and source counters localize a limiter to SASS lines or source regions.
 Those values are sampled or replayed counters and percentages; they are not instruction
@@ -213,7 +248,7 @@ and trace schemas, including Ascend pipeline lane names. NVIDIA data must not be
 relabeled as `VECTOR`, `MTE*`, `CUBE`, or a simulator trace to force a match. Keep ncu
 source exports and nsys traces as their own evidence, bound to the same source and case.
 
-## 5. Roofline and empirical envelopes
+## 6. Roofline and empirical envelopes
 
 `ncu` SpeedOfLight reports achieved percentages of a modeled peak, not a physical
 guarantee. Build empirical envelopes on the same device and software stack with
@@ -225,7 +260,7 @@ documented empirical-curve facts. It is not an ncu importer; do not fabricate th
 PMU curve schema from NVIDIA counters. Report ncu derived bound and empirical envelope
 separately, and keep the raw report.
 
-## 6. Knowledge scope
+## 7. Knowledge scope
 
 Packaged knowledge records come from Ascend captures. They can suggest mechanisms and
 constraints, but their signals, timings, and acceptance do not transfer to NVIDIA.
@@ -233,7 +268,7 @@ Record the backend in new evidence, and do not mark an Ascend record validated f
 NVIDIA source without a new source-bound NVIDIA evaluation. Apply the same rule in the
 other direction.
 
-## 7. Experiment, review, and validation
+## 8. Experiment, review, and validation
 
 Before editing, record the current source SHA, cited evidence, hypothesis, alternatives,
 one proposed mechanism, expected direction, and validation plan. Use the same
@@ -258,7 +293,7 @@ tests/benchmarks. The packaged `runtime upstream-test` sets Ascend device variab
 it only on a backend it supports, or run the native commands directly on NVIDIA. Native
 NVIDIA scores, KGS scores, and profiler measurements remain separate layers.
 
-## 8. Packaged command boundaries
+## 9. Packaged command boundaries
 
 | Command | NVIDIA use |
 | --- | --- |
@@ -272,7 +307,7 @@ NVIDIA scores, KGS scores, and profiler measurements remain separate layers.
 | `runtime prepare/pair/simulate/preflight/evaluate` | Ascend `torch_npu`/CANN actions; do not run on NVIDIA |
 | `runtime decision/trace` | Reusable with a compatible workspace; recording does not execute a device |
 
-## 9. Keep raw evidence
+## 10. Keep raw evidence
 
 Bind every artifact to one source and case. A minimal `identity.json` is:
 

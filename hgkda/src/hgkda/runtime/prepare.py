@@ -22,11 +22,13 @@ def main():
  env=read(a.environment);backend=str(env.get('backend') or 'ascend').lower()
  if backend=='ascend':
   required=['container','device','device_python','sdk','lock','kgs_server']
- elif backend=='nvidia':
+ elif backend in {'nvidia','dcu'}:
   required=['device','device_python','native_harness','reference_kind']
  else:
-  raise AssertionError('backend must be ascend or nvidia')
+  raise AssertionError('backend must be ascend, nvidia, or dcu')
  assert all(k in env for k in required),'explicit '+backend+' device environment required: '+', '.join(required)
+ if backend=='ascend':
+  assert not env.get('transport'),'transport is supported only for native nvidia/dcu runs'
  run.mkdir(parents=True,exist_ok=False);workspace=run/'workspace';workspace.mkdir()
  snapshot=run/'method-package';snapshot.mkdir()
  for name in ['src','skills']:
@@ -35,7 +37,16 @@ def main():
  methods=[dict(path=x.relative_to(snapshot).as_posix(),sha256=sha(x)) for x in snapshot.rglob('*') if x.is_file()]
  save(run/'method-manifest.json',dict(files=methods))
  for name in ['starter.py','candidate.py']:(workspace/name).write_bytes(source.read_bytes())
- save(workspace/'starter-provenance.json',dict(kind='existing_delivered_candidate',source_sha256=sha(source),prior_best_source_provided=True))
+ delivery_kind=str(m.get('reference_kind') or '')
+ source_backend=('ascend' if delivery_kind.upper().startswith('CANN') else
+   'nvidia' if delivery_kind in {'native_pytorch','pytorch'} else 'unknown')
+ portability_required=source_backend!=backend
+ prior_best=source_backend==backend
+ save(workspace/'starter-provenance.json',dict(kind='existing_delivered_candidate',source_sha256=sha(source),
+   source_backend=source_backend,execution_backend=backend,
+   prior_best_source_provided=prior_best,portability_required=portability_required,
+   note=('Delivered source is a prior best for '+source_backend+'; rewrite launch/stream/tuning for '+backend+' before treating it as a target baseline'
+         if portability_required else 'Delivered source matches the execution backend')))
  reviews=run/'source-reviews';reviews.mkdir();review=distribution/selected['review']['path'];assert sha(review)==selected['review']['sha256'];shutil.copyfile(review,reviews/(sha(source)+'.json'))
  if backend=='ascend':
   # Relocation metadata is provenance, not an executable KGS contract member.
@@ -62,7 +73,27 @@ def main():
     supplementary_each=checks['supplementary']['previous_total'],definition=read(operator/'contracts/definition.json'))
  else:
   reference_kind=str(env['reference_kind'])
-  assert reference_kind in {'native_pytorch','pytorch'},'NVIDIA formal reference must be native PyTorch (native_pytorch)'
+  accepted={'nvidia':{'native_pytorch','pytorch'},'dcu':{'dcu_native_pytorch'}}[backend]
+  assert reference_kind in accepted,backend+' formal reference must be '+', '.join(sorted(accepted))
+  transport=None
+  if env.get('transport'):
+   # The harness, contract and settings still come from the delivery; only the
+   # executor moves. A remote harness keeps the same script identity.
+   transport=dict(env['transport'])
+   for key in ['ssh_host','container','remote_root','device_python']:
+    assert transport.get(key),'native transport is missing '+key
+    assert '\n' not in str(transport[key]) and '\r' not in str(transport[key]),'native transport field must be a single line: '+key
+   assert str(transport['ssh_host'])[0]!='-','native transport ssh_host must not start with a hyphen'
+   assert str(transport['remote_root']).startswith('/'),'native transport remote_root must be absolute'
+   driver=Path(transport.get('driver') or Path(__file__).with_name('remote_driver.py')).expanduser().resolve()
+   assert driver.is_file(),'native transport driver not found: '+str(driver)
+   transport['driver']=str(driver);transport['driver_sha256']=sha(driver)
+   transport['container_runtime']=str(transport.get('container_runtime') or 'docker')
+   assert transport['container_runtime'] in {'docker','podman'},'native transport container_runtime must be docker or podman'
+   if transport.get('ssh_port') is not None:
+    assert 1<=int(transport['ssh_port'])<=65535,'native transport ssh_port must be 1..65535'
+   if transport.get('connect_timeout') is not None:
+    assert int(transport['connect_timeout'])>0,'native transport connect_timeout must be positive'
   harness=Path(env['native_harness']).expanduser().resolve()
   assert harness.is_file(),'native_harness not found: '+str(harness)
   reference=operator/'references/pytorch'
@@ -75,18 +106,21 @@ def main():
   save(run/'request.json',prior)
   shutil.copytree(reference,run/'reference-catalog/pytorch')
   contract_sha={name:sha(reference/name) for name in ['definition.json','oracle.py','correctness.jsonl','timing.jsonl']}
-  c=dict(env,backend='nvidia',operator=m['operator'],context_kind='operator_transfer',phase='development',active_source='candidate.py',
+  c=dict(env,backend=backend,operator=m['operator'],context_kind='operator_transfer',phase='development',active_source='candidate.py',
     package=str(snapshot),run_directory=str(run),method_manifest=str(run/'method-manifest.json'),require_preflight_review=True,
     formal_cases=len(timing),maximum_preflight_sources=0,maximum_formal_sources=0,
     delivery_reference_kind=m['reference_kind'],reference_kind=reference_kind,
-    native=dict(harness=str(harness),harness_version=str(env.get('harness_version') or 'nvidia-native-harness/1'),
+    native=dict(harness=str(harness),harness_version=str(env.get('harness_version') or backend+'-native-harness/1'),
       harness_sha256=sha(harness),operator_directory=str(operator),request=str(run/'request.json'),
-      reference=str(reference),contract_sha256=contract_sha,settings=prior.get('settings') or {}),
+      reference=str(reference),contract_sha256=contract_sha,settings=prior.get('settings') or {},
+      **({'transport':transport} if transport else {})),
     job=dict(operator=m['operator'],reference_kind=reference_kind))
   c['special_checks']={}
   contract=dict(operator=m['operator'],formal_cases=len(timing),reference_kind=reference_kind,
     scope='native PyTorch full-call timing over references/pytorch',definition=read(reference/'definition.json'))
+ c['portability_required']=portability_required
  save(run/'config.json',c);save(workspace/'contract.json',contract)
  save(run/'controller-state.json',dict(status='prepared'))
- print(json.dumps(dict(status='prepared',config=str(run/'config.json'),source_sha256=sha(source),backend=backend,prior_best_source_provided=True)))
+ print(json.dumps(dict(status='prepared',config=str(run/'config.json'),source_sha256=sha(source),backend=backend,
+  source_backend=source_backend,prior_best_source_provided=prior_best,portability_required=portability_required)))
 if __name__=='__main__':main()

@@ -7,6 +7,8 @@
   "types": [
     "pointwise"
   ],
+  "backends": ["ascend"],
+  "triage": ["decision-5", "decision-6"],
   "status": "historically_observed",
   "signal": "The fixed FlagGems starter falls back to PyTorch on non-CUDA devices and uses contiguous/copy_ for strided paths; the historical strict-Triton version passed all 36 formal cases and 66 supplementary cases per reference.",
   "mechanism": "log10 uses natural logarithm times a base-conversion constant. Explicit FP32 promotion and input-dtype math produce different actual IR and must be compared under fixed precision requirements. Inspect host launch for small inputs, concurrent programs/UB footprint/contiguous transfers for large inputs, and real-stride in-place access for strided inputs.",

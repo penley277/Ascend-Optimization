@@ -282,6 +282,9 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
 .chart-tip .tip-title { font-weight: 700; margin-bottom: 3px; }
 .chart-tip .tip-row { color: var(--muted); font-family: var(--mono); font-size: 11px; }
 
+.run-list .device-tag, .device-tag { color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 10.5px; white-space: nowrap; }
+.history-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+.history-controls select { background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 7px; font: inherit; font-size: 11.5px; max-width: 320px; }
 .legend { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 11.5px; }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }

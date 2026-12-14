@@ -14,6 +14,7 @@
 ## Mechanisms
 
 - [qkv-layout-precision](../mechanisms/fused_pointwise/qkv-layout-precision.json) · `historically_observed` · Flat indexing produces scattered read/write loops and many output instructions
+- [dcu-lds-and-matrix-layout](../mechanisms/fused_pointwise/dcu-lds-and-matrix-layout.json) · `draft` · A delivered Ascend fused QKV kernel is copied to DCU; its Cube/UB reuse direction and tile constants do not describe wavefront-level LDS or MFMA use.
 
 ## Unknowns
 

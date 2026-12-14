@@ -12,9 +12,13 @@
     roundId: null,
     run: null,
     history: null,
+    historySeries: null,
     operatorView: null,
     overview: null,
     overviewActive: false,
+    devicesData: null,
+    devicesActive: false,
+    deviceKey: null,
     diff: null,
     loading: false,
     timer: null,
@@ -22,6 +26,7 @@
     operatorsSignature: null,
     viewSignature: null,
     overviewSignature: null,
+    devicesSignature: null,
     modalReturnFocus: null
   };
 
@@ -195,7 +200,9 @@
 
   function updateUrl() {
     var params = new URLSearchParams();
-    if (state.overviewActive) params.set("view", "overview");
+    if (state.devicesActive) params.set("view", "devices");
+    else if (state.overviewActive) params.set("view", "overview");
+    if (state.devicesActive && state.deviceKey) params.set("device", state.deviceKey);
     if (state.runId) params.set("run", state.runId);
     if (state.roundId) params.set("round", state.roundId);
     history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params.toString() : ""));
@@ -231,6 +238,7 @@
   }
 
   function selectRun(runId) {
+    hideDevices();
     hideOverview();
     state.runId = runId;
     state.roundId = null;
@@ -269,6 +277,7 @@
   function refresh() {
     if (document.hidden || state.loading) return;
     loadRuns().catch(function () {});
+    if (state.devicesActive) { loadDevices(); return; }
     if (state.overviewActive) { loadOverview(); return; }
     if (!state.runId) return;
     api("/api/state", { run: state.runId }).then(function (run) {
@@ -292,9 +301,11 @@
     });
   }
 
-  function showOperator(name) {
+  function showOperator(name, seriesKey) {
+    hideDevices();
     hideOverview();
     state.operatorView = { name: name, detail: null, history: null };
+    state.historySeries = seriesKey || null;
     state.runId = null;
     state.roundId = null;
     state.diff = null;
@@ -304,6 +315,9 @@
         state.operatorView.detail = values[0];
         state.operatorView.history = values[1];
         state.history = values[1];
+        if (state.historySeries && !(values[1].series || []).some(function (item) { return item.key === state.historySeries; })) {
+          state.historySeries = null;
+        }
         renderAll();
       }).catch(function (error) {
         showError(error);
@@ -313,6 +327,7 @@
   // ------------------------------------------------------------ 总览
 
   function showOverview() {
+    hideDevices();
     state.overviewActive = true;
     state.runId = null;
     state.roundId = null;
@@ -344,6 +359,162 @@
       showError(error);
     }).then(function () {
       state.loading = false;
+    });
+  }
+
+  // ------------------------------------------------------------ 设备视图
+
+  function showDevices(deviceKey) {
+    hideOverview();
+    state.devicesActive = true;
+    state.overviewActive = false;
+    state.operatorView = null;
+    state.runId = null;
+    state.roundId = null;
+    state.diff = null;
+    state.deviceKey = deviceKey || null;
+    document.getElementById("run-view").classList.add("hidden");
+    document.getElementById("overview").classList.add("hidden");
+    document.getElementById("devices").classList.remove("hidden");
+    state.devicesSignature = null;
+    updateUrl();
+    loadDevices();
+  }
+
+  function hideDevices() {
+    if (!state.devicesActive) return;
+    state.devicesActive = false;
+    state.deviceKey = null;
+    document.getElementById("devices").classList.add("hidden");
+    document.getElementById("run-view").classList.remove("hidden");
+  }
+
+  function loadDevices() {
+    state.loading = true;
+    return api("/api/devices").then(function (data) {
+      var next = signature(data);
+      state.devicesData = data;
+      if (next === state.devicesSignature) return;
+      state.devicesSignature = next;
+      renderAll();
+    }).catch(function (error) {
+      showError(error);
+    }).then(function () {
+      state.loading = false;
+    });
+  }
+
+  function renderDevices() {
+    var data = state.devicesData || {};
+    var devices = data.devices || [];
+    var totals = data.totals || {};
+    var header = document.getElementById("devices-header");
+    clear(header);
+    header.appendChild(el("div", { class: "title" },
+      el("div", { class: "operator", text: "设备视图" }),
+      el("div", { class: "sub" },
+        el("span", { text: data.distribution || "未找到分发根" }),
+        el("span", { text: data.generated_at ? "生成于 " + fmtTime(data.generated_at) : "" })
+      )
+    ));
+    var cards = document.getElementById("device-cards");
+    clear(cards);
+    [
+      ["设备", totals.devices || 0],
+      ["算子", totals.operators || 0],
+      ["已登记运行", totals.runs || 0],
+      ["正式评测点", totals.formal_points || 0]
+    ].forEach(function (item) {
+      cards.appendChild(el("div", { class: "overview-card" },
+        el("span", { class: "label", text: item[0] }),
+        el("span", { class: "value", text: String(item[1]) })
+      ));
+    });
+    var body = document.getElementById("device-body");
+    clear(body);
+    document.getElementById("device-empty").hidden = devices.length > 0;
+    devices.forEach(function (device) {
+      var selected = state.deviceKey === device.key;
+      body.appendChild(el("tr", {
+        tabindex: "0",
+        "aria-current": selected ? "true" : "false",
+        on: {
+          click: function () {
+            state.deviceKey = device.key;
+            updateUrl();
+            renderDevices();
+          },
+          keydown: function (event) {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              state.deviceKey = device.key;
+              updateUrl();
+              renderDevices();
+            }
+          }
+        }
+      },
+        el("td", null, el("strong", { text: device.device_label || device.key })),
+        el("td", { text: device.backend || "—" }),
+        el("td", { class: "muted", text: (device.reference_kinds || []).join(" · ") || "—" }),
+        el("td", { class: "num", text: String(device.operator_count || 0) }),
+        el("td", { class: "num", text: String((device.runs || []).length) }),
+        el("td", { class: "num", text: String(device.formal_points || 0) }),
+        el("td", { class: "muted", text: fmtTime(device.last_at) })
+      ));
+    });
+    var detail = document.getElementById("device-detail");
+    var chosen = devices.find(function (item) { return item.key === state.deviceKey; });
+    if (!chosen) {
+      detail.classList.add("hidden");
+      return;
+    }
+    detail.classList.remove("hidden");
+    document.getElementById("device-detail-title").textContent =
+      (chosen.device_label || chosen.key) + " · " + (chosen.backend || "backend");
+    var operatorBody = document.getElementById("device-operators-body");
+    clear(operatorBody);
+    (chosen.operators || []).forEach(function (row) {
+      operatorBody.appendChild(el("tr", {
+        tabindex: "0",
+        on: {
+          click: function () { showOperator(row.operator, row.series_key); },
+          keydown: function (event) {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              showOperator(row.operator, row.series_key);
+            }
+          }
+        }
+      },
+        el("td", null, el("span", { text: row.operator })),
+        el("td", { class: "num", text: row.best_score === null || row.best_score === undefined ? "—" : fmtScore(row.best_score) }),
+        el("td", { text: row.reference_kind || "—" }),
+        el("td", { class: "num", text: String(row.formal_points || 0) }),
+        el("td", { class: "num", text: String(row.runs || 0) })
+      ));
+    });
+    var runBody = document.getElementById("device-runs-body");
+    clear(runBody);
+    (chosen.runs || []).forEach(function (run) {
+      runBody.appendChild(el("tr", {
+        tabindex: "0",
+        on: {
+          click: function () { selectRun(run.id); },
+          keydown: function (event) {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              selectRun(run.id);
+            }
+          }
+        }
+      },
+        el("td", { class: "mono", text: run.id || "—" }),
+        el("td", { text: run.operator || "—" }),
+        el("td", null, runStatusBadge(run.status)),
+        el("td", { class: "muted", text: run.policy || "—" }),
+        el("td", { class: "muted", text: fmtTime(run.created_at) })
+      ));
     });
   }
 
@@ -474,6 +645,7 @@
         ),
         el("td", { class: "num", text: row.cann_score === null || row.cann_score === undefined ? "—" : fmtScore(row.cann_score) }),
         el("td", { class: "num " + bestClass, text: row.best_score === null || row.best_score === undefined ? "—" : fmtScore(row.best_score) }),
+        el("td", { class: "muted", text: row.best_device || "—", title: row.best_series_key || "" }),
         el("td", { class: "num", text: String(row.runs || 0) }),
         el("td", null, runStatusBadge(row.latest_run_status)),
         el("td", { class: "num", text: String(row.formal_points || 0) }),
@@ -504,6 +676,7 @@
       },
         el("td", { class: "mono", text: fmtTime(row.timestamp) }),
         el("td", { text: row.operator }),
+        el("td", { class: "muted", text: row.device_label || "—" }),
         el("td", { class: "mono", text: row.round || "—" }),
         el("td", { class: "num " + (row.evidence_verified === false ? "bad" : (row.full_passed ? "ok" : "bad")),
                    text: fmtScore(row.score),
@@ -534,9 +707,10 @@
     var runFilter = (document.getElementById("run-filter").value || "").toLowerCase();
     var operatorFilter = (document.getElementById("operator-filter").value || "").toLowerCase();
     document.getElementById("overview-entry").setAttribute("aria-current", state.overviewActive ? "true" : "false");
+    document.getElementById("devices-entry").setAttribute("aria-current", state.devicesActive ? "true" : "false");
 
     var runs = state.runs.filter(function (run) {
-      var text = (String(run.id) + " " + String(run.operator)).toLowerCase();
+      var text = (String(run.id) + " " + String(run.operator) + " " + String(run.device_label || "")).toLowerCase();
       return !runFilter || text.indexOf(runFilter) >= 0;
     });
     var runCount = document.getElementById("run-count");
@@ -556,6 +730,7 @@
           el("span", { class: "meta" },
             runStatusBadge(run.status),
             el("span", { text: run.id }),
+            run.device_label ? el("span", { class: "device-tag", text: run.device_label }) : null,
             el("span", { text: run.policy || "" })
           )
         )
@@ -707,6 +882,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       fact("最佳合格", best ? fmtScore(best.score) : "—", "big"),
       fact("当前源码", shortSha(run.source_sha256)),
       fact("参考", run.reference_kind || "—"),
+      fact("设备", run.device_label || run.device || "—"),
       fact("轮次", String(summary.rounds || 0)),
       fact("正式评测", String(summary.formals || 0)),
       fact("证据校验",
@@ -805,6 +981,12 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
 
   // ------------------------------------------------------------ 历史图
 
+  function seriesLabel(item) {
+    var device = (item && (item.device_label || item.device_key)) || "设备未知";
+    var kind = (item && item.reference_kind) || "参考";
+    return device + " · " + kind;
+  }
+
   function renderHistory() {
     var box = document.getElementById("history-chart");
     var empty = document.getElementById("history-empty");
@@ -812,14 +994,49 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     var history = state.history;
     var points = (history && history.points) || [];
     var baseline = history && history.baseline;
-    var rows = points.slice();
+    var series = (history && history.series) || [];
+    var rows = points.slice().sort(function (a, b) {
+      var left = String(a.series_key || a.reference_kind || "");
+      var right = String(b.series_key || b.reference_kind || "");
+      return left.localeCompare(right) || String(a.timestamp || "").localeCompare(String(b.timestamp || ""));
+    });
+    var filter = document.getElementById("history-series");
+    var selectedSeries = state.historySeries || "";
+    if (filter) {
+      clear(filter);
+      filter.appendChild(new Option("全部设备/参考（分段）", ""));
+      series.forEach(function (item) { filter.appendChild(new Option(seriesLabel(item), item.key)); });
+      if (!series.some(function (item) { return item.key === selectedSeries; })) {
+        selectedSeries = "";
+        state.historySeries = null;
+      }
+      filter.value = selectedSeries;
+      filter.onchange = function () {
+        state.historySeries = filter.value || null;
+        renderHistory();
+      };
+    }
+    if (selectedSeries) {
+      rows = rows.filter(function (row) { return (row.series_key || "") === selectedSeries; });
+    }
     var caption = document.getElementById("history-caption");
     var kinds = (history && history.reference_kinds) || [];
     var kindName = kinds.length === 1 ? kinds[0]
       : (kinds.length > 1 ? "各 reference_kind" : "参考");
-    var captionText = kinds.length > 1
-      ? "不同 reference_kind 分段显示，不互相连比"
-      : "正式评测相对 " + kindName + " 参考的几何平均加速比";
+    var captionText;
+    if (selectedSeries) {
+      var chosen = series.find(function (item) { return item.key === selectedSeries; });
+      captionText = "仅显示 " + seriesLabel(chosen) + " 的正式评测几何平均加速比";
+    } else if (series.length > 1) {
+      captionText = "不同设备/参考类别分段显示，不互相连比 · " +
+        series.map(seriesLabel).join(" | ");
+    } else if (series.length === 1) {
+      captionText = "正式评测相对 " + seriesLabel(series[0]) + " 的几何平均加速比";
+    } else {
+      captionText = kinds.length > 1
+        ? "不同 reference_kind 分段显示，不互相连比"
+        : "正式评测相对 " + kindName + " 参考的几何平均加速比";
+    }
     var unverifiedPoints = rows.filter(function (row) { return row.evidence_verified === false; }).length;
     if (unverifiedPoints) {
       captionText += " · " + unverifiedPoints + " 个正式点证据绑定失败（孤立显示，不连入曲线/最佳包络）";
@@ -870,10 +1087,10 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       svg.appendChild(label);
     }
 
-    // 参考类别变化处断线：不同 reference_kind 的分数不连续比较。
+    // 设备/参考系列变化处断线：不同 GPU 或 reference_kind 的分数不连续比较。
     var segments = [];
     rows.forEach(function (row, index) {
-      var kind = row.reference_kind || "unknown";
+      var kind = row.series_key || row.reference_kind || "unknown";
       var unverified = row.evidence_verified === false;
       var last = segments[segments.length - 1];
       if (!last || last.kind !== kind || last.unverified !== unverified) {
@@ -998,6 +1215,8 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     if (row.hypothesis) lines.push(row.hypothesis.slice(0, 160));
     if (row.reference_kind) lines.push("参考 " + row.reference_kind);
     if (row.backend) lines.push("后端 " + row.backend);
+    if (row.device_label) lines.push("设备 " + row.device_label);
+    if (row.series_key) lines.push("系列 " + row.series_key);
     if (row.source_sha256) lines.push("源码 " + shortSha(row.source_sha256));
     if (row.evidence_verified === false) lines.push("证据绑定失败：声明源码与 candidate.py 不一致");
     if (row.run_id) lines.push("运行 " + row.run_id);
@@ -1386,6 +1605,12 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
 
   function renderAll() {
     renderOnboarding();
+    if (state.devicesActive) {
+      renderDevices();
+      renderSidebar();
+      showError(null);
+      return;
+    }
     if (state.overviewActive) {
       renderOverview();
       renderSidebar();
@@ -1405,6 +1630,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
 
   function reload() {
     return Promise.all([loadRuns(), loadDoctor()]).then(function () {
+      if (state.devicesActive) return loadDevices();
       if (state.overviewActive) return loadOverview();
       if (state.runId) return loadRun();
       if (state.operatorView) return showOperator(state.operatorView.name);
@@ -1419,6 +1645,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       reload();
     });
     document.getElementById("overview-entry").addEventListener("click", showOverview);
+    document.getElementById("devices-entry").addEventListener("click", showDevices);
     document.getElementById("open-dash").addEventListener("click", function () {
       window.open(location.href, "_blank", "noopener");
     });
@@ -1454,8 +1681,13 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     bind();
     var requestedRun = qs("run");
     var requestedOverview = qs("view") === "overview";
+    var requestedDevices = qs("view") === "devices";
     state.roundId = qs("round") || null;
     loadRuns().then(function () {
+      if (requestedDevices) {
+        showDevices(qs("device") || null);
+        return;
+      }
       if (requestedOverview) {
         showOverview();
         return;

@@ -84,7 +84,10 @@ def main():
     config=call_config
     operator=config.get('operator',config['job']['operator'])
     provenance_path=workspace/'starter-provenance.json'
-    supplied_best=read(provenance_path).get('prior_best_source_provided',False) if provenance_path.exists() else False
+    provenance=read(provenance_path) if provenance_path.exists() else {}
+    supplied_best=provenance.get('prior_best_source_provided',False)
+    portability_required=provenance.get('portability_required',False)
+    backend=str(config.get('backend') or 'ascend').lower()
     if config.get('context_kind')=='operator_transfer':
         from hgkda.runtime.transfer_context import build
         # Refresh on the host first to prevent stale context if the model omits the context command.
@@ -100,11 +103,14 @@ def main():
     save(workspace/'task.json', dict(operator=operator, source=config.get('active_source','starter.py'),
          baseline_source='starter.py',
          required_formal_cases=config.get('formal_cases',36),
-         required_supplementary_each=config['job']['checks']['supplementary']['previous_total'], tool_command=tool_command,
+         required_supplementary_each=((config.get('job') or {}).get('checks') or {}).get('supplementary',{}).get('previous_total'), tool_command=tool_command,
          tool_actions=dict(context=tool_command+' context',
                            preflight=tool_command+' preflight --source '+str(workspace/'candidate.py')),
-         environment='Host runs only the tool bridge; device dependencies run in the container, with no Triton probing in the host virtual environment',
-         initial_evidence_policy='If the original starter has a non-Triton device fallback, the model must first build a compliant candidate, then capture IR and paired profiling; missing captures do not block initial adaptation',
+         environment='Host runs only the tool bridge; device dependencies run through the active backend adapter (local container, pinned native harness, or remote transport), with no Triton probing in the host virtual environment',
+         initial_evidence_policy=('If the delivered starter came from another backend, first rewrite its Ascend-only launch/stream/tuning paths for this target before any measurement; the starter is a contract/reference, not a target baseline.'
+                                   if portability_required else
+                                   'If the original starter has a non-Triton device fallback, the model must first build a compliant candidate, then capture IR and paired profiling; missing captures do not block initial adaptation'),
+         portability_required=portability_required,source_backend=provenance.get('source_backend'),
          feedback_file=('next-performance-feedback.json' if (workspace/'next-performance-feedback.json').exists()
                         else 'performance-feedback.json'),
          optimization_stop=('Performance first: acceptance thresholds, default rounds, time, or cost do not end search; after model return the host continues evidence collection, evaluation, and optimization'
@@ -117,7 +123,10 @@ def main():
          method_manifest_sha256=(hashlib.sha256(Path(config['method_manifest']).read_bytes()).hexdigest() if config.get('method_manifest') else None),
          experiment_goal=config.get('experiment_goal'),
          starter_provenance=read(workspace/'starter-provenance.json') if (workspace/'starter-provenance.json').exists() else None,
-         target=config.get('generation_target','Continuously improve relative-to-CANN and per-case performance under the fixed contract; acceptance is not the default search stop condition')))
+         target=config.get('generation_target',(
+             'Continuously improve relative-to-CANN and per-case performance under the fixed contract; acceptance is not the default search stop condition'
+             if backend=='ascend' else
+             'Continuously improve relative to the delivered target-backend reference and per-case performance under the fixed contract; do not carry Ascend launch, stream, or tuning assumptions into the target; acceptance is not the default search stop condition'))))
     prompt = resource_files('hgkda').joinpath('data/prompts/agent.md').read_text(encoding='utf-8')+tool_command
     if args.prompt_file:
         prompt = args.prompt_file.read_text(encoding='utf8')+'\nTool bridge commands:'+tool_command

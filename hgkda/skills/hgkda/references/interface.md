@@ -23,16 +23,29 @@ for every input. See the [schema](../../../schemas/result.schema.json).
 The workflow is shared; backend adapters own collection and parsing. A backend declares
 its capabilities and maps raw artifacts to the normalized evidence described in the
 [backend contract](backends/README.md). Packaged commands currently implement the
-Ascend parsers; see [Ascend](backends/ascend.md) and [NVIDIA](backends/nvidia.md).
+Ascend parsers; see [Ascend](backends/ascend.md), [NVIDIA](backends/nvidia.md), and
+[Hygon DCU](backends/dcu.md).
 
 Core commands operate on source identity or normalized evidence:
 `knowledge`, `gate`, `curate`, `retrieve`, `context` (with a valid comparison),
 `feedback` (with a matching result schema), and `roofline` (with documented facts).
+`gate --backend <name>` adds `hgkda.portability/v1` findings for Ascend-only launch,
+stream, device, profiler, and launcher-ABI paths that must be rewritten before a
+NVIDIA/DCU run is measured.
+
+`hgkda triage --facts <facts.json>` implements the NVIDIA ComputeTriage Decision 0-2
+routing from explicit `ncu`/`nsys` facts and returns the next decision plus packaged
+actions. Missing metrics are `needs_evidence`; the command never fills them in.
 
 Backend commands supply evidence: `collect`, `pair`, `simulate`, `preflight`,
 `evaluate`, `upstream-test`. Availability follows the backend declaration. Never pass
 one backend's raw report to another backend's parser, and never relabel pipeline lanes,
 wait tokens, or IR kinds.
+
+Native `preflight` and `evaluate` accept an explicit `transport` block to run the
+pinned harness on an SSH server and container. The control host keeps source,
+contracts, reviews, and run directories; the remote side runs the harness. See
+[remote server execution](remote-execution.md).
 
 ## Hardware telemetry
 

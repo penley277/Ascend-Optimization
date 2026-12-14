@@ -14,6 +14,7 @@
 ## Mechanisms
 
 - [scatter-scalarized-lowering](../mechanisms/scatter/scatter-scalarized-lowering.json) · `historically_observed` · Conflict-free writes remain slow, with per-element loops appearing after TTIR lowering
+- [dcu-atomic-contention](../mechanisms/scatter/dcu-atomic-contention.json) · `draft` · A delivered Ascend scatter kernel is measured on DCU without re-deriving the write path; conflict-free and contended indices behave differently from the Ascend capture.
 
 ## Unknowns
 

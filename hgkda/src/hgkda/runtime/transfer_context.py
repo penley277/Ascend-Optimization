@@ -7,6 +7,7 @@ import shutil
 
 from hgkda.artifacts import unwrap
 from hgkda.context import knowledge
+from hgkda.gate import inspect_portability
 
 
 def read(path):return json.loads(Path(path).read_bytes())
@@ -54,7 +55,13 @@ def retire_previous(workspace,digest):
 def build(config):
     run=Path(config['run_directory']);workspace=run/'workspace'
     source=workspace/config.get('active_source','starter.py');digest=sha(source)
-    operator=config['job']['operator'];library=knowledge(operator,hypotheses=True)
+    operator=config['job']['operator'];library=knowledge(operator,hypotheses=True,backend=config.get('backend'))
+    source_text=source.read_text(encoding='utf8')
+    provenance_path=workspace/'starter-provenance.json'
+    provenance=read(provenance_path) if provenance_path.exists() else {}
+    portability=inspect_portability(source_text,config.get('backend'))
+    portability['required']=bool(portability.get('required') or provenance.get('portability_required'))
+    portability['starter_provenance']=provenance
     # The model needs actionable methods and provenance summaries; the host retains complete historical paths and nested verification originals.
     visible=[{k:record[k] for k in ['id','operators','types','status','signal','mechanism','action','constraints',
               'match','application','source_sha256'] if k in record} for record in library['mechanisms']]
@@ -173,6 +180,7 @@ def build(config):
           'Keep actual IR, Roofline, and component metrics unknown when absent; do not invent measurements from source.',
           'All-zero pipeline/movement counters leave capture coverage unknown; they do not establish idle hardware or zero overhead.',
           'Do not divide whole-task work by per-core mean time; counts and durations must have matching aggregation scopes.',
-          'Preflight success is a review handoff; continue candidate generation from feedback when formal performance is below target.'])
+          'Preflight success is a review handoff; continue candidate generation from feedback when formal performance is below target.',
+          'When portability.required is true, rewrite the Ascend-only launch/stream/tuning path for the target backend before measuring; the delivered source is a contract reference, not a target baseline. Record that rewrite as a decision and do not optimize around an Ascend launcher ABI.'])
     (workspace/'context-brief.json').write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
     return value

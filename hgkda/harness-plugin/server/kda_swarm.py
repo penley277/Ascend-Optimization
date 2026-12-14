@@ -736,10 +736,12 @@ def select(swarm_id: str) -> dict:
             item.get("score") or float("-inf"), item.get("timestamp") or "",
         ), reverse=True)
         kinds = sorted({item.get("reference_kind") or "unknown" for item in ranked})
+        series = sorted({item.get("series_key") or item.get("reference_kind") or "unknown"
+                         for item in ranked})
         selected = None
-        if len(kinds) == 1 and ranked:
+        if len(series) == 1 and ranked:
             selected = ranked[0]
-        elif len(kinds) > 1:
+        elif len(series) > 1:
             selected = None
         selection = {
             "schema": "kda.swarm-selection/v1",
@@ -747,11 +749,12 @@ def select(swarm_id: str) -> dict:
             "generated_at": utcnow(),
             "operator": operator,
             "reference_kinds": kinds,
+            "series_keys": series,
             "ranked": ranked,
             "selected": selected,
-            "note": ("Selection is valid only inside one reference_kind; mixed references are ranked "
-                     "separately and never compared as one score."
-                     if len(kinds) > 1 else
+            "note": ("Selection is valid only inside one backend/device/reference series; mixed devices "
+                     "or references are ranked separately and never compared as one score."
+                     if len(series) > 1 else
                      ("No source-bound formal point is available yet."
                       if not ranked else
                       "Ranked by full correctness, acceptance, then geo_mean within one reference_kind.")),

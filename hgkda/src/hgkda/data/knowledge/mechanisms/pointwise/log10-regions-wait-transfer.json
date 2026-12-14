@@ -7,6 +7,8 @@
   "types": [
     "pointwise"
   ],
+  "backends": ["ascend"],
+  "triage": ["decision-3"],
   "status": "observed_failure",
   "signal": "For the large FP16 input, adjacent double-block prefetch reduced Vector idle and MTE3 waits, but device-task latency rose from 39.26 to 49.64 us and the full score fell from 0.915250 to 0.750783 times CANN.",
   "mechanism": "Waiting may shift to MTE2 or Vector; input transfer granularity also fell from about 16.48 KB to 5.41 KB. Source prefetch does not prove compiled overlap, and reduced idle/wait in one component cannot replace whole-call validation.",

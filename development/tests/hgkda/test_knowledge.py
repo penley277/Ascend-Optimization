@@ -81,8 +81,8 @@ class KnowledgeTests(unittest.TestCase):
         mechanisms = json.loads((root / "mechanisms.json").read_text(encoding="utf8"))
         files = [path for path in (root / "mechanisms").glob("*/*.json")
                  if path.parent.name != "legacy"]
-        self.assertEqual(len(mechanisms["records"]), 9)
-        self.assertEqual(len(files), 9)
+        self.assertEqual(len(mechanisms["records"]), 12)
+        self.assertEqual(len(files), 12)
         result = knowledge("log10_")
         self.assertEqual(result["index"]["schema"], "hgkda.knowledge-index/v1")
         self.assertTrue(all(document["id"].startswith("normative/") for document in result["documents"]))

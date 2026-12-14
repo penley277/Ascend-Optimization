@@ -31,19 +31,19 @@ Every backend document and code adapter declares:
 
 ## Capability matrix
 
-| Capability | Ascend NPU | NVIDIA GPU |
-| --- | --- | --- |
-| Paired profiling | `msprof op` CSV | `ncu` per-kernel metrics |
-| Instruction listing | simulator instruction listing | SASS/PTX plus `ncu --page source` |
-| Timeline | simulator trace plus CSV | `nsys` GPU trace; ncu sampling |
-| Simulator | `msprof op simulator` | not supported |
-| Compiled IR | `ttir`/`bcmlir`/`npubin` | `ttir`/`ttgir`/`llir`/`ptx`/`cubin` |
-| Roofline | PMU-derived curves | SpeedOfLight plus empirical envelope |
-| Formal evaluation | KGS plus supplementary checks | pinned native full-call contract |
-| Upstream FlagGems | packaged `runtime upstream-test` | native workspace commands |
+| Capability | Ascend NPU | NVIDIA GPU | Hygon DCU |
+| --- | --- | --- | --- |
+| Paired profiling | `msprof op` CSV | `ncu` per-kernel metrics | `rocprof`/`rocprofv3` per-kernel metrics |
+| Instruction listing | simulator instruction listing | SASS/PTX plus `ncu --page source` | AMDGPU ISA plus `rocprof` source correlation |
+| Timeline | simulator trace plus CSV | `nsys` GPU trace; ncu sampling | `rocprofv3`/`rocprof-sys` trace |
+| Simulator | `msprof op simulator` | not supported | not supported |
+| Compiled IR | `ttir`/`bcmlir`/`npubin` | `ttir`/`ttgir`/`llir`/`ptx`/`cubin` | `ttir`/`ttgir`/`llir`/`amdgcn`/`hsaco` |
+| Roofline | PMU-derived curves | SpeedOfLight plus empirical envelope | counter-derived plus empirical envelope |
+| Formal evaluation | KGS plus supplementary checks | pinned native full-call contract | pinned native full-call contract (`dcu_native_pytorch`) |
+| Upstream FlagGems | packaged `runtime upstream-test` | native workspace commands | native workspace commands |
 
-Read [Ascend](ascend.md) or [NVIDIA](nvidia.md) before collection. Use
-[template](template.md) to add a vendor.
+Read [Ascend](ascend.md), [NVIDIA](nvidia.md), or [Hygon DCU](dcu.md) before
+collection. Use [template](template.md) to add a vendor.
 
 Instruction/source evidence is not necessarily instruction execution time. Each backend
 declares whether its values are durations, cycles, samples, or percentages; normalize
@@ -105,11 +105,14 @@ result schema), and `roofline` (with its documented facts).
 
 Backend commands supply evidence: `collect`, `pair`, `simulate`, `preflight`,
 `evaluate`, and `upstream-test`. Availability follows the capability declaration.
-Packaged implementations currently target Ascend; see [Ascend](ascend.md).
+Packaged `collect`/`pair`/`simulate` implementations target Ascend; NVIDIA and Hygon DCU
+use their pinned native `preflight`/`evaluate` adapters. See [Ascend](ascend.md),
+[NVIDIA](nvidia.md), and [Hygon DCU](dcu.md).
 
 Never pass one backend's raw report to another backend's parser. Never relabel NVIDIA
-SASS or `nsys` lanes as Ascend simulator pipelines, and never relabel `npubin` as a
-CUDA artifact.
+SASS or `nsys` lanes as Ascend simulator pipelines, never relabel AMDGPU ISA or
+`rocprof` lanes as NVIDIA or Ascend evidence, and never relabel `npubin` as a
+CUDA/HSACO artifact.
 
 ## Adding a backend
 

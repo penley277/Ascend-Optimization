@@ -1,0 +1,28 @@
+{
+  "id": "dcu-lds-and-matrix-layout",
+  "title": "DCU LDS footprint and matrix layout",
+  "operators": [
+    "transform_bias_rescale_qkv"
+  ],
+  "types": [
+    "fused_pointwise"
+  ],
+  "backends": [
+    "dcu"
+  ],
+  "status": "draft",
+  "signal": "A delivered Ascend fused QKV kernel is copied to DCU; its Cube/UB reuse direction and tile constants do not describe wavefront-level LDS or MFMA use.",
+  "mechanism": "Ascend Cube/UB tiling and reuse direction describe a different memory hierarchy. On DCU, MFMA/vector instructions, LDS bank behavior, wave occupancy, and L2 reuse determine whether fused bias/rescale work overlaps or serializes.",
+  "action": "Inspect AMDGPU ISA and rocprof LDS/L2/occupancy counters. Re-derive the fused block and LDS footprint from DCU limits, then test one layout or fusion mechanism per round with the fixed strict-Triton contract.",
+  "constraints": [
+    "Draft hypothesis; there is no DCU capture or formal evaluation for this delivered source.",
+    "Ascend reuse-direction gains and UB footprints do not transfer; do not copy them as DCU constants.",
+    "MFMA availability and precision paths depend on the installed DCU/ROCm/Triton stack; resolve them from the active installation.",
+    "Keep all device computation, copies, and layout handling in strict Triton; ROCm libraries are reference-only."
+  ],
+  "source": "operators/transform_bias_rescale_qkv/versions/independent_strict/retained/kernel.py",
+  "source_sha256": "e6510dd6b1aa67096ca1bcfdcc9650bfe49cbe9e187cc9f799e1917754b466af",
+  "scope": "DCU layout/LDS hypothesis for the delivered fused QKV kernel; no DCU capture yet",
+  "evidence": [],
+  "version": 1
+}

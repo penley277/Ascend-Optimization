@@ -9,6 +9,9 @@
     "gemm-reuse-direction",
     "scatter-scalarized-lowering",
     "qkv-layout-precision",
-    "reference-stability"
+    "reference-stability",
+    "dcu-launch-and-wavefront",
+    "dcu-atomic-contention",
+    "dcu-lds-and-matrix-layout"
   ]
 }

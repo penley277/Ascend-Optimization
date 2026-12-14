@@ -7,6 +7,8 @@
   "types": [
     "gemm"
   ],
+  "backends": ["ascend"],
+  "triage": ["decision-4", "decision-5"],
   "status": "historically_observed",
   "signal": "GM/L1 totals are nearly unchanged while UB traffic and MTE instructions differ",
   "mechanism": "Reuse direction across adjacent output blocks changes internal organization; gains need not come from reduced HBM traffic",

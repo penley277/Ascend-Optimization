@@ -5,15 +5,16 @@ Install `hgkda/`, then use `python -m hgkda` for offline analysis and
 they do not locate scripts inside a development checkout. Backend capabilities and
 normalized evidence are defined in the
 [backend contract](../skills/hgkda/references/backends/README.md); the packaged runtime
-actions below are Ascend-configured.
+actions below are Ascend-configured unless a native backend is selected.
 
 ## Prepare and evaluate
 
 Provide explicit environment JSON with `container`, `device`, `device_python`, `sdk`,
 `lock`, `kgs_server`, shared run directories, package path, and device configuration.
 On Ascend the device needs matching Triton, torch_npu, and CANN. On NVIDIA it needs
-matching Triton and CUDA plus a pinned native full-call harness; the packaged runtime
-runs that harness for NVIDIA `preflight` and `evaluate` without docker, CANN, or KGS.
+matching Triton and CUDA; on Hygon DCU it needs matching Triton and DTK/ROCm. Both native
+backends use a pinned full-call harness, and the packaged runtime runs that harness for
+`preflight` and `evaluate` without docker, CANN, or KGS.
 KGS is an external configured service; public commands do not start unrelated
 infrastructure.
 
@@ -26,13 +27,57 @@ python -m hgkda.runtime evaluate --config /path/runs/new-run/config.json
 
 NVIDIA runs set `backend` to `nvidia` and provide `device`, `device_python`,
 `native_harness`, and `reference_kind=native_pytorch` (plus optional `lock` and
-`harness_version`). The harness is pinned by SHA in the run config; its scores are
-only relative to the delivered PyTorch reference and never comparable to CANN.
+`harness_version`). Hygon DCU runs use the same fields with `backend=dcu`,
+`reference_kind=dcu_native_pytorch`, and `harness_version=dcu-native-harness/1`. The
+harness is pinned by SHA in the run config; its scores are only relative to the
+delivered PyTorch reference on that backend and never comparable to CANN or to another
+backend.
 
-`prepare` copies the selected delivery source exactly and marks
-`prior_best_source_provided=true`. This is a prior-best regression start, not generation
-from scratch. A relocated original contract retains its reference identity; a new
-contract records a new hash. Reviews live in `source-reviews/<SHA>.json` and expire
+### Remote native execution
+
+Add an explicit `transport` block to run the same native `preflight`/`evaluate` on an
+SSH server and container. Source, contracts, reviews, and the run directory remain on
+the control host; the harness runs remotely.
+
+```json
+{
+  "backend": "nvidia",
+  "device": "0",
+  "device_python": "/usr/bin/python3",
+  "native_harness": "/local/harness.py",
+  "reference_kind": "native_pytorch",
+  "transport": {
+    "ssh_host": "gpu-server",
+    "container": "cuda-env",
+    "container_runtime": "docker",
+    "remote_root": "/srv/hgkda",
+    "device_python": "/opt/venv/bin/python",
+    "ssh_key": "~/.ssh/id_ed25519",
+    "strict_host_key": true
+  }
+}
+```
+
+The packaged `remote_driver.py` creates a fresh directory under `remote_root`, pushes
+the frozen operator tree, harness, source, and request with SHA-256 checks, runs the
+harness with `transport.device_python` inside the container, and pulls the JSON back.
+The top-level `device_python` is not used by remote execution; `transport.device_python`
+is the remote container interpreter.
+Passwords and key passphrases are not accepted; configure the system OpenSSH client.
+See [remote server execution](../skills/hgkda/references/remote-execution.md).
+
+`prepare` copies the selected delivery source exactly and records its
+`source_backend` and `execution_backend`. `prior_best_source_provided=true` only when
+they match; a delivered Ascend source under an NVIDIA/DCU run is marked
+`portability_required=true`, and the agent must rewrite launch/stream/tuning for the
+target before measuring. This is a contract/reference start, not generation from
+scratch. A relocated original contract retains its reference identity; a new
+contract records a new hash. Native runs may set optional `device_label` or
+`device_identity`; local evaluation also queries `torch.cuda.get_device_properties`, so
+history separates GPU models even when the harness reports only `cuda:0`. Remote
+transports skip that local query: set `device_identity` explicitly when the remote
+harness reports only `cuda:N`, otherwise runs from different GPUs share one series. Reviews live in
+`source-reviews/<SHA>.json` and expire
 when source changes. Preflight cannot replace full evaluation.
 
 ## Collection and generation
@@ -94,10 +139,12 @@ provenance identifiers without depending on their original files at runtime.
 | HG-KDA supplementary | Same evaluate action -> bound `operators/<name>/checks/` | Dual references, source paths, special values, required semantics |
 | Native FlagGems | `runtime upstream-test` -> external pinned workspace | Import/dispatch, native accuracy, native benchmark |
 | Native NVIDIA contract | host-provided pinned harness | Frozen correctness, special values, and full-call timing on NVIDIA |
+| Native DCU contract | host-provided pinned harness | Frozen correctness, special values, and full-call timing on Hygon DCU |
 
 `validation.py` interprets results rather than executing every test. Bind each layer
 to the same integrated source; rerun after changes. Native benchmark scores do not
-replace KGS scores, and NVIDIA native scores do not replace Ascend KGS scores. Software
+replace KGS scores, and native scores from one backend do not replace Ascend KGS scores
+or another backend's native scores. Software
 unit tests in `development/tests` are separate.
 
 ## Native upstream acceptance

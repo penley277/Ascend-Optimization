@@ -5,8 +5,9 @@
 HG-KDA is a general operator optimization platform, skill, and plugin. It connects
 paired hardware profiling, white-box simulator analysis, source/IR inspection, and
 full operator evaluation across supported backends. This repository
-(`Ascend-Optimization`) also ships the Ascend/NVIDIA operator deliveries and their
-bound evidence.
+(`Ascend-Optimization`) also ships the Ascend operator deliveries and their
+bound evidence; the platform supports optimization runs on Ascend NPU, NVIDIA GPU,
+and Hygon DCU, including native device execution on a remote SSH server.
 
 | Directory | Purpose | Start here |
 | --- | --- | --- |

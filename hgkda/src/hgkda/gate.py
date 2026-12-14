@@ -173,3 +173,118 @@ def admit(text, review):
                                 if index not in used]
     result['unresolved_issues'] = []
     return result
+
+
+ASCEND_LAUNCHER_ATTRS = {'enable_msprof_register_tensor', 'npu_stream'}
+ASCEND_MODULES = ('torch_npu', 'triton.backends.ascend')
+TARGET_NATIVE_PREFIXES = ('torch.cuda.', 'triton.runtime.driver', 'triton.backends.nvidia',
+                          'triton.backends.amd', 'torch.version.hip')
+
+
+def inspect_portability(text, backend):
+    """Report Ascend-specific launch/runtime paths that do not transfer to another backend.
+
+    A guarded `torch_npu` import is informational. Ascend launcher ABI
+    (`packed_metadata`, `enable_msprof_register_tensor`, `triton.backends.ascend`)
+    and Ascend stream/device calls are blocking unless the source also carries a
+    target-native launch path; those paths must be rewritten for NVIDIA or DCU.
+    """
+    backend = str(backend or '').lower()
+    base = {'schema': 'hgkda.portability/v1', 'backend': backend,
+            'required': False, 'findings': [], 'target_native': [],
+            'scope': 'AST screening for Ascend-only launch, stream, device, and profiler paths'}
+    if backend == 'ascend':
+        base['reason'] = 'target backend is Ascend'
+        return base
+    try:
+        tree = ast.parse(text)
+    except SyntaxError as error:
+        base['reason'] = 'source is not parseable; portability screening skipped'
+        base['parse_error'] = {'line': error.lineno, 'message': error.msg}
+        return base
+    aliases = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                aliases[item.asname or item.name.split('.')[0]] = item.name
+        elif isinstance(node, ast.ImportFrom):
+            for item in node.names:
+                aliases[item.asname or item.name] = (node.module or '') + '.' + item.name
+
+    def canonical(node):
+        name = ast.unparse(node)
+        root, separator, rest = name.partition('.')
+        return aliases.get(root, root) + (separator + rest if separator else '')
+
+    findings, native = [], []
+
+    def add(line, kind, text_value, severity='warning'):
+        item = {'line': line, 'kind': kind, 'text': text_value[:180], 'severity': severity}
+        if item not in findings:
+            findings.append(item)
+
+    class Visitor(ast.NodeVisitor):
+        def visit_Import(self, node):
+            for item in node.names:
+                name = item.name
+                if name.startswith('torch_npu'):
+                    add(node.lineno, 'ascend_import', 'import ' + name)
+                elif name.startswith('triton.backends.ascend'):
+                    add(node.lineno, 'ascend_launcher_internal', 'import ' + name, 'blocking')
+                self.generic_visit(node)
+
+        def visit_ImportFrom(self, node):
+            module = node.module or ''
+            rendered = 'from ' + module + ' import ' + ', '.join(item.name for item in node.names)
+            if module.startswith('torch_npu'):
+                add(node.lineno, 'ascend_import', rendered)
+            elif module.startswith('triton.backends.ascend'):
+                add(node.lineno, 'ascend_launcher_internal', rendered, 'blocking')
+            self.generic_visit(node)
+
+        def visit_Attribute(self, node):
+            name = canonical(node)
+            if name.startswith('triton.backends.ascend') or node.attr in ASCEND_LAUNCHER_ATTRS:
+                add(node.lineno, 'ascend_launcher_internal', name, 'blocking')
+            elif name.startswith(('torch.npu.', 'torch_npu.')):
+                add(node.lineno, 'ascend_runtime', name)
+            if name.startswith(TARGET_NATIVE_PREFIXES):
+                item = {'line': node.lineno, 'call': name}
+                if item not in native:
+                    native.append(item)
+            self.generic_visit(node)
+
+        def visit_Call(self, node):
+            name = canonical(node.func)
+            if name.startswith(('torch.npu.', 'torch_npu.')):
+                add(node.lineno, 'ascend_runtime', name + '(...)')
+            if name.startswith(TARGET_NATIVE_PREFIXES):
+                item = {'line': node.lineno, 'call': name}
+                if item not in native:
+                    native.append(item)
+            self.generic_visit(node)
+
+        def visit_Constant(self, node):
+            if isinstance(node.value, str):
+                value = node.value
+                if value == 'ASCEND_RT_VISIBLE_DEVICES' or value.startswith('msprof'):
+                    add(node.lineno, 'ascend_environment', repr(value))
+            self.generic_visit(node)
+
+    Visitor().visit(tree)
+    has_launcher = any(item['kind'] == 'ascend_launcher_internal' for item in findings)
+    has_runtime = any(item['kind'] == 'ascend_runtime' for item in findings)
+    has_environment = any(item['kind'] == 'ascend_environment' for item in findings)
+    if has_launcher or has_environment or (has_runtime and not native):
+        for item in findings:
+            if item['kind'] in {'ascend_launcher_internal', 'ascend_runtime', 'ascend_environment'}:
+                item['severity'] = 'blocking'
+    base.update(
+        required=any(item['severity'] == 'blocking' for item in findings),
+        findings=findings,
+        target_native=native,
+        reason=(None if not findings else
+                'Ascend launcher/runtime paths do not transfer; rewrite the launch, stream, and '
+                'tuning path for the target backend before review or preflight.'),
+    )
+    return base

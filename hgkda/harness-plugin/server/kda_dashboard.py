@@ -205,6 +205,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/overview":
             self._json(200, core.overview())
             return
+        if path == "/api/devices":
+            self._json(200, core.device_overview())
+            return
         if path == "/api/source":
             self._json(200, core.source_text(run_ref, params.get("sha") or None))
             return

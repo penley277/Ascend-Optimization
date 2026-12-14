@@ -10,6 +10,8 @@
     "scan",
     "sampling"
   ],
+  "backends": ["ascend", "nvidia", "dcu"],
+  "triage": ["decision-0"],
   "status": "historically_observed",
   "signal": "Repeated reference results disagree or traces show CPU fallback",
   "mechanism": "Reference paths, precision ordering, and runtime conditions affect comparability",

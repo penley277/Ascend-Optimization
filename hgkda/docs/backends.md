@@ -64,6 +64,23 @@ not pass ncu/nsys exports to it, to `compare`, or to the simulator listing/trace
 Keep raw reports and source/case/GPU/toolkit identity. See the
 [NVIDIA backend](../skills/hgkda/references/backends/nvidia.md).
 
+### Hygon DCU collection
+
+Hygon DCU runs use external `rocprof`/`rocprofv3` kernel profiling and `rocprof-sys`
+timelines with a pinned native full-call contract. The packaged `collect`, `pair`, and
+`simulate` adapters remain Ascend-specific; do not pass `rocprof` exports to `compare`,
+`hotspots`, `regions`, or `timeline`. Keep raw reports and source/case/device/DTK/toolkit
+identity. See the [Hygon DCU backend](../skills/hgkda/references/backends/dcu.md).
+
+### Remote native execution
+
+NVIDIA and Hygon DCU `preflight`/`evaluate` can run the pinned harness on an SSH
+server and container while source, contracts, reviews, and run directories stay on
+the control host. Add a `transport` block with `ssh_host`, `container`,
+`remote_root`, and the remote `device_python`; the packaged driver pushes frozen
+bytes, verifies SHA-256, runs the harness, and pulls the JSON back. See
+[remote server execution](../skills/hgkda/references/remote-execution.md).
+
 ## Hardware telemetry (cross-backend)
 
 [HG-Profiler](https://github.com/penley277/HG-Profiler) supplies vendor SMI device
@@ -129,6 +146,7 @@ collection.
 ## Measurement scopes
 
 Formal performance is backend-defined: KGS full-call timing on Ascend; the pinned native
-full-call contract on NVIDIA. Hardware profiling, simulation, and profiler replay have
-separate costs. CANN/Ascend C, CUDA libraries, and PyTorch references remain distinct;
-do not switch reference scope or compare scores across backends to inflate speedup.
+full-call contract on NVIDIA and Hygon DCU. Hardware profiling, simulation, and profiler
+replay have separate costs. CANN/Ascend C, CUDA libraries, ROCm libraries, and PyTorch
+references remain distinct; do not switch reference scope or compare scores across
+backends to inflate speedup.

@@ -47,13 +47,13 @@ RUN = {"type": "string", "description": "运行 id、运行目录或 latest；�
 TOOLS = [
     _tool(
         "kda_doctor", "HG-KDA 环境检查",
-        "检查分发根、hgkda 导入、operators 交付、dashboard、无头 harness、设备环境与 NVIDIA 设备节点。",
+        "检查分发根、hgkda 导入、operators 交付、dashboard、无头 harness、设备环境与 NVIDIA/DCU 设备节点。",
         {"type": "object", "properties": {}, "additionalProperties": False},
         read_only=True,
     ),
     _tool(
         "kda_configure", "保存 HG-KDA 配置",
-        "把分发根和设备环境持久化到插件状态目录，后续调用不再依赖 Host 环境变量。分发根必须包含 hgkda/ 与 operators/；环境按 backend 校验（Ascend 六字段或 NVIDIA native_pytorch 字段）。",
+        "把分发根和设备环境持久化到插件状态目录，后续调用不再依赖 Host 环境变量。分发根必须包含 hgkda/ 与 operators/；环境按 backend 校验（Ascend 六字段，或 NVIDIA/DCU 原生评测字段；原生评测可附 transport 走远程服务器）。",
         {
             "type": "object",
             "properties": {
@@ -107,7 +107,7 @@ TOOLS = [
                 "task": {"type": "string", "description": "通用任务的 task.json 或任务目录；与 operator 二选一"},
                 "trusted": {"type": "boolean", "description": "确认任务目录与评测命令可信；任务模式必须为 true"},
                 "environment": {"type": "string", "description": "设备环境 JSON 路径；省略时读取 HGKDA_ENVIRONMENT、持久配置、分发根或插件状态目录"},
-                "environment_json": {"type": "object", "description": "直接传入环境对象（backend=ascend|nvidia）；写入插件状态目录，不写入仓库"},
+                "environment_json": {"type": "object", "description": "直接传入环境对象（backend=ascend|nvidia|dcu；原生评测可附 transport 远程传输）；写入插件状态目录，不写入仓库"},
                 "run_directory": {"type": "string", "description": "新运行目录；省略时使用插件状态目录下的 runs/"},
                 "optimization_policy": {"type": "string", "enum": ["performance_first", "target_only"], "default": "performance_first"},
                 "threshold": {"type": "number", "description": "验收阈值；只用于保留判断，不是默认停止条件"},
@@ -311,7 +311,7 @@ TOOLS = [
     ),
     _tool(
         "kda_history", "算子优化历史",
-        "汇总已登记运行的正式评测点、失败尝试与交付起点，供前端绘制历史曲线。",
+        "汇总已登记运行的正式评测点、失败尝试与交付起点；按 backend/device/reference_kind 分为独立 series，不同 GPU 不混画。",
         {
             "type": "object",
             "properties": {
@@ -372,7 +372,15 @@ def summarize(name: str, result: dict) -> str:
             elif key == "tasks":
                 lines.append(f"- 通用任务: {item.get('count', 0)} 个已登记任务运行")
             elif key == "device":
-                if item.get("ok") is None:
+                if item.get("scope") == "remote":
+                    ssh = item.get("ssh") or {}
+                    box = item.get("container") or {}
+                    lines.append(f"- 远程设备: {'ok' if item.get('ok') else '未通过'} · {item.get('backend')}"
+                                 f" · ssh={'ok' if ssh.get('ok') else 'fail'} · container={'ok' if box.get('ok') else 'fail'}"
+                                 f" · {ssh.get('host') or ''} · {box.get('name') or ''}")
+                    if item.get("hint"):
+                        lines.append(f"  {item['hint']}")
+                elif item.get("ok") is None:
                     lines.append(f"- 设备检查: {item.get('detail')}")
                 else:
                     lines.append(f"- 设备检查: {'ok' if item.get('ok') else '未通过'} · {item.get('backend')} · {item.get('hint') or ''}")
@@ -532,10 +540,13 @@ def summarize(name: str, result: dict) -> str:
                 + (result.get("log_tail") or "")[-2500:])
     if name == "kda_history":
         best = result.get("best") or {}
+        series = result.get("series") or []
+        devices = result.get("devices") or []
         return (f"{result.get('operator')} 优化历史：{result.get('total_points', 0)} 个正式点，"
                 f"{len(result.get('attempts') or [])} 个未计分尝试\n"
+                f"- 设备 series：{len(series)} 个" + (f"（{', '.join(devices)}）" if devices else "") + "\n"
                 f"- 交付起点：{(result.get('baseline') or {}).get('score')} · {core.short_sha((result.get('baseline') or {}).get('source_sha256'))}\n"
-                f"- 最佳：{best.get('score')} · {best.get('round')} · {core.short_sha(best.get('source_sha256'))}")
+                f"- 最近 series 最佳：{best.get('score')} · {best.get('device_label') or '—'} · {best.get('round')} · {core.short_sha(best.get('source_sha256'))}")
     if name == "kda_dashboard":
         if result.get("url"):
             return f"dashboard：{result.get('url')}"

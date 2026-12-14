@@ -1,0 +1,70 @@
+{
+  "schema": "hgkda.triage-map/v1",
+  "backend": "nvidia",
+  "source": "https://docs.nvidia.com/nsight-compute/ComputeTriage/index.html",
+  "reviewed": "2026-12-14",
+  "scope": "Decision 0-2 routing plus pointers for Decisions 2A and 3-7; NVIDIA Nsight Compute only",
+  "thresholds": {
+    "duration_ratio": [0.5, 2.0],
+    "low": 60,
+    "high": 80,
+    "issue_starved": 20,
+    "occupancy_low": 60,
+    "dispatch_gap_ratio": 0.1,
+    "margin_points": 10
+  },
+  "decisions": {
+    "decision-0": {
+      "title": "Are the collected metrics trustworthy?",
+      "checks": ["ncu duration vs nsys wall time", "pct metrics in logical range", "release build with line info", "replay/clock/cache controls match the goal"],
+      "next_actions": ["fix collection and re-collect", "compare ncu with --clock-control none when cross-checking nsys", "use application/range replay and --cache-control none for system-representative behavior"]
+    },
+    "decision-1": {
+      "title": "Is the workload too small to saturate the GPU?",
+      "checks": ["launch__waves_per_multiprocessor < 1", "launch__block_size multiple of 32 and not tiny", "achieved occupancy < 60% without high compute/memory SOL"],
+      "next_actions": ["scale independent work across blocks first", "parallelize an outer loop instead of serializing inside one block", "re-profile before memory/pipeline micro-optimization"]
+    },
+    "decision-2": {
+      "title": "Is this latency-limited or throughput-limited?",
+      "checks": ["sm__throughput vs gpu__compute_memory_throughput", "smsp__issue_active.avg.pct_of_peak_sustained_active", "occupancy 2x2 matrix"],
+      "next_actions": ["route to Decision 3, 4, 5, or 7 from the dominant top-level throughput", "do not optimize from a single metric in isolation"]
+    },
+    "decision-2a": {
+      "title": "Is this an orchestration/dispatch bottleneck?",
+      "checks": ["dispatch-to-launch gap", "GPU idle/wait periods > ~10%", "compute/copy serialization"],
+      "next_actions": ["fix queue submission cadence, dependency ordering, and synchronization scope before kernel micro-optimization", "inspect host-side waits and CPU submission latency"]
+    },
+    "decision-3": {
+      "title": "If latency-limited, what prevents instructions from issuing?",
+      "checks": ["smsp__issue_active.avg.per_cycle_active < 0.5", "eligible warps per scheduler", "warp stall ratios", "occupancy limiters", "bytes-in-flight when DRAM/L1/L2 are all sub-peak"],
+      "next_actions": ["reduce the dominant stall reason", "raise eligible warps or ILP without exceeding the limiting resource", "increase bytes in flight via vectorized loads or async copy when no memory tier is saturated"]
+    },
+    "decision-4": {
+      "title": "If compute-heavy, which pipeline is the limiter?",
+      "checks": ["sm__pipe_*_cycles_active.avg.pct_of_peak_sustained_elapsed", "sm__inst_executed_pipe_*", "sass__inst_executed_per_opcode", "sm__inst_issued vs sm__instruction_throughput"],
+      "next_actions": ["reduce pressure on the dominant pipeline first", "remove avoidable slow-path arithmetic or verify tensor-core execution", "restructure the algorithm only after the pipeline plateau is confirmed"]
+    },
+    "decision-5": {
+      "title": "If memory-heavy, which memory mechanism dominates?",
+      "checks": ["l1tex__data_pipe_lsu_wavefronts", "sectors per request and bytes per sector", "local-memory traffic", "L2 transaction ratio", "atomic sectors", "bank conflicts", "cached sysmem/peer aperture traffic"],
+      "next_actions": ["fix coalescing and layout first", "widen or align stores", "reduce spills and register pressure", "reduce atomic contention via warp aggregation or hierarchical reduction", "remap shared-memory indexing"]
+    },
+    "decision-6": {
+      "title": "Which code lines are the top contributors?",
+      "checks": ["top 3-5 source lines by stall samples, excess transactions, or instructions executed", "one stall reason > ~50% of a line", "actual sectors/wavefronts > ~2x ideal", "absolute sample counts across iterations"],
+      "next_actions": ["change one mechanism at a time", "re-profile and return to Decision 2", "split a kernel that mixes different behaviors"]
+    },
+    "decision-7": {
+      "title": "Are you close to hardware limits for this algorithm?",
+      "checks": ["expected limiter is within ~80% of peak", "the dominant tier matches the identified limiter", "SM/SMSP max/avg cycles ratio > ~1.2"],
+      "next_actions": ["stop micro-optimizing this implementation path", "evaluate algorithmic changes, decomposition, or tuned library substitution", "re-evaluate on each new GPU generation"]
+    }
+  },
+  "guardrails": [
+    "Kernel duration is ground truth; SOL percentages may fall when total work is reduced.",
+    "Keep capture settings identical when comparing runs.",
+    "Single metrics do not establish a cause; use duration plus the dominant limiter plus source-level localization.",
+    "Re-profile immediately after one targeted change and keep or revert by measured impact.",
+    "Do not sum overlapping queues/kernels into latency; ncu replay time is diagnostic."
+  ]
+}

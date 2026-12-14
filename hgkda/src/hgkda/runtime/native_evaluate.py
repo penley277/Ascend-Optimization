@@ -1,7 +1,8 @@
-"""NVIDIA native formal evaluation: pinned harness verify + full-call timing.
+"""Native formal evaluation for NVIDIA GPU and Hygon DCU.
 
-Scores are relative to the delivered CUDA/PyTorch reference only. They never
-enter CANN/Ascend records and are not comparable to CANN scores.
+Runs pinned harness verify plus full-call timing. Scores are relative to the
+delivered PyTorch reference on that backend only; they never enter CANN/Ascend
+records and are not comparable across backends.
 """
 from __future__ import annotations
 
@@ -11,8 +12,8 @@ import json
 from pathlib import Path
 
 from hgkda.feedback import performance_feedback
-from hgkda.gate import admit
-from hgkda.runtime import nvidia_native as native_runtime
+from hgkda.gate import admit, inspect_portability
+from hgkda.runtime import native_harness as native_runtime
 
 read = native_runtime.read
 sha = native_runtime.sha
@@ -21,7 +22,11 @@ read_jsonl = native_runtime.read_jsonl
 
 
 def _verify(config, source, digest, formal):
-    """Reuse a source-bound preflight verify, otherwise run one inside formal/."""
+    """Reuse a source-bound preflight verify, otherwise run one inside formal/.
+
+    A remote transport also re-pushes the frozen tree and pinned harness before
+    the action, so a formal run never reuses a stale remote copy.
+    """
     attempt = Path(config["run_directory"]) / "attempts" / digest / "verify.json"
     if attempt.is_file():
         value = read(attempt)
@@ -43,7 +48,12 @@ def main():
     run = Path(config["run_directory"]).resolve()
     source = args.source.resolve()
     digest = sha(source)
-    admit(source.read_text(encoding="utf8"), read(args.review))
+    text = source.read_text(encoding="utf8")
+    admit(text, read(args.review))
+    portability = inspect_portability(text, native_runtime.backend(config))
+    if portability["required"]:
+        raise SystemExit("candidate still uses Ascend-only launch/runtime paths: "
+                         + json.dumps(portability["findings"], ensure_ascii=False))
     formal = run / ("formal-" + digest[:12])
     formal.mkdir(parents=True, exist_ok=False)
     candidate = formal / "candidate.py"
@@ -54,6 +64,9 @@ def main():
     request["implementation"]["sources"][0]["content"] = source.read_text(encoding="utf8")
     save(formal / "request.json", request)
     with native_runtime.device_lock(config):
+        if native_runtime.remote_transport(config):
+            setup, _ = native_runtime.setup_remote(config, formal / "transport-setup.log")
+            assert setup == 0, "remote transport setup failed; see " + str(formal / "transport-setup.log")
         verify_status, verify, verify_log = _verify(config, candidate, digest, formal)
         code, result, command, log = native_runtime.evaluate_source(config, formal / "request.json",
                                                                     formal / "evaluation")
@@ -66,12 +79,12 @@ def main():
     feedback.update(
         source_sha256=digest,
         operator=config["operator"],
-        backend="nvidia",
+        backend=native_runtime.backend(config),
         reference_kind=config.get("reference_kind"),
         reference=str(block["reference"]),
         harness=dict(version=block.get("harness_version"), sha256=block.get("harness_sha256"),
                      path=block.get("harness")),
-        device=result.get("device"),
+        device=native_runtime.device_identity(config, result.get("device")),
     )
     save(formal / "performance-feedback.json", dict(schema_version="hgkda.result/v1",
                                                     status="completed", result=feedback))
@@ -87,7 +100,7 @@ def main():
     )}
     audit = dict(
         evidence_verified=True,
-        backend="nvidia",
+        backend=native_runtime.backend(config),
         reference_kind=config.get("reference_kind"),
         rows=[dict(
             operator=config["operator"],
@@ -99,7 +112,7 @@ def main():
             accepted=feedback["accepted"],
             checks=checks,
             harness=dict(version=block.get("harness_version"), sha256=block.get("harness_sha256")),
-            device=result.get("device"),
+            device=native_runtime.device_identity(config, result.get("device")),
         )],
         log=log,
         command=command,

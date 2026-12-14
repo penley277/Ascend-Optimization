@@ -7,6 +7,8 @@
   "types": [
     "scatter"
   ],
+  "backends": ["ascend"],
+  "triage": ["decision-5", "decision-6"],
   "status": "historically_observed",
   "signal": "Conflict-free writes remain slow, with per-element loops appearing after TTIR lowering",
   "mechanism": "A specific FP16 compilation lowered vector atomic writes into per-lane stores",

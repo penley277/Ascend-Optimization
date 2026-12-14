@@ -1,12 +1,14 @@
-"""NVIDIA native preflight: pinned harness verify for the current candidate."""
+"""Native preflight for NVIDIA GPU and Hygon DCU: pinned harness verify of the current candidate."""
 from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
-from hgkda.runtime import nvidia_native as native_runtime
+from hgkda.gate import inspect_portability
+from hgkda.runtime import native_harness as native_runtime
 
 read = native_runtime.read
 sha = native_runtime.sha
@@ -32,7 +34,29 @@ def main():
         attempt.mkdir(parents=True, exist_ok=False)
         frozen = attempt / "candidate.py"
         frozen.write_bytes(source.read_bytes())
+        portability = inspect_portability(frozen.read_text(encoding="utf8"),
+                                          native_runtime.backend(config))
+        if portability["required"]:
+            result = dict(
+                status="portability_required",
+                backend=native_runtime.backend(config),
+                reference_kind=config.get("reference_kind"),
+                source_sha256=digest,
+                frozen_source=str(frozen),
+                portability=portability,
+                formal_evaluation="Rewrite Ascend-only launch/stream/tuning paths for the target backend, then review and preflight again",
+            )
+            save(previous, result)
+            save(workspace / "latest-preflight.json", result)
+            print(json.dumps(result, ensure_ascii=False))
+            raise SystemExit(1)
+        setup_log = run / ("transport-setup-" + digest[:12] + ".log")
         with native_runtime.device_lock(config):
+            setup = (native_runtime.setup_remote(config, setup_log)
+                     if native_runtime.remote_transport(config) else None)
+            if setup is not None and setup[0] != 0:
+                shutil.rmtree(attempt, ignore_errors=True)
+                raise SystemExit("remote transport setup failed; see " + str(setup_log))
             code, verify, command, log_path = native_runtime.verify_source(config, frozen, attempt / "verify.json")
         total = verify.get("total")
         passed = verify.get("passed")
@@ -41,11 +65,11 @@ def main():
         block = native_runtime.native(config)
         result = dict(
             status="passed" if qualified else "failed",
-            backend="nvidia",
+            backend=native_runtime.backend(config),
             reference_kind=config.get("reference_kind"),
             source_sha256=digest,
             frozen_source=str(frozen),
-            device=verify.get("device"),
+            device=native_runtime.device_identity(config, verify.get("device")),
             harness=dict(version=block.get("harness_version"), sha256=block.get("harness_sha256"),
                          path=block.get("harness")),
             supplementary=dict(passed=passed, total=total) if isinstance(total, int) else None,

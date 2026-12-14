@@ -7,6 +7,7 @@
   "types": [
     "pointwise"
   ],
+  "backends": ["ascend", "nvidia", "dcu"],
   "status": "historically_observed",
   "signal": "Ordinary values are correct but zero signs differ",
   "mechanism": "Historical Triton negation lowered to 0-x and could lose required negative-zero semantics",

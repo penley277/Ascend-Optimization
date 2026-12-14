@@ -26,6 +26,11 @@ Rules:
 - Evidence remains in run/development directories; knowledge records store paths and SHA-256 only.
 - Backend prose stays in `hgkda/skills/hgkda/references/backends/`; `backend.json` is the
   machine contract. Do not duplicate capability facts in prose.
+- A normative rule that applies to specific backends declares `Backends: nvidia, dcu`
+  (or `Backends: dcu`) on its own line; the generated index exposes it through
+  `applies_to.backends` and `kda_wiki_search(backend=...)`.
+- Backend-specific mechanism records set `"backends": ["dcu"]` and start as `draft`
+  until a source-bound capture and formal evaluation exist.
 - `mechanisms/legacy/mechanisms.json` preserves the pre-migration bytes; see
   `migration-manifest.json`.
 - Statuses: `draft`, `validated`, `historically_observed`, `observed_failure`, `deprecated`.

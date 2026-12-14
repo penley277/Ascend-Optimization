@@ -6,6 +6,7 @@ backend. The operational prose remains in the agent-facing skill references:
 - `hgkda/skills/hgkda/references/backends/README.md`
 - `hgkda/skills/hgkda/references/backends/ascend.md`
 - `hgkda/skills/hgkda/references/backends/nvidia.md`
+- `hgkda/skills/hgkda/references/backends/dcu.md`
 - `hgkda/skills/hgkda/references/backends/template.md`
 
 The split is intentional: `backend.json` is stable metadata used by retrieval and

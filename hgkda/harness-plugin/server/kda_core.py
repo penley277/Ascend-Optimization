@@ -14,8 +14,10 @@ import hashlib
 import json
 import math
 import os
+import posixpath
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import subprocess
@@ -27,30 +29,95 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SCHEMA_VERSION = "kda.plugin/v1"
-PLUGIN_VERSION = "0.7.4"
+PLUGIN_VERSION = "0.8.3"
 REQUIRED_ENVIRONMENT = ("container", "device", "device_python", "sdk", "lock", "kgs_server")
-NVIDIA_ENVIRONMENT = ("device", "device_python", "native_harness", "reference_kind")
-NVIDIA_REFERENCE_KINDS = {"native_pytorch", "pytorch"}
+NATIVE_ENVIRONMENT = ("device", "device_python", "native_harness", "reference_kind")
+NVIDIA_ENVIRONMENT = NATIVE_ENVIRONMENT
+DCU_ENVIRONMENT = NATIVE_ENVIRONMENT
+NATIVE_BACKENDS = {"nvidia", "dcu"}
+NATIVE_REFERENCE_KINDS = {"nvidia": {"native_pytorch", "pytorch"},
+                          "dcu": {"dcu_native_pytorch"}}
+TRANSPORT_REQUIRED = ("ssh_host", "container", "remote_root", "device_python")
+TRANSPORT_FIELDS = {
+    "driver", "driver_sha256", "driver_python", "ssh_host", "ssh_port", "ssh_key",
+    "strict_host_key", "connect_timeout", "container", "container_runtime",
+    "remote_root", "device_python", "remote_environment", "environment", "harness_sha256",
+}
+
+
+def validate_transport(document: dict) -> dict | None:
+    """Validate the explicit SSH/container block that moves native device actions."""
+    block = document.get("transport")
+    if block is None:
+        return None
+    if not isinstance(block, dict):
+        raise KdaError("transport 必须是对象")
+    unknown = sorted(set(block) - TRANSPORT_FIELDS)
+    if unknown:
+        raise KdaError("transport 含未知字段：" + ", ".join(unknown))
+    missing = [key for key in TRANSPORT_REQUIRED if not block.get(key)]
+    if missing:
+        raise KdaError("transport 缺少字段：" + ", ".join(missing))
+    for key in ("ssh_host", "container", "remote_root", "device_python"):
+        value = str(block[key])
+        if not value or "\n" in value or "\r" in value:
+            raise KdaError(f"transport.{key} 必须是非空单行字符串")
+    if block["ssh_host"].startswith("-") or any(ch.isspace() for ch in str(block["ssh_host"])):
+        raise KdaError("transport.ssh_host 不能以连字符开头或包含空白")
+    if any(ch.isspace() for ch in str(block["container"])):
+        raise KdaError("transport.container 不能包含空白")
+    if not posixpath.isabs(str(block["remote_root"])):
+        raise KdaError("transport.remote_root 必须是远程绝对路径")
+    if block.get("container_runtime") not in {None, "docker", "podman"}:
+        raise KdaError("transport.container_runtime 必须是 docker 或 podman")
+    port = block.get("ssh_port")
+    if port is not None and (isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535):
+        raise KdaError("transport.ssh_port 必须是 1..65535 的整数")
+    connect = block.get("connect_timeout")
+    if connect is not None and (isinstance(connect, bool) or not isinstance(connect, int) or connect <= 0):
+        raise KdaError("transport.connect_timeout 必须是正整数")
+    strict = block.get("strict_host_key")
+    if strict is not None and not isinstance(strict, bool):
+        raise KdaError("transport.strict_host_key 必须是布尔值")
+    for key in ("remote_environment", "environment"):
+        value = block.get(key)
+        if value is not None and (not isinstance(value, dict)
+                                  or any(not isinstance(name, str) or not name or not isinstance(item, str)
+                                         for name, item in value.items())):
+            raise KdaError(f"transport.{key} 必须是字符串到字符串的对象")
+    for key in ("harness_sha256", "driver_sha256"):
+        value = block.get(key)
+        if value is not None and (not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)):
+            raise KdaError(f"transport.{key} 必须是 64 位小写 SHA-256")
+    if block.get("driver"):
+        driver = Path(str(block["driver"])).expanduser()
+        if not driver.is_file():
+            raise KdaError(f"transport.driver 不存在：{driver}")
+    return block
 
 
 def required_environment(document: dict) -> tuple[str, ...]:
     backend = str(document.get("backend") or "ascend").lower()
-    return NVIDIA_ENVIRONMENT if backend == "nvidia" else REQUIRED_ENVIRONMENT
+    return NATIVE_ENVIRONMENT if backend in NATIVE_BACKENDS else REQUIRED_ENVIRONMENT
 
 
 def validate_environment(document: dict) -> str:
     backend = str(document.get("backend") or "ascend").lower()
-    if backend not in {"ascend", "nvidia"}:
-        raise KdaError("环境 backend 必须是 ascend 或 nvidia")
+    if backend not in {"ascend", *NATIVE_BACKENDS}:
+        raise KdaError("环境 backend 必须是 ascend、nvidia 或 dcu")
+    if backend == "ascend" and document.get("transport"):
+        raise KdaError("transport 目前只支持 nvidia/dcu 原生评测；Ascend 仍使用本地可达的 container 与 KGS")
     missing = [key for key in required_environment(document) if key not in document]
     if missing:
         raise KdaError(f"{backend} 环境缺少字段：" + ", ".join(missing))
-    if backend == "nvidia":
-        if str(document.get("reference_kind")) not in NVIDIA_REFERENCE_KINDS:
-            raise KdaError("NVIDIA 正式评测只接受 native_pytorch 参考")
+    if backend in NATIVE_BACKENDS:
+        kinds = NATIVE_REFERENCE_KINDS[backend]
+        if str(document.get("reference_kind")) not in kinds:
+            raise KdaError(f"{backend} 正式评测只接受 " + "/".join(sorted(kinds)) + " 参考")
         harness = Path(str(document["native_harness"])).expanduser()
         if not harness.is_file():
             raise KdaError(f"native_harness 不存在：{harness}")
+        validate_transport(document)
     return backend
 CORE_ACTIONS = {"context", "pair", "simulate", "preflight", "evaluate", "generate"}
 LONG_ACTIONS = {"generate", "evaluate", "upstream-test", "simulate", "capture-compiled"}
@@ -1354,8 +1421,12 @@ def prepare_run(
         "starter_sha256": sha256_file(source),
         "backend": backend,
         "reference_kind": config.get("reference_kind") or document.get("reference_kind"),
-        "harness": (config.get("native") or {}) if backend == "nvidia" else None,
+        "harness": (config.get("native") or {}) if backend in NATIVE_BACKENDS else None,
+        "transport": ({key: (document.get("transport") or {}).get(key)
+                       for key in ("ssh_host", "container", "container_runtime", "remote_root", "ssh_port")}
+                      if (document.get("transport")) else None),
         "reference_scope": ("native_pytorch_full_call" if backend == "nvidia"
+                            else "dcu_native_pytorch_full_call" if backend == "dcu"
                             else config.get("job", {}).get("reference_kind")),
     }
     register_run(entry)
@@ -1498,13 +1569,14 @@ def run_action(
     if not distribution:
         raise KdaError("未定位分发根；设置 HGKDA_DISTRIBUTION")
     backend = str(config.get("backend") or "ascend").lower()
-    if backend == "nvidia" and action in {"pair", "simulate"}:
+    if backend in NATIVE_BACKENDS and action in {"pair", "simulate"}:
+        profiler = "ncu/nsys" if backend == "nvidia" else "rocprof/rocprof-sys"
         return {
             "status": "blocked",
             "action": action,
-            "backend": "nvidia",
-            "reason": ("NVIDIA native path 只提供 context / preflight / evaluate；"
-                       "pair 与 simulate 是 Ascend 采集动作。ncu/nsys 报告可作为诊断证据，"
+            "backend": backend,
+            "reason": (f"{backend.upper()} native path 只提供 context / preflight / evaluate；"
+                       "pair 与 simulate 是 Ascend 采集动作。" + profiler + " 报告可作为诊断证据，"
                        "但不属于绑定源码的正式评测。"),
             "run": entry,
         }
@@ -1776,6 +1848,23 @@ def record_review(
         "static_inspection": None,
     }
     if strict:
+        # Backend portability comes first: an Ascend launch path must be rewritten
+        # before bridge declarations or admission make it look ready to measure.
+        backend = str(config.get("backend") or "ascend").lower()
+        precheck = execute([hgkda_python(), "-X", "utf8", "-m", "hgkda", "gate",
+                            "--source", str(source), "--backend", backend],
+                           distribution=distribution, cwd=run, timeout=60)
+        envelope = precheck.get("parsed") if isinstance(precheck.get("parsed"), dict) else None
+        portability = ((envelope or {}).get("result") or {}).get("portability") or {}
+        if portability.get("required"):
+            detail = "; ".join(
+                f"line {item.get('line')}: {item.get('kind')} {item.get('text')}"
+                for item in portability.get("findings") or []
+                if item.get("severity") == "blocking")
+            raise KdaError(
+                "候选仍使用 Ascend 专用启动/流路径，不能直接在目标后端评测。" +
+                (detail + "。" if detail else "") +
+                "先改写成目标后端的 current-stream、Triton launcher 与 tile/grid，再登记审查。")
         # Admission must see the bridge declarations in the review itself.
         # Write a temporary payload outside source-reviews, run gate --review,
         # and persist only after every static risk is explicitly covered.
@@ -1783,7 +1872,8 @@ def record_review(
         write_json(pending, document, mode=0o600)
         try:
             gate_argv = [hgkda_python(), "-X", "utf8", "-m", "hgkda", "gate",
-                         "--source", str(source), "--review", str(pending)]
+                         "--source", str(source), "--review", str(pending),
+                         "--backend", backend]
             gate = execute(gate_argv, distribution=distribution, cwd=run, timeout=60)
         finally:
             pending.unlink(missing_ok=True)
@@ -1793,6 +1883,16 @@ def record_review(
             raise KdaError("静态筛查/桥接审查失败：" + shell_tail(gate.get("stderr") or gate.get("stdout") or "无输出"))
         if inspection.get("admission") != "review_bound":
             raise KdaError("静态筛查未通过：" + json.dumps(inspection, ensure_ascii=False))
+        portability = inspection.get("portability") or {}
+        if portability.get("required"):
+            detail = "; ".join(
+                f"line {item.get('line')}: {item.get('kind')} {item.get('text')}"
+                for item in portability.get("findings") or []
+                if item.get("severity") == "blocking")
+            raise KdaError(
+                "候选仍使用 Ascend 专用启动/流路径，不能直接在目标后端评测。" +
+                (detail + "。" if detail else "") +
+                "先改写成目标后端的 current-stream、Triton launcher 与 tile/grid，再登记审查。")
         document["static_inspection"] = inspection
     else:
         # 通用任务可能使用非 Triton 语言或多文件依赖；静态筛查由任务自己的评测器负责。
@@ -2764,8 +2864,62 @@ def _formal_evidence(directory: Path, feedback: dict | None, audit: dict | None)
     }
 
 
+def _device_label(value) -> str | None:
+    """Stable human label for a device fact without inventing a model."""
+    if isinstance(value, dict):
+        parts = []
+        for key in ("label", "name", "model", "device_name", "gpu"):
+            item = value.get(key)
+            if isinstance(item, str) and item.strip():
+                parts.append(item.strip())
+                break
+        for key in ("arch", "compute_cap", "gfx", "target"):
+            item = value.get(key)
+            if isinstance(item, str) and item.strip():
+                parts.append(item.strip())
+                break
+        if parts:
+            return " · ".join(dict.fromkeys(parts))[:120]
+        if value:
+            return json.dumps(value, ensure_ascii=False, sort_keys=True)[:120]
+        return None
+    if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+        text = str(value).strip()
+        return text[:120] if text else None
+    return None
+
+
+def _bare_device(value) -> bool:
+    return (isinstance(value, str)
+            and re.fullmatch(r"\s*(?:cuda|hip|npu)?:?\d+(?:,\d+)*\s*", value) is not None)
+
+
+def _device_identity(backend: str | None, value) -> dict:
+    label = _device_label(value)
+    backend = str(backend or "unknown").lower()
+    if not label or re.fullmatch(r"\d+(?:,\d+)*", label):
+        label = ("未记录设备" + (f" (device {label})" if label else "")
+                 if backend == "unknown" else f"{backend} device {label or '?'}")
+    return {
+        "device": value,
+        "device_label": label,
+        "device_key": backend + "|" + (label or "unknown"),
+    }
+
+
+def _series_identity(backend: str | None, reference_kind: str | None, value) -> dict:
+    identity = _device_identity(backend, value)
+    identity["series_key"] = (str(backend or "unknown").lower() + "|"
+                              + str(reference_kind or "unknown") + "|"
+                              + (identity["device_key"].split("|", 1)[1] or "unknown"))
+    return identity
+
+
 def _load_formals(run: Path) -> list[dict]:
     rows = []
+    config = read_json(run / "config.json", default={}) or {}
+    fallback_device = (config.get("device_identity") or config.get("device_label")
+                       or config.get("device"))
     for directory in sorted(run.glob("formal-*")):
         feedback = read_json(directory / "performance-feedback.json", default=None)
         audit = read_json(directory / "audit-final.json", default=None)
@@ -2773,6 +2927,12 @@ def _load_formals(run: Path) -> list[dict]:
             continue
         result = (feedback or {}).get("result") or {}
         audit_row = ((audit or {}).get("rows") or [{}])[0]
+        device_value = result.get("device") or audit_row.get("device")
+        configured_device = (config.get("device_identity") or config.get("device_label"))
+        if configured_device and (not device_value or _bare_device(device_value)
+                                  or (isinstance(device_value, dict)
+                                      and not (device_value.get("name") or device_value.get("model")))):
+            device_value = configured_device
         evidence = _formal_evidence(directory,
                                     feedback if isinstance(feedback, dict) else None,
                                     audit if isinstance(audit, dict) else None)
@@ -2790,6 +2950,7 @@ def _load_formals(run: Path) -> list[dict]:
             "formal_cases": audit_row.get("formal_cases"),
             "backend": result.get("backend") or audit_row.get("backend"),
             "reference_kind": result.get("reference_kind") or audit_row.get("reference_kind"),
+            "device": device_value or fallback_device,
             "harness": result.get("harness") or audit_row.get("harness"),
             "checks": audit_row.get("checks") or {},
             "cases": result.get("selected_cases") or (result.get("ranked_cases") or [])[:6],
@@ -3179,6 +3340,8 @@ def state_summary(run_reference: str | None = None, *, distribution: Path | None
             "formal_cases": config.get("formal_cases"),
             "backend": config.get("backend", "ascend"),
             "reference_kind": config.get("reference_kind") or config.get("job", {}).get("reference_kind"),
+            "device": (current_formal or best or {}).get("device") or config.get("device"),
+            "device_label": _device_label((current_formal or best or {}).get("device") or config.get("device")),
             "harness": config.get("native") if str(config.get("backend") or "ascend").lower() == "nvidia" else None,
         },
         "status": status,
@@ -3275,6 +3438,10 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
             formal = record.get("formal")
             if formal and formal.get("score") is not None:
                 used_formals.add(formal.get("directory"))
+                backend = formal.get("backend") or state.get("run", {}).get("backend")
+                reference_kind = formal.get("reference_kind") or state.get("run", {}).get("reference_kind")
+                identity = _series_identity(backend, reference_kind,
+                                            formal.get("device") or state.get("run", {}).get("device"))
                 points.append({
                     "kind": "formal",
                     "run_id": entry.get("id"),
@@ -3288,12 +3455,13 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
                     "decision": formal.get("decision"),
                     "source_sha256": formal.get("source_sha256"),
                     "evidence_verified": formal.get("evidence_verified"),
-                    "backend": formal.get("backend"),
-                    "reference_kind": formal.get("reference_kind") or state.get("run", {}).get("reference_kind"),
+                    "backend": backend,
+                    "reference_kind": reference_kind,
                     "harness": formal.get("harness"),
                     "method": record.get("method"),
                     "hypothesis": record.get("hypothesis"),
                     "evidence_categories": record.get("evidence_categories"),
+                    **identity,
                 })
             else:
                 reason = record.get("error_type") or record.get("status")
@@ -3313,6 +3481,10 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
         for formal in state.get("formals") or []:
             if formal.get("directory") in used_formals or formal.get("score") is None:
                 continue
+            backend = formal.get("backend") or state.get("run", {}).get("backend")
+            reference_kind = formal.get("reference_kind") or state.get("run", {}).get("reference_kind")
+            identity = _series_identity(backend, reference_kind,
+                                        formal.get("device") or state.get("run", {}).get("device"))
             points.append({
                 "kind": "formal",
                 "run_id": entry.get("id"),
@@ -3326,12 +3498,13 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
                 "decision": formal.get("decision"),
                 "source_sha256": formal.get("source_sha256"),
                 "evidence_verified": formal.get("evidence_verified"),
-                "backend": formal.get("backend"),
-                "reference_kind": formal.get("reference_kind") or state.get("run", {}).get("reference_kind"),
+                "backend": backend,
+                "reference_kind": reference_kind,
                 "harness": formal.get("harness"),
                 "method": None,
                 "hypothesis": None,
                 "evidence_categories": [],
+                **identity,
             })
         # 同一源码的重复正式评测只保留最后一次，避免历史图重复计分。
         dedup: dict[tuple, dict] = {}
@@ -3339,23 +3512,49 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
             if point.get("run_id") == entry.get("id"):
                 dedup[(point.get("run_id"), point.get("source_sha256"))] = point
         points = [point for point in points if point.get("run_id") != entry.get("id")] + list(dedup.values())
-    points.sort(key=lambda item: (item.get("timestamp") or "", item.get("run_id") or "", item.get("round") or ""))
+    points.sort(key=lambda item: (item.get("series_key") or "", item.get("timestamp") or "",
+                                  item.get("run_id") or "", item.get("round") or ""))
     running: dict[str, float | None] = {}
-    best_index_by_kind: dict[str, int] = {}
+    best_index_by_series: dict[str, int] = {}
     for index, point in enumerate(points):
-        kind = point.get("reference_kind") or "unknown"
-        best = running.get(kind)
+        series = point.get("series_key") or "unknown"
+        best = running.get(series)
         if (point.get("full_passed") and point.get("score") is not None
                 and point.get("evidence_verified") is not False):
             if best is None or point["score"] >= best:
                 best = point["score"]
-                best_index_by_kind[kind] = index
-        running[kind] = best
+                best_index_by_series[series] = index
+        running[series] = best
         point["best_so_far"] = best
     for index, point in enumerate(points):
-        kind = point.get("reference_kind") or "unknown"
-        point["retained"] = index == best_index_by_kind.get(kind)
+        series = point.get("series_key") or "unknown"
+        point["retained"] = index == best_index_by_series.get(series)
+    series_rows: dict[str, dict] = {}
+    for point in points:
+        key = point.get("series_key") or "unknown"
+        row = series_rows.setdefault(key, {
+            "key": key,
+            "backend": point.get("backend"),
+            "reference_kind": point.get("reference_kind"),
+            "device": point.get("device"),
+            "device_key": point.get("device_key"),
+            "device_label": point.get("device_label"),
+            "points": 0,
+            "best": None,
+            "best_point": None,
+            "first_at": point.get("timestamp"),
+            "last_at": point.get("timestamp"),
+        })
+        row["points"] += 1
+        row["last_at"] = max(row["last_at"] or "", point.get("timestamp") or "")
+        if (point.get("full_passed") and point.get("score") is not None
+                and point.get("evidence_verified") is not False):
+            if row["best"] is None or point["score"] >= row["best"]:
+                row["best"] = point["score"]
+                row["best_point"] = point
+    series = sorted(series_rows.values(), key=lambda item: (item.get("first_at") or "", item["key"]))
     attempts.sort(key=lambda item: item.get("timestamp") or "")
+    last_series = points[-1].get("series_key") if points else None
     return {
         "schema": "kda.history/v1",
         "operator": operator,
@@ -3365,10 +3564,12 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
         "total_points": len(points),
         "attempts": attempts[-limit:] if limit else attempts,
         "best": max((point for point in points
-                     if point.get("reference_kind") == (points[-1].get("reference_kind") if points else None)
+                     if point.get("series_key") == last_series
                      and point.get("evidence_verified") is not False),
                     key=lambda item: item.get("score") or float("-inf"), default=None),
-        "best_by_reference": {kind: score for kind, score in running.items() if score is not None},
+        "best_by_series": {key: score for key, score in running.items() if score is not None},
+        "series": series,
+        "devices": sorted({point.get("device_label") for point in points if point.get("device_label")}),
         "reference_kinds": sorted({point.get("reference_kind") for point in points if point.get("reference_kind")}),
         "runs": [
             {
@@ -3378,7 +3579,7 @@ def operator_history(operator: str, *, limit: int = 0, distribution: Path | None
             }
             for entry in runs
         ],
-        "note": "分数来自各运行目录内绑定源码的正式评测 geo_mean；只在同一 reference_kind 内可比。NVIDIA native_pytorch 分数不得与 CANN/Ascend 记录混比；交付起点取自 operators/index.json 的 CANN 基线。",
+        "note": "分数来自各运行目录内绑定源码的正式评测 geo_mean；只在同一 backend、device 和 reference_kind 的 series 内可比。不同 GPU/设备或参考类别分段显示，不互相连比；交付起点取自 operators/index.json 的 CANN 基线。",
     }
 
 
@@ -3410,8 +3611,8 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
         try:
             history = operator_history(name, distribution=distribution)
         except KdaError:
-            history = {"points": [], "attempts": [], "best": None, "best_by_reference": {},
-                       "reference_kinds": []}
+            history = {"points": [], "attempts": [], "best": None, "best_by_series": {},
+                       "series": [], "devices": [], "reference_kinds": []}
         points = history.get("points") or []
         attempts_rows = history.get("attempts") or []
         formal = len(points)
@@ -3421,6 +3622,12 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
         stamps += [attempt.get("timestamp") for attempt in attempts_rows if attempt.get("timestamp")]
         last_at = max(stamps) if stamps else None
         best_point = history.get("best")
+        if best_point is None:
+            series_with_best = [item for item in history.get("series") or []
+                                if item.get("best_point")]
+            if series_with_best:
+                best_point = max(series_with_best,
+                                 key=lambda item: item.get("last_at") or "").get("best_point")
         operator_runs = [entry for entry in runs if entry.get("operator") == name]
         latest_entry = max(operator_runs, key=lambda item: item.get("created_at") or "", default=None)
         latest_status = _run_status_for_entry(latest_entry, jobs) if latest_entry else None
@@ -3439,6 +3646,10 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
                 "evidence_verified": point.get("evidence_verified"),
                 "backend": point.get("backend"),
                 "reference_kind": point.get("reference_kind"),
+                "device": point.get("device"),
+                "device_label": point.get("device_label"),
+                "device_key": point.get("device_key"),
+                "series_key": point.get("series_key"),
                 "method": point.get("method"),
             })
         if row.get("accepted"):
@@ -3462,7 +3673,13 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
             "best_run_id": best_point.get("run_id") if best_point else None,
             "best_round": best_point.get("round") if best_point else None,
             "best_reference_kind": best_point.get("reference_kind") if best_point else None,
-            "best_by_reference": history.get("best_by_reference") or {},
+            "best_device": best_point.get("device_label") if best_point else None,
+            "best_device_key": best_point.get("device_key") if best_point else None,
+            "best_series_key": best_point.get("series_key") if best_point else None,
+            "best_by_series": history.get("best_by_series") or {},
+            "series": history.get("series") or [],
+            "devices": history.get("devices") or [],
+            "device_count": len(history.get("devices") or []),
             "reference_kinds": history.get("reference_kinds") or [],
             "last_at": last_at,
         })
@@ -3478,8 +3695,96 @@ def overview(distribution: Path | None = None, *, recent_limit: int = 20) -> dic
         "totals": totals,
         "operators": operators,
         "recent": recent[:recent_limit],
-        "note": "每行只汇总绑定源码的正式评测；best 只取最近 reference_kind 内的最佳，交付起点来自 operators/index.json 的 CANN 基线，不连入曲线。",
+        "note": "每行只汇总绑定源码的正式评测；best 只取最近 series（backend/device/reference_kind）内的最佳，不同 GPU/设备或参考类别不互相比较；交付起点来自 operators/index.json 的 CANN 基线，不连入曲线。",
     }
+
+
+def device_overview(distribution: Path | None = None) -> dict:
+    """Group operators and runs by backend/device for the device view."""
+    data = overview(distribution)
+    runs = list_runs().get("runs") or []
+    groups: dict[str, dict] = {}
+
+    def group(key: str, backend=None, label=None, device=None):
+        return groups.setdefault(key, {
+            "key": key,
+            "backend": backend,
+            "device_label": label,
+            "device": device,
+            "reference_kinds": set(),
+            "operators": [],
+            "runs": [],
+            "last_at": None,
+        })
+
+    for row in data.get("operators") or []:
+        for series in row.get("series") or []:
+            key = series.get("device_key") or "unknown"
+            item = group(key, series.get("backend"), series.get("device_label"), series.get("device"))
+            item["reference_kinds"].add(series.get("reference_kind"))
+            item["operators"].append({
+                "operator": row.get("operator"),
+                "best_score": series.get("best"),
+                "reference_kind": series.get("reference_kind"),
+                "series_key": series.get("key"),
+                "formal_points": series.get("points", 0),
+                "runs": 0,
+            })
+            item["last_at"] = max(item["last_at"] or "", series.get("last_at") or "")
+    for run in runs:
+        key = run.get("device_key") or "unknown"
+        item = group(key, run.get("backend"), run.get("device_label"), run.get("device"))
+        item["runs"].append({
+            "id": run.get("id"),
+            "operator": run.get("operator"),
+            "status": run.get("status"),
+            "created_at": run.get("created_at"),
+            "policy": run.get("policy"),
+        })
+        item["last_at"] = max(item["last_at"] or "", run.get("created_at") or "")
+        for operator in item["operators"]:
+            if operator.get("operator") == run.get("operator"):
+                operator["runs"] += 1
+    devices = []
+    for item in groups.values():
+        item["reference_kinds"] = sorted(value for value in item["reference_kinds"] if value)
+        item["operator_count"] = len({row.get("operator") for row in item["operators"]})
+        item["formal_points"] = sum(row.get("formal_points") or 0 for row in item["operators"])
+        item["operators"].sort(key=lambda row: (row.get("best_score") is None,
+                                                -(row.get("best_score") or 0.0),
+                                                row.get("operator") or "",
+                                                row.get("reference_kind") or ""))
+        devices.append(item)
+    devices.sort(key=lambda item: (item.get("last_at") or "", item["key"]), reverse=True)
+    return {
+        "schema": "kda.devices/v1",
+        "generated_at": utcnow(),
+        "distribution": str(distribution or resolve_distribution()) if (distribution or resolve_distribution()) else None,
+        "devices": devices,
+        "totals": {
+            "devices": len(devices),
+            "runs": len(runs),
+            "operators": len({row.get("operator") for item in devices
+                               for row in item.get("operators") or []}),
+            "formal_points": sum(item.get("formal_points") or 0 for item in devices),
+        },
+        "note": "一个设备条目只组合同一 backend 与设备标识；不同 GPU/设备不合并。算子最佳分数仍限定在同一 reference_kind 内。",
+    }
+
+
+def _run_device_identity(run: Path, config: dict) -> dict:
+    backend = config.get("backend")
+    value = config.get("device_identity") or config.get("device_label")
+    if not value:
+        for directory in sorted(run.glob("formal-*"), key=lambda path: path.stat().st_mtime, reverse=True):
+            feedback = read_json(directory / "performance-feedback.json", default=None) or {}
+            audit = read_json(directory / "audit-final.json", default=None) or {}
+            row = ((audit.get("rows") or [{}])[0] if isinstance(audit, dict) else {}) or {}
+            value = ((feedback.get("result") or {}).get("device")
+                     or row.get("device") or config.get("device"))
+            if value:
+                break
+    return _device_identity(backend, value or config.get("device"))
 
 
 def list_runs(operator: str | None = None) -> dict:
@@ -3488,7 +3793,17 @@ def list_runs(operator: str | None = None) -> dict:
         rows = [row for row in rows if row.get("operator") == operator]
     rows = sorted(rows, key=lambda row: row.get("created_at") or "", reverse=True)
     jobs = load_jobs()
-    rows = [{**entry, "status": _run_status_for_entry(entry, jobs)} for entry in rows]
+    enriched = []
+    for entry in rows:
+        run = Path(str(entry.get("run_directory") or "")).resolve()
+        config = read_json(run / "config.json", default={}) or {}
+        identity = _run_device_identity(run, config)
+        enriched.append({**entry, "status": _run_status_for_entry(entry, jobs),
+                         "backend": config.get("backend"),
+                         "device": identity["device"],
+                         "device_key": identity["device_key"],
+                         "device_label": identity["device_label"]})
+    rows = enriched
     return {
         "schema": "kda.runs/v1",
         "runs": rows,
@@ -3514,12 +3829,63 @@ def ensure_dashboard(*, start: bool = True) -> dict:
         return {"running": False, "error": f"{type(error).__name__}: {error}"}
 
 
-def nvidia_device_check(document: dict | None) -> dict:
-    if not document or str(document.get("backend") or "ascend").lower() != "nvidia":
-        return {"ok": None, "backend": "ascend", "detail": "由 runtime 设备动作执行时检查"}
-    index = str(document.get("device", "0")).split(",")[0].strip() or "0"
-    nodes = sorted(str(path) for path in Path("/dev").glob("nvidia*"))
-    present = Path("/dev/nvidia" + index).exists() or Path("/dev/nvidiactl").exists()
+def _transport_probe(argv: list[str], timeout: int = 10) -> dict:
+    try:
+        completed = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, timeout=timeout, check=False)
+    except FileNotFoundError:
+        return {"ok": False, "error": "executable not found: " + argv[0]}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "probe timed out after " + str(timeout) + "s"}
+    error = completed.stderr.decode("utf8", "replace").strip()[-600:]
+    return {"ok": completed.returncode == 0, "returncode": completed.returncode,
+            "error": error or None}
+
+
+def remote_device_check(backend: str, document: dict) -> dict:
+    transport = document.get("transport") or {}
+    connect = min(int(transport.get("connect_timeout") or 10), 10)
+    ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=" + str(connect)]
+    if transport.get("ssh_port") is not None:
+        ssh += ["-p", str(int(transport["ssh_port"]))]
+    if transport.get("ssh_key"):
+        ssh += ["-i", str(Path(str(transport["ssh_key"])).expanduser())]
+    if transport.get("strict_host_key"):
+        ssh += ["-o", "StrictHostKeyChecking=yes"]
+    ssh.append(str(transport["ssh_host"]))
+    ssh_status = _transport_probe(ssh + ["true"])
+    runtime = str(transport.get("container_runtime") or "docker")
+    container_command = shlex.join([runtime, "exec", str(transport["container"]), "true"])
+    container_status = _transport_probe(ssh + [container_command]) if ssh_status["ok"] else None
+    ok = bool(ssh_status["ok"] and container_status and container_status["ok"])
+    hint = None
+    if not ssh_status["ok"]:
+        hint = ("SSH 不可达或未配置免交互登录（BatchMode）；确认 ssh_config、密钥与网络。"
+                "密码/私钥口令不写入环境文件。")
+    elif container_status and not container_status["ok"]:
+        hint = f"SSH 可用，但容器内执行失败：{container_status.get('error') or 'exit ' + str(container_status.get('returncode'))}"
+    return {
+        "ok": ok,
+        "backend": backend,
+        "scope": "remote",
+        "ssh": dict(ssh_status, host=transport["ssh_host"]),
+        "container": dict(container_status or {"ok": None, "error": "not probed"},
+                          name=transport["container"], runtime=runtime),
+        "remote_root": transport["remote_root"],
+        "hint": hint,
+    }
+
+
+def device_check(document: dict | None) -> dict:
+    backend = str((document or {}).get("backend") or "ascend").lower()
+    if backend not in NATIVE_BACKENDS:
+        return {"ok": None, "backend": backend, "detail": "由 runtime 设备动作执行时检查"}
+    if (document or {}).get("transport"):
+        try:
+            return remote_device_check(backend, document)
+        except (KdaError, AttributeError, TypeError) as error:
+            return {"ok": False, "backend": backend, "scope": "remote", "hint": str(error)}
+    index = str((document or {}).get("device", "0")).split(",")[0].strip() or "0"
     try:
         pid1 = Path("/proc/1/comm").read_text().strip()
     except OSError:
@@ -3532,6 +3898,24 @@ def nvidia_device_check(document: dict | None) -> dict:
                 break
     except OSError:
         pass
+    if backend == "dcu":
+        kfd = Path("/dev/kfd").exists()
+        nodes = sorted(str(path) for path in Path("/dev/dri").glob("renderD*"))
+        present = kfd and bool(nodes)
+        return {
+            "ok": present,
+            "backend": "dcu",
+            "device": index,
+            "kfd": kfd,
+            "nodes": nodes,
+            "pid1": pid1,
+            "capeff": capeff,
+            "hint": None if present else
+                    "MCP 进程看不到 /dev/kfd 或 /dev/dri/renderD*；Host 可能运行在 bwrap 等沙箱中。"
+                    "设备动作需在非沙箱 Host 或 danger-full-access 下运行。",
+        }
+    nodes = sorted(str(path) for path in Path("/dev").glob("nvidia*"))
+    present = Path("/dev/nvidia" + index).exists() or Path("/dev/nvidiactl").exists()
     return {
         "ok": present,
         "backend": "nvidia",
@@ -3612,7 +3996,7 @@ def doctor(distribution: Path | None = None) -> dict:
         },
         "dashboard": dashboard_status(),
         "harness": harness_status(),
-        "device": nvidia_device_check(document),
+        "device": device_check(document),
         "environment": {
             "variable": os.environ.get("HGKDA_ENVIRONMENT"),
             "configured": str(configured_environment) if configured_environment else None,

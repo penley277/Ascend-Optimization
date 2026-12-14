@@ -1,0 +1,28 @@
+{
+  "id": "dcu-atomic-contention",
+  "title": "DCU atomic contention and wave serialization",
+  "operators": [
+    "scatter_add"
+  ],
+  "types": [
+    "scatter"
+  ],
+  "backends": [
+    "dcu"
+  ],
+  "status": "draft",
+  "signal": "A delivered Ascend scatter kernel is measured on DCU without re-deriving the write path; conflict-free and contended indices behave differently from the Ascend capture.",
+  "mechanism": "Ascend vector atomic organization does not establish DCU wave-level contention. On DCU, atomic updates serialize at memory/L2, and Triton lowering may scalarize per-lane stores when indices are not grouped.",
+  "action": "Inspect actual AMDGPU ISA and rocprof atomic/L2 counters. Test index grouping, per-output-block reductions, and conflict-free fast paths separately from dtype and tolerance changes; bind every comparison to the same source and case.",
+  "constraints": [
+    "Draft hypothesis; no source-bound DCU atomic counter capture or formal comparison exists.",
+    "Ascend conflict-free timing and vector atomic behavior do not transfer.",
+    "Atomic accumulation accuracy must be validated independently; do not relax tolerances to make a faster path pass.",
+    "Full-call timing includes preprocessing, scratch work, and conversions; profiler atomics are diagnostic."
+  ],
+  "source": "operators/scatter_add/versions/independent_strict/retained/kernel.py",
+  "source_sha256": "72c4d40d831f72028f60e079ac9aae9cf921c33f32b515c2c042c43cc795d97e",
+  "scope": "DCU atomic contention hypothesis for the delivered scatter_add kernel; no DCU capture yet",
+  "evidence": [],
+  "version": 1
+}

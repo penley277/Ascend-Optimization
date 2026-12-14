@@ -33,25 +33,28 @@ def main():
             '--max-turns',str(a.max_turns),'--generation-timeout',str(a.generation_timeout)]
     else:
         digest=sha(source)
-        review=run/'source-reviews'/(digest+'.json')
+        # Tools receive absolute paths: a relative --source would resolve against
+        # the action's own working directory, not the caller's.
+        source=source.resolve();review=run/'source-reviews'/(digest+'.json')
         assert review.exists(),'Missing read-only review record for current source'
         backend=str(c.get('backend') or 'ascend').lower()
+        native = backend in {'nvidia','dcu'}
         if a.action=='preflight':
-            module='nvidia_preflight.py' if backend=='nvidia' else 'agent_tools.py'
-            if backend=='nvidia':
+            module='native_preflight.py' if native else 'agent_tools.py'
+            if native:
                 command=[sys.executable,str(tools/module),'--config',str(a.config),'--source',str(source)]
             else:
                 command=[sys.executable,str(tools/module),'--config',str(a.config),'preflight','--source',str(source)]
         elif a.action=='evaluate':
-            module='nvidia_evaluate.py' if backend=='nvidia' else 'evaluate.py'
-            if backend=='nvidia':
+            module='native_evaluate.py' if native else 'evaluate.py'
+            if native:
                 command=[sys.executable,str(tools/module),'--config',str(a.config),
                     '--source',str(source),'--review',str(review)]
             else:
                 command=[sys.executable,str(tools/module),'--config',str(a.config),
                     '--source',str(source),'--review',str(review),'--port',str(a.port)]
         else:
-            assert backend!='nvidia','pair is not available on the native NVIDIA path; collect ncu/nsys evidence separately'
+            assert not native,'pair is not available on the '+backend+' native path; collect vendor profiler evidence separately'
             assert a.case
             command=[sys.executable,str(tools/'collect_pair.py'),'--config',str(a.config),
                 '--source',str(source),'--case',a.case,'--output',str(run/('paired-'+digest[:12]+'-'+a.case))]

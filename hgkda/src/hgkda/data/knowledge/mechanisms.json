@@ -11,6 +11,12 @@
       "types": [
         "pointwise"
       ],
+      "backends": [
+        "ascend"
+      ],
+      "triage": [
+        "decision-3"
+      ],
       "status": "observed_failure",
       "signal": "For the large FP16 input, adjacent double-block prefetch reduced Vector idle and MTE3 waits, but device-task latency rose from 39.26 to 49.64 us and the full score fell from 0.915250 to 0.750783 times CANN.",
       "mechanism": "Waiting may shift to MTE2 or Vector; input transfer granularity also fell from about 16.48 KB to 5.41 KB. Source prefetch does not prove compiled overlap, and reduced idle/wait in one component cannot replace whole-call validation.",
@@ -36,6 +42,13 @@
       ],
       "types": [
         "pointwise"
+      ],
+      "backends": [
+        "ascend"
+      ],
+      "triage": [
+        "decision-5",
+        "decision-6"
       ],
       "status": "historically_observed",
       "signal": "The fixed FlagGems starter falls back to PyTorch on non-CUDA devices and uses contiguous/copy_ for strided paths; the historical strict-Triton version passed all 36 formal cases and 66 supplementary cases per reference.",
@@ -83,6 +96,13 @@
         "pointwise",
         "fused_pointwise",
         "indexed_pointwise"
+      ],
+      "backends": [
+        "ascend"
+      ],
+      "triage": [
+        "decision-2",
+        "decision-6"
       ],
       "transferable_by_type": true,
       "status": "historically_observed",
@@ -176,6 +196,11 @@
       "types": [
         "pointwise"
       ],
+      "backends": [
+        "ascend",
+        "nvidia",
+        "dcu"
+      ],
       "status": "historically_observed",
       "signal": "Ordinary values are correct but zero signs differ",
       "mechanism": "Historical Triton negation lowered to 0-x and could lose required negative-zero semantics",
@@ -195,6 +220,13 @@
       ],
       "types": [
         "pointwise"
+      ],
+      "backends": [
+        "ascend"
+      ],
+      "triage": [
+        "decision-4",
+        "decision-6"
       ],
       "status": "historically_observed",
       "signal": "Total read/write volume matches, but Vector/movement instruction counts and candidate time are higher",
@@ -217,6 +249,13 @@
       "types": [
         "gemm"
       ],
+      "backends": [
+        "ascend"
+      ],
+      "triage": [
+        "decision-4",
+        "decision-5"
+      ],
       "status": "historically_observed",
       "signal": "GM/L1 totals are nearly unchanged while UB traffic and MTE instructions differ",
       "mechanism": "Reuse direction across adjacent output blocks changes internal organization; gains need not come from reduced HBM traffic",
@@ -236,6 +275,13 @@
       ],
       "types": [
         "scatter"
+      ],
+      "backends": [
+        "ascend"
+      ],
+      "triage": [
+        "decision-5",
+        "decision-6"
       ],
       "status": "historically_observed",
       "signal": "Conflict-free writes remain slow, with per-element loops appearing after TTIR lowering",
@@ -257,6 +303,13 @@
       ],
       "types": [
         "fused_pointwise"
+      ],
+      "backends": [
+        "ascend"
+      ],
+      "triage": [
+        "decision-5",
+        "decision-6"
       ],
       "status": "historically_observed",
       "signal": "Flat indexing produces scattered read/write loops and many output instructions",
@@ -281,6 +334,14 @@
         "scan",
         "sampling"
       ],
+      "backends": [
+        "ascend",
+        "nvidia",
+        "dcu"
+      ],
+      "triage": [
+        "decision-0"
+      ],
       "status": "historically_observed",
       "signal": "Repeated reference results disagree or traces show CPU fallback",
       "mechanism": "Reference paths, precision ordering, and runtime conditions affect comparability",
@@ -292,6 +353,90 @@
       ],
       "source": "project/Ascend-Optimization-v1/tools/profiling/hgkda/skills/hgkda/references/性能指标/参考可信性与NPU分解.md",
       "source_sha256": "100fd8a3ccf13c73bc24b7fcaba08f0feda48e5b96910110cd9820f3ee0d0d0c"
+    },
+    {
+      "id": "dcu-launch-and-wavefront",
+      "title": "DCU launch path and wavefront geometry",
+      "operators": [
+        "log10_"
+      ],
+      "types": [
+        "pointwise"
+      ],
+      "backends": [
+        "dcu"
+      ],
+      "status": "draft",
+      "signal": "A delivered Ascend pointwise kernel is copied to a DCU run; its stream bridge, launcher ABI, and 40-program/32768-element geometry execute poorly before any target measurement.",
+      "mechanism": "Ascend `torch_npu`/`torch.npu` stream lookup, Triton Ascend launcher internals, and UB-sized tiles do not map to ROCm waves, LDS, or the AMD Triton launcher. The target needs its own current-stream lookup, grid derived from wavefront/compute-unit count, and a tile bounded by LDS/registers.",
+      "action": "Record a portability decision, remove or isolate Ascend launch paths, resolve the current HIP stream through torch.cuda.current_stream() or the installed Triton driver, and derive grid/tile from DCU properties before profiling. Then test one geometry change at a time against the pinned native harness.",
+      "constraints": [
+        "Draft hypothesis derived from an Ascend delivery; there is no source-bound DCU capture or formal result yet.",
+        "Do not copy Ascend UB tiles, 40-core grids, positional launcher ABI, `msprof` branches, or torch_npu stream calls onto DCU.",
+        "A slow first run from an Ascend wrapper is a portability defect, not a DCU baseline; do not optimize around it.",
+        "Validate correctness, layouts, tails, and full-call timing after the rewrite; profiler replay is not formal latency."
+      ],
+      "source": "operators/log10_/versions/independent_strict/retained/kernel.py",
+      "source_sha256": "d5ba772425b156c2f9377b8c07ceb338c5045024f81169042d76690645c5f049",
+      "scope": "DCU portability hypothesis for the delivered log10_ kernel; no DCU capture yet",
+      "evidence": [],
+      "version": 1
+    },
+    {
+      "id": "dcu-atomic-contention",
+      "title": "DCU atomic contention and wave serialization",
+      "operators": [
+        "scatter_add"
+      ],
+      "types": [
+        "scatter"
+      ],
+      "backends": [
+        "dcu"
+      ],
+      "status": "draft",
+      "signal": "A delivered Ascend scatter kernel is measured on DCU without re-deriving the write path; conflict-free and contended indices behave differently from the Ascend capture.",
+      "mechanism": "Ascend vector atomic organization does not establish DCU wave-level contention. On DCU, atomic updates serialize at memory/L2, and Triton lowering may scalarize per-lane stores when indices are not grouped.",
+      "action": "Inspect actual AMDGPU ISA and rocprof atomic/L2 counters. Test index grouping, per-output-block reductions, and conflict-free fast paths separately from dtype and tolerance changes; bind every comparison to the same source and case.",
+      "constraints": [
+        "Draft hypothesis; no source-bound DCU atomic counter capture or formal comparison exists.",
+        "Ascend conflict-free timing and vector atomic behavior do not transfer.",
+        "Atomic accumulation accuracy must be validated independently; do not relax tolerances to make a faster path pass.",
+        "Full-call timing includes preprocessing, scratch work, and conversions; profiler atomics are diagnostic."
+      ],
+      "source": "operators/scatter_add/versions/independent_strict/retained/kernel.py",
+      "source_sha256": "72c4d40d831f72028f60e079ac9aae9cf921c33f32b515c2c042c43cc795d97e",
+      "scope": "DCU atomic contention hypothesis for the delivered scatter_add kernel; no DCU capture yet",
+      "evidence": [],
+      "version": 1
+    },
+    {
+      "id": "dcu-lds-and-matrix-layout",
+      "title": "DCU LDS footprint and matrix layout",
+      "operators": [
+        "transform_bias_rescale_qkv"
+      ],
+      "types": [
+        "fused_pointwise"
+      ],
+      "backends": [
+        "dcu"
+      ],
+      "status": "draft",
+      "signal": "A delivered Ascend fused QKV kernel is copied to DCU; its Cube/UB reuse direction and tile constants do not describe wavefront-level LDS or MFMA use.",
+      "mechanism": "Ascend Cube/UB tiling and reuse direction describe a different memory hierarchy. On DCU, MFMA/vector instructions, LDS bank behavior, wave occupancy, and L2 reuse determine whether fused bias/rescale work overlaps or serializes.",
+      "action": "Inspect AMDGPU ISA and rocprof LDS/L2/occupancy counters. Re-derive the fused block and LDS footprint from DCU limits, then test one layout or fusion mechanism per round with the fixed strict-Triton contract.",
+      "constraints": [
+        "Draft hypothesis; there is no DCU capture or formal evaluation for this delivered source.",
+        "Ascend reuse-direction gains and UB footprints do not transfer; do not copy them as DCU constants.",
+        "MFMA availability and precision paths depend on the installed DCU/ROCm/Triton stack; resolve them from the active installation.",
+        "Keep all device computation, copies, and layout handling in strict Triton; ROCm libraries are reference-only."
+      ],
+      "source": "operators/transform_bias_rescale_qkv/versions/independent_strict/retained/kernel.py",
+      "source_sha256": "e6510dd6b1aa67096ca1bcfdcc9650bfe49cbe9e187cc9f799e1917754b466af",
+      "scope": "DCU layout/LDS hypothesis for the delivered fused QKV kernel; no DCU capture yet",
+      "evidence": [],
+      "version": 1
     }
   ]
 }

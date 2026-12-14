@@ -27,7 +27,10 @@ Read:
 - [Backend contract](references/backends/README.md): capabilities, normalized evidence,
   command boundary, and extension checklist.
 - [Ascend NPU](references/backends/ascend.md), [NVIDIA GPU](references/backends/nvidia.md),
-  and the [template](references/backends/template.md) for a new vendor.
+  [Hygon DCU](references/backends/dcu.md), and the
+  [template](references/backends/template.md) for a new vendor.
+- [Remote server execution](references/remote-execution.md): native `preflight`/
+  `evaluate` on an SSH server and container, with the packaged transport driver.
 
 Packaged CLI commands currently implement the Ascend parsers. Other backends use their
 own collectors/adapters and produce the same normalized evidence. An unsupported
@@ -48,17 +51,38 @@ IR and paired profiling for that candidate. Preflight covers the submitted
 implementation, not every device action of exploratory test scripts. Missing IR or
 profiling remains explicitly unknown.
 
+## Backend portability
+
+A delivered Ascend/CANN source used on NVIDIA or DCU is a contract and numerical
+reference, not a prior best for that device. Before the first edit and measurement:
+
+- inspect `context-brief.json` `portability` and `starter-provenance.json`;
+- treat `torch_npu`/`torch.npu`/`_npu_` stream bridges, `triton.backends.ascend`,
+  Ascend launcher ABI (`packed_metadata`, `enable_msprof_register_tensor`), `msprof`
+  branches, UB-sized tiles, and 40-core grids as non-transferable;
+- rewrite launch, current-stream, device selection, and tile/grid for the target
+  backend; keep Ascend code only in an explicitly native-Ascend branch, never as the
+  primary fast path;
+- record the rewrite as a `runtime decision` and do not treat a slow first run from an
+  Ascend wrapper as a target baseline or optimize around it.
+
+`hgkda gate --backend <nvidia|dcu>` reports blocking Ascend-only paths. The packaged
+review/native preflight also rejects them until the source is rewritten.
+
 ## Staged workflow
 
 1. **Establish facts.** Use the active backend's paired collector and normalized
-   evidence. Keep raw reports, distributions, valid counter totals, and ratios. Do not
-   fill missing data, and do not add overlapping pipeline, kernel, or stream durations
-   into call latency.
+   evidence. On NVIDIA, start with the ComputeTriage order (metrics trustworthy →
+   workload saturates → latency/throughput → dominant limit); `hgkda triage` routes
+   explicit ncu/nsys facts. Keep raw reports, distributions, valid counter totals, and
+   ratios. Do not fill missing data, and do not add overlapping pipeline, kernel, or
+   stream durations into call latency.
 2. **Build context.** `context --operator <name> --source <candidate.py> --comparison
    <comparison.json>` binds identity when a valid paired comparison exists. For a
    backend without that envelope, bind source, case, toolchain versions, report hashes,
-   and normalized tables in the run workspace. `knowledge --operator` is shared, but
-   records remain scoped to their original backend. Include actual IR, Roofline, and
+   and normalized tables in the run workspace. `knowledge --operator --backend <name>`
+   selects records and rules scoped to that backend; records remain scoped to their
+   original backend and are not silently reused across devices. Include actual IR, Roofline, and
    instruction listings only when bound and available.
 3. **Resolve ambiguity.** Use the backend's instruction, source, and timeline evidence.
    Examine data movement, compute, writeback, and IR on every backend; a high-cost
@@ -114,8 +138,10 @@ FlagGems workspace. Use the packaged upstream adapter where the backend supports
 the workspace's native commands; report all three layers separately. See
 [upstream validation](references/upstream-validation.md).
 
-Read versioned knowledge with `knowledge --operator <name>` or `kda_wiki_search`; the
-index is generated from `data/knowledge/{normative,backends,operators,mechanisms}`.
+Read versioned knowledge with `knowledge --operator <name> --backend <name>` or
+`kda_wiki_search(backend=...)`; the index is generated from
+`data/knowledge/{normative,backends,operators,mechanisms}`. DCU records and
+`dcu-metrics.md`/`cross-backend-portability.md` are filtered by `applies_to.backends`.
 Keep facts, hypotheses, and
 validated findings distinct. Packaged Ascend device/model entry points live in
 `python -m hgkda.runtime`; other backends use their adapter or external collector.

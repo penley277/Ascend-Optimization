@@ -39,6 +39,8 @@ def parser():
             p.add_argument("--source-map", type=Path)
         if name in {"context", "knowledge"}:
             p.add_argument("--operator", required=True)
+        if name == "knowledge":
+            p.add_argument("--backend", help="Filter mechanism records and backend rules by target")
         if name == "context":
             p.add_argument("--source", type=Path, required=True)
             p.add_argument("--comparison", type=Path, required=True)
@@ -49,6 +51,10 @@ def parser():
     p = commands.add_parser("gate")
     p.add_argument("--source", type=Path, required=True)
     p.add_argument("--review", type=Path)
+    p.add_argument("--backend", help="Target backend for Ascend-only launch/runtime screening")
+    p.add_argument("--output", type=Path)
+    p = commands.add_parser("triage")
+    p.add_argument("--facts", type=Path, required=True)
     p.add_argument("--output", type=Path)
     p = commands.add_parser("feedback")
     p.add_argument("--result", type=Path, required=True)
@@ -147,12 +153,17 @@ def dispatch(args):
         return result, result.pop("inputs")
     if cmd == "knowledge":
         from .context import knowledge
-        return knowledge(args.operator, hypotheses=True), []
+        return knowledge(args.operator, hypotheses=True, backend=args.backend), []
     if cmd == "gate":
-        from .gate import admit, inspect_text
+        from .gate import admit, inspect_portability, inspect_text
         text = args.source.read_bytes().decode("utf8")
         result = admit(text, read_json(args.review)) if args.review else inspect_text(text)
+        if args.backend:
+            result = dict(result, portability=inspect_portability(text, args.backend))
         return result, [identity(args.source)] + ([identity(args.review)] if args.review else [])
+    if cmd == "triage":
+        from .triage import analyze
+        return analyze(read_json(args.facts)), [identity(args.facts)]
     if cmd == "feedback":
         from .feedback import performance_feedback
         source = identity(args.source)

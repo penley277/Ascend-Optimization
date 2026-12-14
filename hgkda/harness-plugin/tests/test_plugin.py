@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -396,6 +397,76 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(history["points"][0]["source_sha256"], self.data["candidate_sha"])
         self.assertIs(history["points"][0]["evidence_verified"], True)
 
+    def test_history_separates_same_reference_on_different_devices(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = []
+            for name, label, arch, score in (
+                    ("rtx", "NVIDIA GeForce RTX 5090", "12.0", 0.91),
+                    ("a100", "NVIDIA A100-SXM4-80GB", "8.0", 0.77)):
+                run = root / name
+                (run / "workspace").mkdir(parents=True)
+                source = "def run(A):\n    return A + 1\n"
+                (run / "workspace/candidate.py").write_text(source, encoding="utf8")
+                sha = digest(source)
+                write(run / "config.json", {
+                    "operator": "devices_demo", "run_directory": str(run),
+                    "backend": "nvidia", "device": "0", "reference_kind": "native_pytorch",
+                    "active_source": "candidate.py", "phase": "development",
+                    "job": {"operator": "devices_demo"},
+                })
+                formal = run / ("formal-" + sha[:12])
+                formal.mkdir()
+                (formal / "candidate.py").write_text(source, encoding="utf8")
+                device = {"name": label, "compute_cap": arch}
+                write(formal / "performance-feedback.json", {
+                    "schema_version": "hgkda.result/v1", "status": "completed",
+                    "result": {
+                        "geo_mean": score, "accepted": True, "full_passed": True,
+                        "decision": "target_met", "threshold": 0.8,
+                        "backend": "nvidia", "reference_kind": "native_pytorch",
+                        "device": device, "source_sha256": sha,
+                    },
+                })
+                write(formal / "audit-final.json", {
+                    "evidence_verified": True,
+                    "rows": [{
+                        "operator": "devices_demo", "source_sha256": sha,
+                        "full_passed": True, "formal_cases": 1, "geo_mean": score,
+                        "backend": "nvidia", "reference_kind": "native_pytorch",
+                        "device": device,
+                    }],
+                })
+                entry = dict(self.data["entry"], id="devices-" + name,
+                             run_directory=str(run), operator="devices_demo")
+                entries.append(entry)
+                core.register_run(entry)
+            self.addCleanup(lambda: [core.remove_run(entry["id"]) for entry in entries])
+            history = core.operator_history("devices_demo",
+                                            distribution=self.data["distribution"])
+            self.assertEqual(len(history["series"]), 2)
+            self.assertEqual(len(history["best_by_series"]), 2)
+            self.assertEqual(sorted(history["devices"]),
+                             ["NVIDIA A100-SXM4-80GB · 8.0",
+                              "NVIDIA GeForce RTX 5090 · 12.0"])
+            self.assertEqual(sorted(history["best_by_series"].values()), [0.77, 0.91])
+            for point in history["points"]:
+                self.assertIn(point["series_key"], history["best_by_series"])
+                self.assertIn(point["device_key"], {row["device_key"] for row in history["series"]})
+            self.assertEqual(len({point["series_key"] for point in history["points"]}), 2)
+            overview = core.overview(self.data["distribution"])
+            row = next(item for item in overview["operators"]
+                       if item["operator"] == "devices_demo")
+            self.assertEqual(row["device_count"], 2)
+            self.assertEqual(len(row["series"]), 2)
+            device_view = core.device_overview(self.data["distribution"])
+            ours = [item for item in device_view["devices"]
+                    if any(op.get("operator") == "devices_demo" for op in item.get("operators") or [])]
+            self.assertEqual(len(ours), 2)
+            for item in ours:
+                self.assertEqual(item["operator_count"], 1)
+                self.assertEqual(len(item["runs"]), 1)
+
     def test_legacy_decisions_and_formals_become_rounds(self):
         with tempfile.TemporaryDirectory() as temp:
             run = Path(temp)
@@ -529,6 +600,38 @@ class PluginTests(unittest.TestCase):
             self.assertEqual(config["start_source"], entry["start_source"])
             provenance = json.loads((root / "run/workspace/starter-provenance.json").read_text(encoding="utf8"))
             self.assertEqual(provenance["warm_start"], entry["start_source"])
+
+    def test_review_blocks_ascend_launcher_for_native_run(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp) / "dcu-run"
+            (run / "workspace").mkdir(parents=True)
+            (run / "workspace/candidate.py").write_text(
+                "import triton.backends.ascend\n", encoding="utf8")
+            write(run / "config.json", {
+                "operator": "demo", "run_directory": str(run), "backend": "dcu",
+                "active_source": "candidate.py",
+            })
+            entry = dict(self.data["entry"], id="dcu-review", run_directory=str(run),
+                         backend="dcu")
+            core.register_run(entry)
+            self.addCleanup(core.remove_run, entry["id"])
+            gate_result = {"returncode": 0, "parsed": {"result": {
+                "admission": "review_bound", "static_passed": True,
+                "portability": {
+                    "required": True,
+                    "findings": [{"line": 1, "kind": "ascend_launcher_internal",
+                                  "severity": "blocking",
+                                  "text": "import triton.backends.ascend"}],
+                },
+            }}}
+            with patch.object(core, "execute", return_value=gate_result):
+                with self.assertRaises(core.KdaError) as raised:
+                    core.record_review(
+                        run_reference=entry["id"], reviewer="test",
+                        review_note="reviewed every path",
+                        all_branches_reviewed=True, dependencies_reviewed=True,
+                        distribution=self.data["distribution"])
+            self.assertIn("Ascend", str(raised.exception))
 
     def test_existing_formal_is_not_resubmitted(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -945,6 +1048,93 @@ class PluginTests(unittest.TestCase):
                 core.validate_environment({key: value for key, value in document.items()
                                            if key != "native_harness"})
 
+    def test_dcu_environment_validation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            harness = Path(temp) / "harness.py"
+            harness.write_text("print('ok')\n", encoding="utf8")
+            document = {
+                "backend": "dcu",
+                "device": "0",
+                "device_python": sys.executable,
+                "native_harness": str(harness),
+                "reference_kind": "dcu_native_pytorch",
+            }
+            self.assertEqual(core.validate_environment(document), "dcu")
+            self.assertEqual(core.required_environment(document), core.DCU_ENVIRONMENT)
+            with self.assertRaises(core.KdaError):
+                core.validate_environment(dict(document, reference_kind="native_pytorch"))
+            with self.assertRaises(core.KdaError):
+                core.validate_environment(dict(document, backend="tpu"))
+            with self.assertRaises(core.KdaError):
+                core.validate_environment({key: value for key, value in document.items()
+                                           if key != "native_harness"})
+            check = core.device_check(document)
+            self.assertEqual(check["backend"], "dcu")
+            self.assertIn("kfd", check)
+            self.assertIn("hint", check)
+
+    def test_transport_environment_validation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            harness = Path(temp) / "harness.py"
+            harness.write_text("print('ok')\n", encoding="utf8")
+            document = {
+                "backend": "nvidia",
+                "device": "0",
+                "device_python": sys.executable,
+                "native_harness": str(harness),
+                "reference_kind": "native_pytorch",
+                "transport": {
+                    "ssh_host": "gpu-host",
+                    "container": "cuda-env",
+                    "remote_root": "/srv/hgkda",
+                    "device_python": "/opt/venv/bin/python",
+                },
+            }
+            self.assertEqual(core.validate_environment(document), "nvidia")
+            bad = dict(document, transport=dict(document["transport"], ssh_host=""))
+            with self.assertRaises(core.KdaError):
+                core.validate_environment(bad)
+            bad = dict(document, transport=dict(document["transport"], remote_root="relative/path"))
+            with self.assertRaises(core.KdaError):
+                core.validate_environment(bad)
+            bad = dict(document, transport=dict(document["transport"], container_runtime="nerdctl"))
+            with self.assertRaises(core.KdaError):
+                core.validate_environment(bad)
+            bad = dict(document, transport=dict(document["transport"], unexpected=True))
+            with self.assertRaises(core.KdaError):
+                core.validate_environment(bad)
+
+    def test_remote_device_check_probes_ssh_and_container(self):
+        document = {
+            "backend": "nvidia", "device": "0",
+            "transport": {
+                "ssh_host": "gpu-host", "container": "cuda-env",
+                "remote_root": "/srv/hgkda", "device_python": "/opt/venv/bin/python",
+            },
+        }
+        calls = []
+
+        def probe(argv, **kwargs):
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, b"", b"")
+
+        with patch.object(core.subprocess, "run", side_effect=probe):
+            result = core.device_check(document)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["scope"], "remote")
+        self.assertEqual(len(calls), 2)
+        self.assertIn("ssh", calls[0][0])
+        self.assertIn("true", calls[0][-1])
+        self.assertIn("docker exec", calls[1][-1])
+        self.assertIn("cuda-env", calls[1][-1])
+
+        with patch.object(
+                core.subprocess, "run",
+                return_value=subprocess.CompletedProcess([], 255, b"", b"Permission denied")):
+            failed = core.device_check(document)
+        self.assertFalse(failed["ok"])
+        self.assertIn("SSH", failed["hint"])
+
     def test_runs_root_default(self):
         saved = {key: os.environ.get(key) for key in ("KDA_RUNS_ROOT", "KDA_HOME")}
         with tempfile.TemporaryDirectory() as temp:
@@ -979,6 +1169,28 @@ class PluginTests(unittest.TestCase):
                 self.assertEqual(result["status"], "blocked")
                 self.assertEqual(result["backend"], "nvidia")
                 self.assertIn("ncu", result["reason"])
+            finally:
+                if saved is None:
+                    os.environ.pop("KDA_RUNS_ROOT", None)
+                else:
+                    os.environ["KDA_RUNS_ROOT"] = saved
+
+    def test_dcu_ascend_actions_are_blocked(self):
+        saved = os.environ.get("KDA_RUNS_ROOT")
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp) / "dcu-run"
+            run.mkdir()
+            write(run / "config.json", {
+                "operator": "demo", "run_directory": str(run), "backend": "dcu",
+                "reference_kind": "dcu_native_pytorch",
+            })
+            os.environ["KDA_RUNS_ROOT"] = temp
+            try:
+                for action in ("pair", "simulate"):
+                    result = core.run_action(run_reference=str(run), action=action)
+                    self.assertEqual(result["status"], "blocked")
+                    self.assertEqual(result["backend"], "dcu")
+                    self.assertIn("rocprof", result["reason"])
             finally:
                 if saved is None:
                     os.environ.pop("KDA_RUNS_ROOT", None)

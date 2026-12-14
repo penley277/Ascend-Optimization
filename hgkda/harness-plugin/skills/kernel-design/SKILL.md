@@ -1,6 +1,6 @@
 ---
 name: kernel-design
-description: Drive HG-KDA evidence-bound operator optimization across supported backends through kda_* MCP tools: candidate work, device preflight, formal evaluation, independent retest, and optimization history. Supports delivered Ascend/NVIDIA operators and trusted task.json workflows.
+description: Drive HG-KDA evidence-bound operator optimization across supported backends through kda_* MCP tools: candidate work, device preflight, formal evaluation, independent retest, and optimization history. Supports delivered Ascend/NVIDIA/Hygon DCU operators and trusted task.json workflows.
 ---
 
 # HG-KDA Operator Optimization
@@ -9,11 +9,11 @@ Use the `kda_*` MCP tools to run an evidence-bound optimization loop. The callin
 
 ## When to use
 
-- Optimize, diagnose, or retest an `operators/` delivery on Ascend or NVIDIA.
+- Optimize, diagnose, or retest an `operators/` delivery on Ascend, NVIDIA, or Hygon DCU.
 - Optimize a single-file operator that is not in `operators/`, with a trusted `task.json`.
 - Inspect run stages, decisions, preflight, formal scores, diffs, and history.
 
-Not for: rewriting frozen evidence, inventing device configuration, or replacing the candidate's device computation with PyTorch/CANN.
+Not for: rewriting frozen evidence, inventing device configuration, or replacing the candidate's device computation with PyTorch/CANN/HIP.
 
 ## Modes
 
@@ -22,7 +22,9 @@ Not for: rewriting frozen evidence, inventing device configuration, or replacing
 `kda_start(operator=..., environment=...)` prepares a run from the frozen delivery.
 - Ascend: KGS full-contract evaluation; environment needs `container`, `device`, `device_python`, `sdk`, `lock`, `kgs_server`.
 - NVIDIA: pinned native harness; environment needs `device`, `device_python`, `native_harness`, `reference_kind=native_pytorch`.
-- Scores are comparable only within the same `reference_kind`. Never compare `native_pytorch` with CANN.
+- Hygon DCU: pinned native harness; environment needs `device`, `device_python`, `native_harness`, `reference_kind=dcu_native_pytorch`.
+- Remote native: add a `transport` block (`ssh_host`, `container`, `remote_root`, `transport.device_python`, optional `container_runtime`, `ssh_port`, `ssh_key`, `strict_host_key`). Source, reviews, and the run stay on the control host; the pinned harness runs in the remote container. See `references/backends.md`.
+- Scores are comparable only within the same `reference_kind`. Never compare `native_pytorch`, `dcu_native_pytorch`, or CANN records.
 
 ### Trusted task
 
@@ -42,7 +44,7 @@ Not for: rewriting frozen evidence, inventing device configuration, or replacing
 2. Call `kda_operators` for delivery or read the task operator; confirm the source SHA.
 3. Validate the environment for the selected backend. Never guess container, device, or service values.
 4. Persist user-provided paths with `kda_configure` (`distribution`, `environment`, `runs_root`). Environment variables still override.
-5. For NVIDIA, confirm `device.ok` and visible `/dev/nvidia*`; a sandboxed Host needs to be relaunched outside bwrap. The skill does not elevate privileges.
+5. For a local native run, confirm `device.ok` and visible `/dev/nvidia*` (NVIDIA) or `/dev/kfd` plus `/dev/dri/renderD*` (Hygon DCU). With a `transport` block, `kda_doctor` probes the remote SSH host and container instead; confirm both show `ok`. A sandboxed Host without device or network access must be relaunched outside bwrap. The skill does not elevate privileges.
 
 Missing distribution or environment: stop and ask the user for the path. Do not synthesize configuration.
 
@@ -73,7 +75,7 @@ Never overwrite these records. Evidence is bound to source SHA; diagnostics and 
 - `kda_status`: stage, source SHA, best accepted version, recent events.
 - `kda_advance(action="context")`: refresh `context-brief.json` and knowledge.
 - Ascend only: `pair` and `simulate`; confirm the case name comes from the contract.
-- NVIDIA/task: `pair` and `simulate` are blocked; use external diagnostics (ncu/nsys) as evidence, not formal scores.
+- NVIDIA/DCU/task: `pair` and `simulate` are blocked; use external diagnostics (ncu/nsys or rocprof/rocprof-sys) as evidence, not formal scores. Remote native runs execute the same `preflight`/`evaluate` actions through the transport driver.
 
 ### 2. Decision before edit
 
@@ -88,8 +90,10 @@ Evidence categories: `paired_profiling`, `simulator`, `source_ir`, `roofline`, `
 
 - Modify only `workspace/candidate.py`.
 - One independently testable performance mechanism per round.
-- Strict Triton for delivered operators: all device computation, copies, layout changes, and fallbacks use Triton. CANN/Ascend C is reference only.
+- Strict Triton for delivered operators: all device computation, copies, layout changes, and fallbacks use Triton. CANN/Ascend C, CUDA, and ROCm libraries are reference only.
+- **Cross-backend starter:** a delivered Ascend source on NVIDIA/DCU is a contract reference, not a target prior best. Read `context-brief.json` `portability` and `starter-provenance.json`; rewrite `torch_npu`/`torch.npu`/`_npu_` stream paths, `triton.backends.ascend`, Ascend launcher ABI (`packed_metadata`, `enable_msprof_register_tensor`), `msprof` branches, UB tiles, and 40-core grids for the target before measuring. A slow first run from an Ascend wrapper is a portability failure, not a baseline.
 - Preserve dtype, shape, stride, offset, aliasing, special values, current device, and current stream. Do not cache tensor results or old streams.
+- `kda_record(kind="review")` rejects blocking Ascend-only paths for native targets; rewrite first, then review.
 
 ### 4. Path review
 
@@ -113,7 +117,7 @@ The plugin runs static screening for delivered operators, or skips it when a tru
 
 `kda_advance(action="preflight")`.
 - Ascend: compiled artifacts and supplementary correctness.
-- NVIDIA: pinned harness `verify`.
+- NVIDIA/Hygon DCU: pinned harness `verify`.
 - Task: the task's preflight command.
 Preflight passing only permits a formal evaluation; it is not a performance conclusion.
 
@@ -121,7 +125,7 @@ Preflight passing only permits a formal evaluation; it is not a performance conc
 
 `kda_advance(action="evaluate")`.
 - Ascend: full KGS contract.
-- NVIDIA: pinned native harness and full-call timing.
+- NVIDIA/Hygon DCU: pinned native harness and full-call timing.
 - Task: the task's evaluate command.
 A formal score requires a source-bound, complete run. Keep timeouts and failures as explicit records; do not auto-resubmit.
 
@@ -133,7 +137,7 @@ If the current candidate is worse than the retained best or the original seed, r
 
 ## History and UI
 
-- `kda_history(operator)` groups formal points by `reference_kind`; best envelopes never mix references.
+- `kda_history(operator)` groups formal points by `backend/device/reference_kind` (series); best envelopes and dashboard curves never mix GPUs or references.
 - `kda_status` returns stages, rounds, decisions, preflight, formal results, and events.
 - `kda_dashboard` starts the read-only loopback dashboard. The dsh sidebar uses the same route.
 - `kda_job` queries or stops headless jobs.
@@ -150,7 +154,7 @@ If the current candidate is worse than the retained best or the original seed, r
 - `staged`: one run with `analyst` → `author` → `reviewer` role handoffs. Only one role is active at a time; `advance` starts the next one.
 - `max_parallel` limits model jobs, not device concurrency. `pair`, `simulate`, `preflight`, and `evaluate` still take the environment lock.
 - The analyst and reviewer are read-only with respect to `candidate.py`; the reviewer records a review through `kda_record`.
-- `select` ranks only source-bound formal points inside one `reference_kind`. Mixed references are reported separately, never averaged.
+- `select` ranks only source-bound formal points inside one backend/device/reference series. Mixed devices or references are reported separately, never averaged.
 - Never point two runs at the same directory or candidate. A failed role marks that run `attention`; other runs continue.
 - In a dsh Host, `start` returns a `delegation` list instead of launching processes. Call the native `subagent` tool once per entry with `name`, `cwd`, and `task`; then call `advance(completed=[run_id,...])` for the next role and `select`. `KDA_DSH_NATIVE=0` falls back to the external headless launcher.
 
@@ -198,6 +202,6 @@ evidence-bound; missing records stay missing, and scores remain non-comparable a
 ## References
 
 - `references/task-mode.md`: task schema, result contract, trust and snapshot rules.
-- `references/backends.md`: Ascend/NVIDIA environment, actions, reference semantics, migration.
+- `references/backends.md`: Ascend/NVIDIA/Hygon DCU environment, actions, reference semantics, migration.
 - `references/swarm.md`: multi-agent modes, role contracts, selection, and failure handling.
 - The run's `workspace/skills/hgkda/` contains the HG-KDA interface and backend references for delivery runs.
