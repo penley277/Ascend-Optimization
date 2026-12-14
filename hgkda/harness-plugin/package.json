@@ -1,6 +1,6 @@
 {
   "name": "hgkda-kernel-design",
-  "version": "0.8.10",
+  "version": "0.8.14",
   "private": true,
   "type": "module",
   "main": "index.js",

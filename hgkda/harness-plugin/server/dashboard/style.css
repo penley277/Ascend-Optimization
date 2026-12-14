@@ -428,7 +428,11 @@ pre.diff .hunk { color: var(--info); }
 .chart .ov-row { cursor: pointer; }
 .chart .ov-row:hover .ov-bar { filter: brightness(1.15); }
 .chart .ov-name { fill: var(--fg); font-size: 11.5px; font-family: var(--mono); }
+.chart .ov-sub { fill: var(--muted); font-size: 9.5px; }
 .chart .ov-score { fill: var(--muted); font-size: 11px; font-family: var(--mono); }
 .chart .ov-bar { fill: var(--info); }
 .chart .ov-bar.ok { fill: var(--ok); }
 .overview .chart { min-height: 0; }
+
+
+.nowrap { white-space: nowrap; }

@@ -564,6 +564,45 @@
     renderOverviewRecent();
   }
 
+  function overviewOperatorBest(row) {
+    var best = row.best_score === null || row.best_score === undefined
+      ? -Infinity : Number(row.best_score);
+    (row.series || []).forEach(function (item) {
+      if (item.best !== null && item.best !== undefined) {
+        best = Math.max(best, Number(item.best));
+      }
+    });
+    return best;
+  }
+
+  function overviewSortedOperators() {
+    return ((state.overview && state.overview.operators) || []).slice().sort(function (a, b) {
+      return overviewOperatorBest(b) - overviewOperatorBest(a);
+    });
+  }
+
+  function overviewSeriesRows() {
+    var rows = [];
+    overviewSortedOperators().forEach(function (operatorRow) {
+      var series = (operatorRow.series || []).slice().sort(function (a, b) {
+        return (Number(b.best) || -Infinity) - (Number(a.best) || -Infinity);
+      });
+      series.forEach(function (item) {
+        if (item.best === null || item.best === undefined) return;
+        rows.push({
+          operator: operatorRow.operator,
+          seriesKey: item.key,
+          machine: item.machine_label || item.machine || "",
+          device: item.device_label || item.device || "",
+          best: item.best,
+          fullPassed: !!(item.best_point && item.best_point.full_passed)
+        });
+      });
+    });
+    rows.sort(function (a, b) { return Number(b.best) - Number(a.best); });
+    return rows;
+  }
+
   function renderOverviewChart() {
     var box = document.getElementById("overview-chart");
     var empty = document.getElementById("overview-empty");
@@ -572,9 +611,7 @@
     clear(legend);
     legend.appendChild(el("span", null, el("i", { class: "swatch-ok" }), "最佳正式"));
     legend.appendChild(el("span", null, el("i", { class: "swatch-best" }), "1.0 参考"));
-    var rows = ((state.overview && state.overview.operators) || [])
-      .filter(function (row) { return row.best_score !== null && row.best_score !== undefined; })
-      .slice(0, 20);
+    var rows = overviewSeriesRows().slice(0, 24);
     if (!rows.length) {
       empty.hidden = false;
       box.hidden = true;
@@ -583,15 +620,15 @@
     empty.hidden = true;
     box.hidden = false;
 
-    var W = 900, rowH = 28, left = 168, right = 76, top = 24, bottom = 28;
+    var W = 940, rowH = 36, left = 192, right = 76, top = 26, bottom = 28;
     var H = top + bottom + rows.length * rowH;
-    var values = rows.map(function (row) { return Number(row.best_score) || 0; });
+    var values = rows.map(function (row) { return Number(row.best) || 0; });
     var max = Math.max.apply(null, values);
     max = Math.max(1, max * 1.08);
     var innerW = W - left - right;
     var x = function (value) { return left + (Math.max(0, Number(value) || 0) / max) * innerW; };
 
-    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "算子最佳正式分数" });
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "分设备算子最佳正式分数" });
     for (var tick = 0; tick <= 4; tick++) {
       var value = (max * tick) / 4;
       var px = x(value);
@@ -604,25 +641,29 @@
 
     rows.forEach(function (row, index) {
       var y = top + index * rowH;
+      var place = [row.machine, row.device].filter(Boolean).join(" · ");
       var group = svgEl("g", {
         class: "ov-row", tabindex: "0", role: "button",
-        "aria-label": row.operator + " 最佳正式 " + fmtScore(row.best_score)
+        "aria-label": row.operator + " " + place + " 最佳正式 " + fmtScore(row.best)
       });
-      var name = svgEl("text", { x: left - 10, y: y + rowH / 2 + 4, "text-anchor": "end", class: "ov-name" });
+      var name = svgEl("text", { x: left - 10, y: y + rowH / 2 - 2, "text-anchor": "end", class: "ov-name" });
       name.textContent = row.operator;
       group.appendChild(name);
+      var sub = svgEl("text", { x: left - 10, y: y + rowH / 2 + 11, "text-anchor": "end", class: "ov-sub" });
+      sub.textContent = place || "设备未知";
+      group.appendChild(sub);
       group.appendChild(svgEl("rect", {
-        x: left, y: y + 6, width: Math.max(2, x(row.best_score) - left), height: rowH - 12,
-        rx: 2, class: row.best_full_passed ? "ov-bar ok" : "ov-bar"
+        x: left, y: y + 9, width: Math.max(2, x(row.best) - left), height: 18,
+        rx: 2, class: row.fullPassed ? "ov-bar ok" : "ov-bar"
       }));
-      var score = svgEl("text", { x: x(row.best_score) + 6, y: y + rowH / 2 + 4, class: "ov-score" });
-      score.textContent = fmtScore(row.best_score);
+      var score = svgEl("text", { x: x(row.best) + 6, y: y + rowH / 2 + 4, class: "ov-score" });
+      score.textContent = fmtScore(row.best);
       group.appendChild(score);
-      group.addEventListener("click", function () { showOperator(row.operator); });
+      group.addEventListener("click", function () { showOperator(row.operator, row.seriesKey); });
       group.addEventListener("keydown", function (event) {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          showOperator(row.operator);
+          showOperator(row.operator, row.seriesKey);
         }
       });
       svg.appendChild(group);
@@ -634,18 +675,48 @@
     var body = document.getElementById("overview-body");
     var empty = document.getElementById("overview-table-empty");
     clear(body);
-    var rows = (state.overview && state.overview.operators) || [];
+    var rows = [];
+    overviewSortedOperators().forEach(function (row) {
+      var series = (row.series || []).slice().sort(function (a, b) {
+        return (Number(b.best) || -Infinity) - (Number(a.best) || -Infinity);
+      });
+      if (!series.length) rows.push({ row: row, item: null });
+      else series.forEach(function (item) { rows.push({ row: row, item: item }); });
+    });
+    rows.sort(function (a, b) {
+      var left = a.item ? a.item.best : a.row.best_score;
+      var right = b.item ? b.item.best : b.row.best_score;
+      return (right === null || right === undefined ? -Infinity : Number(right))
+        - (left === null || left === undefined ? -Infinity : Number(left));
+    });
     empty.hidden = rows.length > 0;
-    rows.forEach(function (row) {
-      var bestClass = row.best_score === null || row.best_score === undefined ? "" : (row.best_full_passed ? "ok" : "bad");
+    rows.forEach(function (entry) {
+      var row = entry.row;
+      var item = entry.item;
+      var bestScore = item ? item.best : row.best_score;
+      var bestFull = item ? !!(item.best_point && item.best_point.full_passed) : row.best_full_passed;
+      var bestClass = bestScore === null || bestScore === undefined ? "" : (bestFull ? "ok" : "bad");
+      var deviceRuns = item ? state.runs.filter(function (run) {
+        return run.operator === row.operator && run.device_key === item.device_key;
+      }) : [];
+      var runCount = item ? deviceRuns.length : (row.runs || 0);
+      var latestStatus = item ? (deviceRuns[0] && deviceRuns[0].status) : row.latest_run_status;
+      var machine = item
+        ? (item.machine_label || item.machine || "")
+        : (row.best_machine || "");
+      var device = item
+        ? (item.device_label || item.device || "")
+        : (row.best_device || "");
+      var formalPoints = item ? (item.points || 0) : (row.formal_points || 0);
+      var lastAt = item ? item.last_at : row.last_at;
       body.appendChild(el("tr", {
         tabindex: "0",
         on: {
-          click: function () { showOperator(row.operator); },
+          click: function () { showOperator(row.operator, item ? item.key : null); },
           keydown: function (event) {
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
-              showOperator(row.operator);
+              showOperator(row.operator, item ? item.key : null);
             }
           }
         }
@@ -656,13 +727,16 @@
           row.unverified_points ? el("span", { class: "badge bad", text: "证据 " + row.unverified_points, title: "该算子的正式点中存在源码绑定失败" }) : null
         ),
         el("td", { class: "num", text: row.cann_score === null || row.cann_score === undefined ? "—" : fmtScore(row.cann_score) }),
-        el("td", { class: "num " + bestClass, text: row.best_score === null || row.best_score === undefined ? "—" : fmtScore(row.best_score) }),
-        el("td", { class: "muted", text: [row.best_machine, row.best_device].filter(Boolean).join(" · ") || "—", title: row.best_series_key || "" }),
-        el("td", { class: "num", text: String(row.runs || 0) }),
-        el("td", null, runStatusBadge(row.latest_run_status)),
-        el("td", { class: "num", text: String(row.formal_points || 0) }),
+        el("td", { class: "num " + bestClass, text: bestScore === null || bestScore === undefined ? "—" : fmtScore(bestScore) }),
+        el("td", { class: "muted", title: item ? item.key : (row.best_series_key || "") },
+          el("div", { class: "nowrap", text: machine || "—" }),
+          device ? el("div", { class: "mono nowrap", text: device }) : null
+        ),
+        el("td", { class: "num", text: String(runCount) }),
+        el("td", null, latestStatus ? runStatusBadge(latestStatus) : el("span", { class: "muted", text: "—" })),
+        el("td", { class: "num", text: String(formalPoints) }),
         el("td", { class: "num", text: String(row.attempts || 0) }),
-        el("td", { class: "muted", text: fmtTime(row.last_at) })
+        el("td", { class: "muted", text: fmtTime(lastAt) })
       ));
     });
   }
