@@ -235,6 +235,17 @@
         <div id="jobs" class="jobs"></div>
       </article>
     </section>
+    <section id="cost-card" class="card cost-card" aria-label="模型调用成本">
+      <div class="card-head"><h2>模型调用成本</h2><span id="cost-caption" class="muted"></span></div>
+      <dl id="cost-summary" class="cost-summary"></dl>
+      <div class="table-wrap">
+        <table class="rounds">
+          <thead><tr><th scope="col">调用</th><th scope="col">轮数</th><th scope="col">耗时</th><th scope="col">Token</th><th scope="col">费用</th></tr></thead>
+          <tbody id="cost-body"></tbody>
+        </table>
+      </div>
+      <div id="cost-empty" class="empty" hidden>尚无模型调用成本数据。</div>
+    </section>
 
     <section class="card">
       <div class="card-head">

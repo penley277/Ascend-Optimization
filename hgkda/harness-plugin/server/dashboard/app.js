@@ -135,6 +135,49 @@
     if (isNaN(date.getTime())) return String(value);
     return date.toLocaleTimeString("zh-CN", { hour12: false });
   }
+  function fmtCount(value) {
+    return typeof value === "number" && isFinite(value) ? Math.round(value).toLocaleString("zh-CN") : "—";
+  }
+
+  function renderCost() {
+    var section = document.getElementById("cost-card");
+    var summaryBox = document.getElementById("cost-summary");
+    var body = document.getElementById("cost-body");
+    var empty = document.getElementById("cost-empty");
+    var caption = document.getElementById("cost-caption");
+    clear(summaryBox);
+    clear(body);
+    if (state.operatorView || !state.run) { section.hidden = true; return; }
+    section.hidden = false;
+    var usage = state.run.usage || (state.run.summary || {}).usage || {};
+    var rounds = state.run.rounds || [];
+    var populated = rounds.filter(function (round) { return !!round.usage; });
+    caption.textContent = usage.invocations
+      ? usage.reported_invocations + "/" + usage.invocations + " 次调用有 usage 回执；缺失字段不计为零。"
+      : "旧运行没有模型调用 usage 记录。";
+    if (usage.invocations) {
+      addSummary(summaryBox, "模型耗时", usage.duration_ms === undefined ? "—" : (usage.duration_ms / 1000).toFixed(1) + " s");
+      addSummary(summaryBox, "模型轮数", fmtCount(usage.num_turns));
+      addSummary(summaryBox, "费用", usage.total_cost_usd === undefined ? "—" : fmtScore(usage.total_cost_usd) + " USD");
+      Object.keys(usage.tokens || {}).sort().forEach(function (key) { addSummary(summaryBox, key, fmtCount(usage.tokens[key])); });
+    }
+    rounds.forEach(function (round) {
+      var item = round.usage;
+      if (!item) return;
+      var tokens = Object.values(item.modelUsage || {}).reduce(function (sum, model) {
+        return sum + Object.keys(model || {}).filter(function (key) { return key.toLowerCase().includes("token"); })
+          .reduce(function (part, key) { return part + (typeof model[key] === "number" ? model[key] : 0); }, 0);
+      }, 0);
+      body.appendChild(el("tr", null,
+        el("td", { class: "mono", text: round.id }),
+        el("td", { class: "num", text: fmtCount(item.num_turns) }),
+        el("td", { class: "num", text: item.duration_ms === undefined ? "—" : (item.duration_ms / 1000).toFixed(1) + " s" }),
+        el("td", { class: "num", text: tokens ? fmtCount(tokens) : "—" }),
+        el("td", { class: "num", text: item.total_cost_usd === undefined ? "—" : fmtScore(item.total_cost_usd) + " USD" })
+      ));
+    });
+    empty.hidden = populated.length > 0;
+  }
 
   function statusBadge(status) {
     var text = status || "unknown";
@@ -1671,13 +1714,6 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       }
     }
 
-    if (round.usage) {
-      var usage = round.usage;
-      box.appendChild(el("div", { class: "note" },
-        "模型调用：" + (usage.num_turns || "?") + " 轮 · duration " + (usage.duration_ms || "?") + " ms · cost " +
-        (usage.total_cost_usd === undefined ? "—" : fmtScore(usage.total_cost_usd)) + " USD"
-      ));
-    }
 
     if (state.diff && state.diff.round === round.id) {
       box.appendChild(el("h3", { text: "源码 diff" }));
@@ -1810,6 +1846,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     renderRounds();
     renderDetail();
     renderEvents();
+    renderCost();
     renderSidebar();
     showError(null);
   }

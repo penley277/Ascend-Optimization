@@ -435,4 +435,9 @@ pre.diff .hunk { color: var(--info); }
 .overview .chart { min-height: 0; }
 
 
+.cost-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+.cost-summary > div { border: 1px solid var(--border); border-radius: 7px; padding: 9px 11px; background: var(--surface-2); }
+.cost-summary dt { color: var(--muted); font-size: 12px; }
+.cost-summary dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; font-weight: 650; }
+.cost-card .card-head { align-items: flex-start; }
 .nowrap { white-space: nowrap; }

@@ -1384,6 +1384,7 @@ def prepare_run(
         raise KdaError("跨运行恢复要求同一 operator；不同算子的源码不可直接替换")
     document, environment_path = environment_document(environment, distribution)
     backend = validate_environment(document)
+    machine_id = str(document.get("machine_id") or (document.get("transport") or {}).get("machine_id") or document.get("machine") or "").strip()
     policy = optimization_policy if optimization_policy in {"performance_first", "target_only"} else "performance_first"
     run_id = f"{safe_name(operator)}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{secrets.token_hex(3)}"
     target = (Path(run_directory).expanduser().resolve() if run_directory
@@ -1406,6 +1407,8 @@ def prepare_run(
     config_path = target / "config.json"
     config = read_json(config_path, default={}) or {}
     config["optimization_policy"] = policy
+    if machine_id:
+        config["machine_id"] = machine_id
     if threshold is not None:
         config["threshold"] = float(threshold)
     config["harness_plugin"] = {"version": PLUGIN_VERSION, "distribution": str(distribution)}
@@ -1425,6 +1428,7 @@ def prepare_run(
         "starter_sha256": sha256_file(source),
         "backend": backend,
         "reference_kind": config.get("reference_kind") or document.get("reference_kind"),
+        "machine_id": machine_id or config.get("machine_id"),
         "harness": (config.get("native") or {}) if backend in NATIVE_BACKENDS else None,
         "transport": ({key: (document.get("transport") or {}).get(key)
                        for key in ("ssh_host", "container", "container_runtime", "remote_root", "ssh_port")}
@@ -2889,6 +2893,8 @@ def _device_label(value) -> str | None:
         return None
     if isinstance(value, (str, int, float)) and not isinstance(value, bool):
         text = str(value).strip()
+        if re.search(r"\b5090\b", text, re.IGNORECASE):
+            return "NVIDIA GeForce RTX 5090"
         return text[:120] if text else None
     return None
 
@@ -2921,27 +2927,27 @@ def _host_ip(host: str) -> str | None:
 
 
 def _machine_identity(config: dict | None) -> dict:
-    """Machine identity from config, transport, or the local hostname.
-
-    The display label is the configured short name/IP; an IP is appended only
-    when it differs. The key is the IP when known so aliases from different
-    machines cannot collapse into one history series.
-    """
+    """Resolve host identity while preferring an explicit stable machine ID."""
     config = config or {}
     transport = config.get("transport") if isinstance(config.get("transport"), dict) else {}
     remote_host = str(transport.get("ssh_host") or "").strip()
-    host = str(config.get("machine") or config.get("host") or remote_host or
-               socket.gethostname() or "localhost").strip()
+    machine_id = str(config.get("machine_id") or transport.get("machine_id") or "").strip()
+    configured_machine = str(config.get("machine") or config.get("host") or "").strip()
+    host = str(configured_machine or remote_host or socket.gethostname() or "localhost").strip()
     host = host.rsplit("@", 1)[-1] or host
     ip = str(config.get("machine_ip") or transport.get("machine_ip") or "").strip()
     if not ip and remote_host:
         ip = _host_ip(host) or ""
-    label = host + (" (" + ip + ")" if ip and ip != host else "")
+    stable_id = machine_id or configured_machine
+    label = stable_id or host
+    if not stable_id and ip and ip != host:
+        label += " (" + ip + ")"
     return {
         "machine": host,
+        "machine_id": stable_id or None,
         "machine_ip": ip or None,
         "machine_label": label,
-        "machine_key": ip or host,
+        "machine_key": stable_id or ip or host,
     }
 
 
@@ -2953,10 +2959,11 @@ def _device_identity(backend: str | None, value, machine: dict | None = None) ->
                  else f"{backend} device {label or '?'}")
     machine = machine or {"machine": None, "machine_ip": None,
                           "machine_label": "未记录机器", "machine_key": "unknown"}
+    device_key = machine["machine_key"] + "|" + backend + "|" + (label or "unknown")
     return {
         "device": value,
         "device_label": label,
-        "device_key": machine["machine_key"] + "|" + backend + "|" + (label or "unknown"),
+        "device_key": device_key,
         **machine,
     }
 
@@ -2964,10 +2971,8 @@ def _device_identity(backend: str | None, value, machine: dict | None = None) ->
 def _series_identity(backend: str | None, reference_kind: str | None, value,
                      machine: dict | None = None) -> dict:
     identity = _device_identity(backend, value, machine)
-    identity["series_key"] = (identity["machine_key"] + "|"
-                              + str(backend or "unknown").lower() + "|"
-                              + str(reference_kind or "unknown") + "|"
-                              + (identity["device_label"] or "unknown"))
+    identity["series_key"] = (identity["device_key"] + "|"
+                              + str(reference_kind or "unknown"))
     return identity
 
 
@@ -3381,6 +3386,31 @@ def state_summary(run_reference: str | None = None, *, distribution: Path | None
     )
     status.update(stage=active_stage["key"], detail=active_stage["detail"],
                   error=controller.get("error"))
+    usage_paths = sorted((run / "agent-calls").glob("*/model-usage.json"))
+    usage_results = []
+    for usage_path in usage_paths:
+        document = read_json(usage_path, default={}) or {}
+        result = document.get("result") if isinstance(document, dict) else None
+        if isinstance(result, dict):
+            usage_results.append(result)
+    usage_numbers = {"invocations": len(usage_results)}
+    for key in ("num_turns", "duration_ms", "total_cost_usd"):
+        values = [item[key] for item in usage_results if type(item.get(key)) in (int, float)]
+        if values:
+            usage_numbers[key] = sum(values)
+    usage_numbers["reported_invocations"] = sum(bool(item.get("usage") or item.get("modelUsage")) for item in usage_results)
+    usage_tokens = {}
+    for item in usage_results:
+        for model_usage in (item.get("modelUsage") or {}).values():
+            if not isinstance(model_usage, dict):
+                continue
+            for key, value in model_usage.items():
+                if "token" in key.lower() and type(value) is int:
+                    usage_tokens[key] = usage_tokens.get(key, 0) + value
+    if usage_tokens:
+        usage_numbers["tokens"] = usage_tokens
+    usage_numbers["invocations"] = len(usage_results)
+    usage_numbers["reported_invocations"] = sum(bool(item.get("usage") or item.get("modelUsage")) for item in usage_results)
     identity = _run_device_identity(run, config)
     return {
         "schema": "kda.run-state/v1",
@@ -3406,6 +3436,7 @@ def state_summary(run_reference: str | None = None, *, distribution: Path | None
             "machine_ip": identity["machine_ip"],
             "machine_label": identity["machine_label"],
             "machine_key": identity["machine_key"],
+            "machine_id": identity.get("machine_id"),
             "harness": config.get("native") if str(config.get("backend") or "ascend").lower() in NATIVE_BACKENDS else None,
         },
         "status": status,
@@ -3417,8 +3448,10 @@ def state_summary(run_reference: str | None = None, *, distribution: Path | None
             "best": best,
             "accepted_best": accepted_best,
             "current": current_formal,
+            "usage": usage_numbers,
         },
         "rounds": rounds,
+        "usage": usage_numbers,
         "formals": sorted(formals, key=lambda row: row.get("timestamp") or ""),
         "events": events[-160:],
         "decisions": [
@@ -3786,7 +3819,8 @@ def device_overview(distribution: Path | None = None) -> dict:
     groups: dict[str, dict] = {}
 
     def group(key: str, backend=None, label=None, device=None,
-              machine_key=None, machine_label=None, machine=None, machine_ip=None):
+              machine_key=None, machine_label=None, machine=None, machine_ip=None,
+              machine_id=None):
         return groups.setdefault(key, {
             "key": key,
             "backend": backend,
@@ -3796,6 +3830,7 @@ def device_overview(distribution: Path | None = None) -> dict:
             "machine_label": machine_label,
             "machine": machine,
             "machine_ip": machine_ip,
+            "machine_id": machine_id,
             "reference_kinds": set(),
             "operators": [],
             "runs": [],
@@ -3808,7 +3843,7 @@ def device_overview(distribution: Path | None = None) -> dict:
             item = group(key, series.get("backend"), series.get("device_label"),
                          series.get("device"), series.get("machine_key"),
                          series.get("machine_label"), series.get("machine"),
-                         series.get("machine_ip"))
+                         series.get("machine_ip"), series.get("machine_id"))
             item["reference_kinds"].add(series.get("reference_kind"))
             item["operators"].append({
                 "operator": row.get("operator"),
@@ -3820,10 +3855,9 @@ def device_overview(distribution: Path | None = None) -> dict:
             })
             item["last_at"] = max(item["last_at"] or "", series.get("last_at") or "")
     for run in runs:
-        key = run.get("device_key") or "unknown"
-        item = group(key, run.get("backend"), run.get("device_label"), run.get("device"),
-                     run.get("machine_key"), run.get("machine_label"),
-                     run.get("machine"), run.get("machine_ip"))
+        item = group(run.get("device_key") or "unknown", run.get("backend"), run.get("device_label"),
+                     run.get("device"), run.get("machine_key"), run.get("machine_label"),
+                     run.get("machine"), run.get("machine_ip"), run.get("machine_id"))
         item["runs"].append({
             "id": run.get("id"),
             "operator": run.get("operator"),

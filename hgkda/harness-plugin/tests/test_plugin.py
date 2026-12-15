@@ -479,6 +479,20 @@ class PluginTests(unittest.TestCase):
         self.assertEqual(local["machine_label"], "node-a")
         self.assertEqual(local["machine_key"], "node-a")
 
+    def test_stable_machine_id_unifies_host_aliases_and_device_series(self):
+        first = core._machine_identity({"machine_id": "zkyd", "transport": {"ssh_host": "zkyd-a"}})
+        second = core._machine_identity({"machine_id": "zkyd", "transport": {"ssh_host": "10.0.0.9"}})
+        self.assertEqual(first["machine_key"], "zkyd")
+        self.assertEqual(second["machine_key"], "zkyd")
+        self.assertEqual(first["machine_label"], "zkyd")
+        left = core._series_identity("nvidia", "native_pytorch", "GeForce RTX 5090", first)
+        right = core._series_identity("nvidia", "native_pytorch", "NVIDIA GeForce RTX 5090", second)
+        self.assertEqual(left["device_label"], "NVIDIA GeForce RTX 5090")
+        self.assertEqual(left["device_key"], right["device_key"])
+        self.assertEqual(left["series_key"], right["series_key"])
+        self.assertNotEqual(core._series_identity("nvidia", "other", "NVIDIA GeForce RTX 5090", first)["series_key"],
+                            left["series_key"])
+
     def test_legacy_decisions_and_formals_become_rounds(self):
         with tempfile.TemporaryDirectory() as temp:
             run = Path(temp)
