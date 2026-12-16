@@ -284,12 +284,151 @@ def default_runs_root() -> Path:
     value = os.environ.get("KDA_RUNS_ROOT") or read_config().get("runs_root")
     return Path(str(value)).expanduser() if value else state_home() / "runs"
 
+def _probe_text(command: list[str], timeout: int = 4) -> str | None:
+    try:
+        result = subprocess.run(command, capture_output=True, encoding="utf8", errors="replace",
+                                timeout=timeout, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+_DEVICE_PYTHON_PROBE = (
+    "import importlib.util,sys; "
+    "print(sys.executable) if all(importlib.util.find_spec(m) for m in sys.argv[1:]) "
+    "else sys.exit(1)"
+)
+_NATIVE_PYTHON_PROBE = (
+    "import importlib.util,sys,torch; "
+    "print(sys.executable) if getattr(torch.version, sys.argv[1], None) "
+    "and importlib.util.find_spec('triton') else sys.exit(1)"
+)
+
+
+def _local_devices() -> dict[str, list[dict]]:
+    devices = {}
+    query = _probe_text(["nvidia-smi", "--query-gpu=index,name,uuid,compute_cap",
+                         "--format=csv,noheader,nounits"])
+    nvidia = []
+    for line in (query or "").splitlines():
+        fields = [value.strip() for value in line.split(",")]
+        if len(fields) == 4 and fields[0].isdigit():
+            index, name, uuid, cap = fields
+            nvidia.append({"device": index, "name": name, "uuid": uuid, "compute_cap": cap})
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES")
+    if visible is not None:
+        selectors = set(visible.split(","))
+        nvidia = [item for item in nvidia
+                  if item["device"] in selectors or item["uuid"] in selectors]
+    if nvidia:
+        devices["nvidia"] = nvidia
+    visible = os.environ.get("ASCEND_RT_VISIBLE_DEVICES")
+    selectors = set(visible.split(",")) if visible is not None else None
+    ascend = [{"device": suffix} for path in sorted(Path("/dev").glob("davinci*"))
+              if (suffix := path.name.removeprefix("davinci")).isdigit()
+              and (selectors is None or suffix in selectors)]
+    if ascend:
+        devices["ascend"] = ascend
+    # KFD is also present on AMD GPUs. A Hygon tool or user-specified backend is
+    # needed to identify DCU; never turn generic render nodes into device indexes.
+    if Path("/dev/kfd").exists() and list(Path("/dev/dri").glob("renderD*")):
+        topology = _probe_text(["rocminfo"])
+        names = re.findall(r"^\s*Marketing Name:\s*(.*(?:Hygon|DCU).*)$", topology or "", re.M | re.I)
+        if names:
+            devices["dcu"] = [{"name": name.strip()} for name in names]
+    return devices
+
+
+def discover_environment(*, backend: str | None = None, overrides: dict | None = None) -> dict:
+    """Propose local environment fields without inventing an evaluator or target."""
+    document = dict(overrides or {})
+    selected = backend or document.get("backend")
+    if selected is not None and selected not in {"ascend", *NATIVE_BACKENDS}:
+        raise KdaError("环境 backend 必须是 ascend、nvidia 或 dcu")
+    if backend and document.get("backend") not in (None, backend):
+        raise KdaError("backend 与环境对象不一致")
+    remote = bool(document.get("transport"))
+    inventory = {} if remote else _local_devices()
+    if not selected and len(inventory) == 1:
+        selected = next(iter(inventory))
+    if not selected:
+        return {"complete": False, "environment": document, "devices": inventory,
+                "missing": ["backend"], "errors": []}
+
+    document["backend"] = selected
+    devices = inventory.get(selected, [])
+    if selected in NATIVE_BACKENDS:
+        document.setdefault("reference_kind", "native_pytorch" if selected == "nvidia" else "dcu_native_pytorch")
+    if not remote:
+        if not (document.get("machine_id") or document.get("machine") or document.get("host")):
+            document["machine_id"] = socket.gethostname()
+        if selected == "nvidia":
+            # NVML and CUDA ordinal ordering can differ. Bind detected model
+            # metadata only to UUIDs (not to explicit CUDA ordinals).
+            if document.get("device") in (None, "") and len(devices) == 1:
+                document["device"] = devices[0]["uuid"]
+            selector = str(document.get("device"))
+            match = next((item for item in devices if selector == item["uuid"]), None)
+            if match:
+                document.setdefault("device_identity", {key: match[key] for key in ("name", "uuid", "compute_cap")})
+        if selected in NATIVE_BACKENDS and document.get("device") not in (None, ""):
+            document.setdefault("lock", str(state_home() / f"{selected}-device.lock"))
+        if selected in NATIVE_BACKENDS and not document.get("device_python"):
+            for python in dict.fromkeys(filter(None, (sys.executable, shutil.which("python3"), shutil.which("python")))):
+                if executable := _probe_text([python, "-I", "-c", _NATIVE_PYTHON_PROBE,
+                                               "cuda" if selected == "nvidia" else "hip"]):
+                    document["device_python"] = executable
+                    break
+        if selected == "ascend" and (container := document.get("container")):
+            if not isinstance(container, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", container):
+                raise KdaError("container 必须是 Docker 容器名或 ID")
+            command = ["docker", "exec", container]
+            if document.get("device") in (None, ""):
+                indexes = _probe_text(command + ["sh", "-c", (
+                    'if [ "${ASCEND_RT_VISIBLE_DEVICES+x}" ]; then printf "%s\n" "$ASCEND_RT_VISIBLE_DEVICES"; '
+                    'else for d in /dev/davinci[0-9]*; do '
+                    'if [ -e "$d" ]; then printf "%s\n" "${d#/dev/davinci}"; fi; done; fi'
+                )])
+                if indexes and indexes.isdecimal():
+                    document["device"] = indexes
+            if not document.get("sdk"):
+                sdk = _probe_text(command + ["sh", "-c", (
+                    'for d in "$ASCEND_HOME_PATH" "$ASCEND_TOOLKIT_HOME" /usr/local/Ascend/ascend-toolkit/latest; '
+                    'do if [ -n "$d" ] && [ -f "$d/set_env.sh" ]; then printf "%s\n" "$d"; exit 0; fi; done'
+                )])
+                if sdk:
+                    document["sdk"] = sdk
+            if not document.get("device_python"):
+                if executable := _probe_text(command + ["python3", "-I", "-c", _DEVICE_PYTHON_PROBE,
+                                                         "torch", "triton", "torch_npu"]):
+                    document["device_python"] = executable
+        if selected == "ascend" and document.get("device") not in (None, ""):
+            document.setdefault("lock", str(state_home() / "ascend-device.lock"))
+
+    if remote and not document.get("device_python"):
+        # The legacy top-level field is required but never used by remote native execution.
+        document["device_python"] = sys.executable
+    required = required_environment(document)
+    missing = [key for key in required if document.get(key) in (None, "")]
+    if isinstance(document.get("transport"), dict):
+        missing.extend(f"transport.{key}" for key in TRANSPORT_REQUIRED if not document["transport"].get(key))
+    errors = []
+    if not missing:
+        try:
+            validate_environment(document)
+        except KdaError as error:
+            errors.append(str(error))
+    return {"complete": not (missing or errors), "environment": document, "devices": inventory,
+            "missing": missing, "errors": errors}
+
 
 def configure(
     *,
     distribution: str | Path | None = None,
     environment: str | Path | dict | None = None,
     runs_root: str | Path | None = None,
+    discover: bool = False,
+    backend: str | None = None,
 ) -> dict:
     """持久化分发根与设备环境。
 
@@ -298,6 +437,23 @@ def configure(
     写入状态目录，后续调用即可脱离 Host 环境变量工作。
     """
     current = read_config()
+    discovery = None
+    if discover:
+        if environment is not None and not isinstance(environment, dict):
+            raise KdaError("自动探测接受 environment_json 补充字段；现有环境文件请直接指定 environment")
+        if environment is None:
+            resolved = resolve_distribution(str(distribution) if distribution else None)
+            existing, path = _find_environment(None, resolved)
+            if path and existing is None:
+                raise KdaError(f"环境文件不是 JSON 对象：{path}")
+            if existing is not None and (not backend or backend == (existing.get("backend") or "ascend")):
+                environment = dict(existing, backend=existing.get("backend") or "ascend")
+        discovery = discover_environment(backend=backend, overrides=environment)
+        if not discovery["complete"]:
+            return {"status": "needs_input", "discovery": discovery}
+        environment = discovery["environment"]
+    elif backend is not None:
+        raise KdaError("backend 仅用于自动探测")
     if distribution is not None:
         candidate = Path(distribution).expanduser()
         try:
@@ -335,15 +491,18 @@ def configure(
             raise KdaError(f"运行根不存在：{candidate}")
         current["runs_root"] = str(candidate)
     if not current:
-        raise KdaError("没有可保存的配置；提供 distribution、environment 或 runs_root")
+        raise KdaError("没有可保存的配置；提供 distribution、environment、runs_root 或 discover=True")
     write_json(config_path(), current)
-    return {
+    result = {
         "status": "configured",
         "config": str(config_path()),
         "distribution": current.get("distribution"),
         "environment": current.get("environment"),
         "runs_root": current.get("runs_root"),
     }
+    if discovery is not None:
+        result["discovery"] = {"complete": True}
+    return result
 
 
 def resolve_distribution(explicit: str | None = None) -> Path | None:
@@ -905,12 +1064,7 @@ def hgkda_import_probe(distribution: Path | None, interpreter: str | None = None
     }
 
 
-def environment_document(path: str | Path | dict | None, distribution: Path | None) -> tuple[dict, Path | None]:
-    if isinstance(path, dict):
-        document = dict(path)
-        target = state_home() / "environments" / (sha256_bytes(json.dumps(document, sort_keys=True).encode()) [:16] + ".json")
-        write_json(target, document)
-        return document, target
+def _find_environment(path: str | Path | None, distribution: Path | None) -> tuple[dict | None, Path | None]:
     candidates = []
     if path:
         candidates.append(Path(path).expanduser())
@@ -926,12 +1080,22 @@ def environment_document(path: str | Path | dict | None, distribution: Path | No
     for candidate in candidates:
         if candidate.is_file():
             document = read_json(candidate, default=None)
-            if isinstance(document, dict):
-                return document, candidate.resolve()
-            raise KdaError(f"环境文件不是 JSON 对象：{candidate}")
-    if not candidates:
-        raise KdaError("缺少设备环境；提供 environment 路径或对象，或设置 HGKDA_ENVIRONMENT")
-    raise KdaError("未找到设备环境文件；已尝试：" + ", ".join(str(item) for item in candidates))
+            return (document if isinstance(document, dict) else None), candidate.resolve()
+    return None, None
+
+
+def environment_document(path: str | Path | dict | None, distribution: Path | None) -> tuple[dict, Path]:
+    if isinstance(path, dict):
+        document = dict(path)
+        target = state_home() / "environments" / (sha256_bytes(json.dumps(document, sort_keys=True).encode())[:16] + ".json")
+        write_json(target, document)
+        return document, target
+    document, target = _find_environment(path, distribution)
+    if target is None:
+        raise KdaError("未找到设备环境；先调用 kda_configure(discover=true)，或指定现有环境")
+    if document is None:
+        raise KdaError(f"环境文件不是 JSON 对象：{target}")
+    return document, target
 
 
 
@@ -2879,7 +3043,7 @@ def _device_label(value) -> str | None:
         for key in ("label", "name", "model", "device_name", "gpu"):
             item = value.get(key)
             if isinstance(item, str) and item.strip():
-                parts.append(item.strip())
+                parts.append(_device_label(item))
                 break
         for key in ("arch", "compute_cap", "gfx", "target"):
             item = value.get(key)
@@ -2954,9 +3118,8 @@ def _machine_identity(config: dict | None) -> dict:
 def _device_identity(backend: str | None, value, machine: dict | None = None) -> dict:
     label = _device_label(value)
     backend = str(backend or "unknown").lower()
-    if not label or re.fullmatch(r"\d+(?:,\d+)*", label):
-        label = ("未记录设备" if backend == "unknown"
-                 else f"{backend} device {label or '?'}")
+    if not label or _bare_device(label):
+        label = ("型号未记录" if not label else f"型号未记录（{label}）")
     machine = machine or {"machine": None, "machine_ip": None,
                           "machine_label": "未记录机器", "machine_key": "unknown"}
     device_key = machine["machine_key"] + "|" + backend + "|" + (label or "unknown")
@@ -3900,15 +4063,16 @@ def device_overview(distribution: Path | None = None) -> dict:
 def _run_device_identity(run: Path, config: dict) -> dict:
     backend = config.get("backend")
     value = config.get("device_identity") or config.get("device_label")
-    if not value:
+    if not value or _bare_device(value):
         for directory in sorted(run.glob("formal-*"), key=lambda path: path.stat().st_mtime, reverse=True):
             feedback = read_json(directory / "performance-feedback.json", default=None) or {}
             audit = read_json(directory / "audit-final.json", default=None) or {}
             row = ((audit.get("rows") or [{}])[0] if isinstance(audit, dict) else {}) or {}
-            value = ((feedback.get("result") or {}).get("device")
-                     or row.get("device") or config.get("device"))
-            if value:
-                break
+            recorded = (feedback.get("result") or {}).get("device") or row.get("device")
+            if recorded:
+                value = recorded
+                if not _bare_device(recorded):
+                    break
     return _device_identity(backend, value or config.get("device"),
                             _machine_identity(config))
 
@@ -4091,17 +4255,8 @@ def doctor(distribution: Path | None = None) -> dict:
         value = read_json(Path(entry.get("run_directory", "")) / "config.json", default={}) or {}
         if str(value.get("mode") or "") == "task":
             task_runs += 1
-    document = None
-    for candidate in [
-        *([Path(str(configured_environment)).expanduser()] if configured_environment else []),
-        *([Path(os.environ["HGKDA_ENVIRONMENT"]).expanduser()] if os.environ.get("HGKDA_ENVIRONMENT") else []),
-        *([distribution / "environment.json"] if distribution else []),
-        state_home() / "environment.json",
-    ]:
-        value = read_json(candidate, default=None)
-        if isinstance(value, dict):
-            document = value
-            break
+    document, environment_path = _find_environment(None, distribution)
+    discovery = None if environment_path else discover_environment()
     checks = {
         "distribution": {
             "ok": bool(distribution),
@@ -4127,18 +4282,15 @@ def doctor(distribution: Path | None = None) -> dict:
         "dashboard": dashboard_status(),
         "harness": harness_status(),
         "device": device_check(document),
+        "discovery": discovery,
         "environment": {
             "variable": os.environ.get("HGKDA_ENVIRONMENT"),
             "configured": str(configured_environment) if configured_environment else None,
             "backend": str((document or {}).get("backend") or "ascend"),
             "reference_kind": (document or {}).get("reference_kind"),
             "local": str(state_home() / "environment.json"),
-            "present": any(path.is_file() for path in [
-                *([Path(os.environ["HGKDA_ENVIRONMENT"]).expanduser()] if os.environ.get("HGKDA_ENVIRONMENT") else []),
-                *([Path(str(configured_environment)).expanduser()] if configured_environment else []),
-                *([distribution / "environment.json"] if distribution else []),
-                state_home() / "environment.json",
-            ]),
+            "present": document is not None,
+            "path": str(environment_path) if environment_path else None,
         },
     }
     delivery_ready = all([checks["distribution"]["ok"], probe["ok"], checks["operators"]["ok"]])

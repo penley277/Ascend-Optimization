@@ -493,6 +493,30 @@ class PluginTests(unittest.TestCase):
         self.assertNotEqual(core._series_identity("nvidia", "other", "NVIDIA GeForce RTX 5090", first)["series_key"],
                             left["series_key"])
 
+    def test_device_labels_normalize_model_objects_and_missing_selectors(self):
+        self.assertEqual(core._device_label({"name": "GeForce RTX 5090", "compute_cap": "12.0"}),
+                         "NVIDIA GeForce RTX 5090 · 12.0")
+        for value in ("0", "cuda:0", "hip:0", "npu:0"):
+            with self.subTest(value=value):
+                identity = core._device_identity("nvidia", value)
+                self.assertEqual(identity["device_label"], f"型号未记录（{value}）")
+        self.assertEqual(core._device_identity("nvidia", None)["device_label"], "型号未记录")
+
+    def test_run_prefers_recorded_hardware_over_selector(self):
+        with tempfile.TemporaryDirectory() as temp:
+            run = Path(temp)
+            device = {"name": "NVIDIA GeForce RTX 5090", "compute_cap": "12.0"}
+            write(run / "formal-older/performance-feedback.json", {"result": {"device": device}})
+            write(run / "formal-newer/performance-feedback.json", {"result": {"device": "cuda:0"}})
+            os.utime(run / "formal-older", (100, 100))
+            os.utime(run / "formal-newer", (200, 200))
+            identity = core._run_device_identity(run, {"backend": "nvidia", "device": "0",
+                                                       "device_label": "cuda:0", "machine_id": "zkyd"})
+            self.assertEqual(identity["machine_label"], "zkyd")
+            self.assertEqual(identity["device_label"], "NVIDIA GeForce RTX 5090 · 12.0")
+            explicit = core._run_device_identity(run, {"backend": "nvidia", "device_label": "NVIDIA A100"})
+            self.assertEqual(explicit["device_label"], "NVIDIA A100")
+
     def test_legacy_decisions_and_formals_become_rounds(self):
         with tempfile.TemporaryDirectory() as temp:
             run = Path(temp)
@@ -1030,6 +1054,64 @@ class PluginTests(unittest.TestCase):
                         os.environ.pop(key, None)
                     else:
                         os.environ[key] = value
+
+    def test_discovery_requires_external_harness_before_saving(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"KDA_HOME": temp}), \
+                patch.object(core, "_local_devices", return_value={"nvidia": [
+                    {"device": "3", "name": "NVIDIA GeForce RTX 5090", "uuid": "GPU-fixture", "compute_cap": "12.0"},
+                ]}), patch.object(core, "_probe_text", return_value=sys.executable):
+            harness = Path(temp) / "harness.py"
+            harness.touch()
+            discovery = mcp.call_tool("kda_discover", {})
+            self.assertEqual(discovery["missing"], ["native_harness"])
+            self.assertEqual(discovery["environment"]["device"], "GPU-fixture")
+            self.assertEqual(discovery["environment"]["device_identity"]["name"], "NVIDIA GeForce RTX 5090")
+            configure = {"discover": True, "distribution": str(self.data["distribution"])}
+            self.assertEqual(mcp.call_tool("kda_configure", configure)["status"], "needs_input")
+            self.assertFalse(core.config_path().exists())
+            result = mcp.call_tool("kda_configure", {**configure, "environment_json": {
+                "native_harness": str(harness),
+            }})
+            document, path = core.environment_document(None, self.data["distribution"])
+            self.assertEqual(path, Path(result["environment"]))
+            self.assertEqual(document["device"], "GPU-fixture")
+            self.assertEqual(document["native_harness"], str(harness))
+
+    def test_discovery_never_labels_a_different_or_remote_device(self):
+        inventory = {"nvidia": [
+            {"device": "0", "name": "GPU A", "uuid": "GPU-a", "compute_cap": "8.0"},
+            {"device": "1", "name": "GPU B", "uuid": "GPU-b", "compute_cap": "12.0"},
+        ], "ascend": [{"device": "0"}]}
+        with patch.object(core, "_local_devices", return_value=inventory) as probe, \
+                patch.object(core, "_probe_text", return_value=None):
+            self.assertEqual(core.discover_environment()["missing"], ["backend"])
+            self.assertIn("device", core.discover_environment(backend="nvidia")["missing"])
+            ordinal = core.discover_environment(backend="nvidia", overrides={"device": "1"})
+            self.assertNotIn("device_identity", ordinal["environment"])
+            result = core.discover_environment(backend="nvidia", overrides={"device": "GPU-b"})
+            self.assertEqual(result["environment"]["device_identity"]["name"], "GPU B")
+            self.assertIn("device_python", result["missing"])
+            probe.reset_mock()
+            result = core.discover_environment(backend="nvidia", overrides={"transport": {"ssh_host": "remote"}})
+            probe.assert_not_called()
+            self.assertNotIn("machine_id", result["environment"])
+            self.assertNotIn("device_identity", result["environment"])
+            self.assertIn("transport.container", result["missing"])
+
+    def test_discovery_uses_selected_ascend_container(self):
+        def probe(command):
+            self.assertEqual(command[:3], ["docker", "exec", "ascend-worker"])
+            if command[3] == "python3":
+                return "/opt/venv/bin/python"
+            return "/usr/local/Ascend/sdk" if "set_env.sh" in command[-1] else "7"
+
+        with patch.object(core, "_local_devices", return_value={"ascend": [{"device": "3"}]}), \
+                patch.object(core, "_probe_text", side_effect=probe):
+            result = core.discover_environment(overrides={"container": "ascend-worker", "kgs_server": "http://kgs:9000"})
+            self.assertTrue(result["complete"])
+            self.assertEqual(result["environment"]["device"], "7")
+            self.assertEqual(result["environment"]["device_python"], "/opt/venv/bin/python")
+            self.assertEqual(result["environment"]["sdk"], "/usr/local/Ascend/sdk")
 
     def test_distribution_survives_deleted_cwd(self):
         saved = {key: os.environ.get(key) for key in

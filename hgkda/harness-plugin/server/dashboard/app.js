@@ -347,7 +347,7 @@
     });
   }
 
-  function showOperator(name, seriesKey, deviceKey) {
+  function showOperator(name, seriesKey, deviceKey, machineKey) {
     hideDevices();
     hideOverview();
     state.operatorView = { name: name, detail: null, history: null };
@@ -361,9 +361,9 @@
         state.operatorView.detail = values[0];
         state.operatorView.history = values[1];
         state.history = values[1];
-        if (!state.historySeries && deviceKey) {
+        if (!state.historySeries && (deviceKey || machineKey)) {
           var match = (values[1].series || []).filter(function (item) {
-            return item.device_key === deviceKey;
+            return deviceKey ? item.device_key === deviceKey : item.machine_key === machineKey;
           }).sort(function (a, b) {
             return String(b.last_at || "").localeCompare(String(a.last_at || ""));
           })[0];
@@ -465,7 +465,7 @@
     var header = document.getElementById("devices-header");
     clear(header);
     header.appendChild(el("div", { class: "title" },
-      el("div", { class: "operator", text: "设备视图" }),
+      el("div", { class: "operator", text: "服务器与设备" }),
       el("div", { class: "sub" },
         el("span", { text: data.distribution || "未找到分发根" })
       )
@@ -473,8 +473,8 @@
     var cards = document.getElementById("device-cards");
     clear(cards);
     [
-      ["机器", totals.machines || 0],
-      ["设备", totals.devices || 0],
+      ["服务器", totals.machines || 0],
+      ["设备记录", totals.devices || 0],
       ["算子", totals.operators || 0],
       ["已登记运行", totals.runs || 0],
       ["正式评测点", totals.formal_points || 0]
@@ -487,8 +487,16 @@
     var body = document.getElementById("device-body");
     clear(body);
     document.getElementById("device-empty").hidden = devices.length > 0;
-    devices.forEach(function (device) {
+    devices = devices.slice().sort(function (a, b) {
+      return String(a.machine_key || "").localeCompare(String(b.machine_key || ""))
+        || String(a.device_label || "").localeCompare(String(b.device_label || ""));
+    });
+    devices.forEach(function (device, index) {
       var selected = state.deviceKey === device.key;
+      var firstOnServer = index === 0 || devices[index - 1].machine_key !== device.machine_key;
+      var serverRows = firstOnServer ? devices.filter(function (item) {
+        return item.machine_key === device.machine_key;
+      }).length : 0;
       body.appendChild(el("tr", {
         tabindex: "0",
         "aria-current": selected ? "true" : "false",
@@ -508,8 +516,9 @@
           }
         }
       },
-        el("td", { class: "muted", text: device.machine_label || device.machine || "—" }),
-        el("td", null, el("strong", { text: device.device_label || device.key })),
+        firstOnServer ? el("td", { class: "server-cell", rowspan: String(serverRows),
+          text: device.machine_label || device.machine || "未记录服务器" }) : null,
+        el("td", null, el("strong", { text: deviceLabel(device.device_label) })),
         el("td", { text: device.backend || "—" }),
         el("td", { class: "muted", text: (device.reference_kinds || []).join(" · ") || "—" }),
         el("td", { class: "num", text: String(device.operator_count || 0) }),
@@ -526,7 +535,7 @@
     }
     detail.classList.remove("hidden");
     document.getElementById("device-detail-title").textContent =
-      [chosen.machine_label || chosen.machine, chosen.device_label || chosen.key,
+      [chosen.machine_label || chosen.machine, deviceLabel(chosen.device_label),
        chosen.backend || "backend"].filter(Boolean).join(" · ");
     var operatorBody = document.getElementById("device-operators-body");
     clear(operatorBody);
@@ -636,7 +645,7 @@
           operator: operatorRow.operator,
           seriesKey: item.key,
           machine: item.machine_label || item.machine || "",
-          device: item.device_label || item.device || "",
+          device: deviceLabel(item.device_label),
           best: item.best,
           fullPassed: !!(item.best_point && item.best_point.full_passed)
         });
@@ -747,9 +756,7 @@
       var machine = item
         ? (item.machine_label || item.machine || "")
         : (row.best_machine || "");
-      var device = item
-        ? (item.device_label || item.device || "")
-        : (row.best_device || "");
+      var device = deviceLabel(item ? item.device_label : row.best_device);
       var formalPoints = item ? (item.points || 0) : (row.formal_points || 0);
       var lastAt = item ? item.last_at : row.last_at;
       body.appendChild(el("tr", {
@@ -806,7 +813,7 @@
         el("td", { class: "mono", text: fmtTime(row.timestamp) }),
         el("td", { text: row.operator }),
         el("td", { class: "muted", text: row.machine_label || row.machine || "—" }),
-        el("td", { class: "muted", text: row.device_label || "—" }),
+        el("td", { class: "muted", text: deviceLabel(row.device_label) }),
         el("td", { class: "mono", text: row.round || "—" }),
         el("td", { class: "num " + (row.evidence_verified === false ? "bad" : (row.full_passed ? "ok" : "bad")),
                    text: fmtScore(row.score),
@@ -831,6 +838,12 @@
     loadRun();
   }
 
+  function deviceLabel(value) {
+    if (!value || value === "未记录设备" || / device \?$/.test(value)) return "型号未记录";
+    if (/^(?:(?:cuda|hip|npu):?)?\d+(?:,\d+)*$/.test(value)) return "型号未记录（" + value + "）";
+    return value;
+  }
+
   // ------------------------------------------------------------ 侧栏
 
   function renderSidebar() {
@@ -852,15 +865,19 @@
     if (!runs.length) runList.appendChild(el("li", { class: "empty", text: "尚无运行。" }));
     var groups = {};
     runs.forEach(function (run) {
-      var key = run.device_key || [run.machine_key, run.backend, run.device_label].join("|");
+      var key = run.machine_key || "unknown";
       if (!groups[key]) {
         groups[key] = {
           machine: run.machine_label || run.machine || "",
-          device: run.device_label || "",
-          runs: []
+          runs: [],
+          devices: {}
         };
       }
       groups[key].runs.push(run);
+      var hardware = deviceLabel(run.device_label);
+      if (hardware.indexOf("型号未记录") !== 0) {
+        groups[key].devices[hardware] = true;
+      }
     });
     Object.keys(groups).forEach(function (key) {
       var group = groups[key];
@@ -877,8 +894,11 @@
           }
         }
       },
-        el("span", { class: "machine", text: group.machine || "未记录机器" }),
-        group.device ? el("span", { class: "device-tag", text: group.device }) : null,
+        el("span", { class: "server-heading" },
+          el("span", { class: "machine", text: "服务器 · " + (group.machine || "未记录") }),
+          Object.keys(group.devices).length ? el("span", { class: "server-hardware",
+            text: Object.keys(group.devices).join(" / ") }) : null
+        ),
         el("span", { class: "count", text: String(group.runs.length) }),
         el("span", { class: "chevron", text: collapsed ? "\u25b8" : "\u25be" })
       );
@@ -891,14 +911,17 @@
             el("button", {
               type: "button",
               "aria-current": selected ? "true" : "false",
+              title: run.id,
               on: { click: function () { selectRun(run.id); } }
             },
               el("span", { class: "name", text: run.operator || run.id }),
               el("span", { class: "meta" },
                 runStatusBadge(run.status),
-                el("span", { text: run.id }),
-                el("span", { text: run.policy || "" })
-              )
+                el("span", { text: fmtTime(run.created_at) })
+              ),
+              el("span", { class: "meta run-hardware",
+                text: [run.backend || "后端未记录", deviceLabel(run.device_label)].join(" · ")
+              })
             )
           ));
         });
@@ -919,12 +942,11 @@
     var deviceGroups = {};
     state.runs.forEach(function (run) {
       if (!run.operator) return;
-      var key = run.device_key || "unknown";
+      var key = run.machine_key || "unknown";
       if (!deviceGroups[key]) {
         deviceGroups[key] = {
           key: key,
           machine: run.machine_label || run.machine || "",
-          device: run.device_label || "",
           names: {}
         };
       }
@@ -935,7 +957,7 @@
       var source = deviceGroups[key];
       var rows = operators.filter(function (row) { return source.names[row.operator]; });
       rows.forEach(function (row) { assigned[row.operator] = true; });
-      return { key: key, machine: source.machine, device: source.device,
+      return { key: key, machine: source.machine,
                rows: rows, defaultCollapsed: false };
     });
     var unassigned = operators.filter(function (row) { return !assigned[row.operator]; });
@@ -962,8 +984,8 @@
           }
         }
       },
-        el("span", { class: "machine", text: group.machine || "未记录机器" }),
-        group.device ? el("span", { class: "device-tag", text: group.device }) : null,
+        el("span", { class: "machine", text: group.key === "__unassigned__"
+          ? group.machine : "服务器 · " + (group.machine || "未记录") }),
         el("span", { class: "count", text: String(group.rows.length) }),
         el("span", { class: "chevron", text: collapsed ? "\u25b8" : "\u25be" })
       );
@@ -979,7 +1001,7 @@
               title: row.status || "",
               on: {
                 click: function () {
-                  showOperator(row.operator, null,
+                  showOperator(row.operator, null, null,
                                group.key === "__unassigned__" ? null : group.key);
                 }
               }
@@ -1018,18 +1040,22 @@
     if (!operators.ok) {
       blockers.push(["算子交付", operators.path ? (operators.path + " 缺少 index.json") : "未找到 operators/index.json"]);
     }
-    if (!environment.present && !state.runs.length) {
-      warnings.push(["设备环境", "未找到环境文件；执行 kda_advance 的设备动作前必须提供。"]);
+    if (!environment.present) {
+      warnings.push(["设备环境", environment.path ? "现有环境文件不是有效的 JSON 对象。" : "未保存设备环境；浏览交付与历史不受影响。"]);
     }
     if (!blockers.length && !warnings.length) { box.hidden = true; return; }
     box.hidden = false;
 
     box.appendChild(el("h2", { text: blockers.length ? "还需要配置 HG-KDA" : "设备环境尚未配置" }));
-    box.appendChild(el("p", {
-      text: blockers.length
-        ? "以下检查未通过。在会话中调用 kda_configure 保存分发根或设备环境，配置写入插件状态目录并立即生效；修改后点击“重新检查”。环境变量仍可作为临时覆盖。"
-        : "浏览交付与历史不需要设备；开始预检或正式评测前，需要提供设备环境 JSON。"
-    }));
+    var discovery = checks.discovery;
+    if (discovery) {
+      var draft = discovery.environment || {};
+      var model = draft.device_identity && draft.device_identity.name;
+      var backends = Object.keys(discovery.devices || {});
+      var detected = [draft.machine_id, draft.backend, model].filter(Boolean).join(" · ");
+      if (detected || backends.length) warnings.push(["探测结果", detected || backends.join(" / ")]);
+      if ((discovery.missing || []).length) warnings.push(["待补充", discovery.missing.join("、")]);
+    }
     var list = el("ul");
     blockers.concat(warnings).forEach(function (row) {
       list.appendChild(el("li", null,
@@ -1038,20 +1064,12 @@
       ));
     });
     box.appendChild(list);
-    if (blockers.length || warnings.length) {
-      box.appendChild(el("pre", {
-        text: `# 会话中（推荐，立即生效）
-kda_configure(distribution="/path/to/Ascend-Optimization")
-kda_configure(environment="/path/to/ascend-910b.json")
-
-# 或命令行
-python3 server/kda_cli.py configure --distribution /path/to/Ascend-Optimization --environment /path/to/ascend-910b.json
-
-# 或环境变量（需要重启 Host）
-export HGKDA_DISTRIBUTION=/path/to/Ascend-Optimization
-export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
-      }));
-      box.appendChild(el("p", { text: "保存配置后点击“重新检查”，无需重启；只有修改 Host 环境变量才需要重启 Host 或 MCP 会话。也可以先在会话中调用 kda_doctor 查看完整结果。" }));
+    var commands = [];
+    if (!distribution.ok) commands.push('kda_configure(distribution="/path/to/Ascend-Optimization")');
+    if (!environment.present) commands.push('kda_configure(discover=true)');
+    if (commands.length) {
+      box.appendChild(el("p", { text: "请在 dsh 会话中让 agent 调用以下工具。插件会探测本机环境，只需补充未发现的配置；保存后可点击“重新检查”。" }));
+      box.appendChild(el("pre", { text: commands.join("\n") }));
     }
     box.appendChild(el("div", { class: "onboarding-actions" },
       el("button", {
@@ -1115,8 +1133,8 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
       fact("最佳合格", best ? fmtScore(best.score) : "—", "big"),
       fact("当前源码", shortSha(run.source_sha256)),
       fact("参考", run.reference_kind || "—"),
-      fact("机器", run.machine_label || run.machine || "—"),
-      fact("设备", run.device_label || run.device || "—"),
+      fact("服务器", run.machine_label || run.machine || "—"),
+      fact("设备", deviceLabel(run.device_label)),
       fact("轮次", String(summary.rounds || 0)),
       fact("正式评测", String(summary.formals || 0)),
       fact("证据校验",
@@ -1190,8 +1208,8 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     addSummary(box, "阈值", run.threshold === null || run.threshold === undefined ? "—" : fmtScore(run.threshold));
     addSummary(box, "策略", run.policy || "—");
     addSummary(box, "后端", run.backend || "ascend");
-    addSummary(box, "机器", run.machine_label || run.machine || "—");
-    addSummary(box, "设备", run.device_label || run.device || "—");
+    addSummary(box, "服务器", run.machine_label || run.machine || "—");
+    addSummary(box, "设备", deviceLabel(run.device_label));
     addSummary(box, "创建时间", fmtTime(run.created_at));
     if (run.start_source) addSummary(box, "起点来源", startSourceLabel(run.start_source));
 
@@ -1218,7 +1236,7 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
 
   function seriesLabel(item) {
     var machine = item && (item.machine_label || item.machine);
-    var device = (item && (item.device_label || item.device_key)) || "设备未知";
+    var device = deviceLabel(item && item.device_label);
     var kind = (item && item.reference_kind) || "参考";
     return (machine ? machine + " · " : "") + device + " · " + kind;
   }
@@ -1443,8 +1461,8 @@ export HGKDA_ENVIRONMENT=/path/to/ascend-910b.json`
     if (row.hypothesis) lines.push(row.hypothesis.slice(0, 160));
     if (row.reference_kind) lines.push("参考 " + row.reference_kind);
     if (row.backend) lines.push("后端 " + row.backend);
-    if (row.machine_label || row.machine) lines.push("机器 " + (row.machine_label || row.machine));
-    if (row.device_label) lines.push("设备 " + row.device_label);
+    if (row.machine_label || row.machine) lines.push("服务器 " + (row.machine_label || row.machine));
+    if (row.device_label) lines.push("设备 " + deviceLabel(row.device_label));
     if (row.series_key) lines.push("系列 " + row.series_key);
     if (row.source_sha256) lines.push("源码 " + shortSha(row.source_sha256));
     if (row.evidence_verified === false) lines.push("证据绑定失败：声明源码与 candidate.py 不一致");

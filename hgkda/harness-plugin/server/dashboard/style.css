@@ -297,6 +297,10 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
 .operator-group-head .count { margin-left: auto; font-family: var(--mono); }
 .operator-group-head .chevron { width: 12px; text-align: center; color: var(--muted); }
 .operator-group-list { list-style: none; margin: 0; padding: 4px 0 0 8px; display: flex; flex-direction: column; gap: 3px; }
+.run-hardware { overflow-wrap: anywhere; }
+.server-cell { vertical-align: top; font-weight: 650; }
+.server-heading { display: flex; flex-direction: column; min-width: 0; text-align: left; }
+.server-hardware { font-size: 10.5px; overflow-wrap: anywhere; color: var(--muted); }
 .history-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 .history-controls select { background: var(--surface); color: var(--fg); border: 1px solid var(--border); border-radius: 5px; padding: 4px 7px; font: inherit; font-size: 11.5px; max-width: 320px; }
 .legend { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 11.5px; }

@@ -36,12 +36,16 @@ def parser() -> argparse.ArgumentParser:
     commands = root.add_subparsers(dest="command", required=True)
 
     commands.add_parser("doctor", help="检查安装、交付、dashboard 与设备环境")
+    probe = commands.add_parser("discover", help="探测本机设备环境，不写入配置")
+    probe.add_argument("--backend", choices=("ascend", "nvidia", "dcu"))
 
     configure = commands.add_parser("configure", help="持久化分发根与设备环境")
     configure.add_argument("--distribution")
     configure.add_argument("--environment")
     configure.add_argument("--environment-json")
     configure.add_argument("--runs-root")
+    configure.add_argument("--discover", action="store_true", help="探测本机并补全 --environment-json")
+    configure.add_argument("--backend", choices=("ascend", "nvidia", "dcu"))
     configure.add_argument("--show", action="store_true")
 
     operators = commands.add_parser("operators", help="列出算子或读取单个算子交付")
@@ -147,13 +151,17 @@ def main(argv=None) -> int:
     try:
         if args.command == "doctor":
             return emit(core.doctor(), args.pretty)
+        if args.command == "discover":
+            return emit(core.discover_environment(backend=args.backend), args.pretty)
         if args.command == "configure":
-            if args.show or not (args.distribution or args.environment or args.environment_json or args.runs_root):
+            if args.show or not (args.distribution or args.environment or args.environment_json or args.runs_root or args.discover or args.backend):
                 return emit({"config": str(core.config_path()), "values": core.read_config()}, args.pretty)
             environment = (read_json_argument(args.environment_json)
                            if args.environment_json else args.environment)
-            return emit(core.configure(distribution=args.distribution, environment=environment,
-                                       runs_root=args.runs_root), args.pretty)
+            result = core.configure(distribution=args.distribution, environment=environment,
+                                    runs_root=args.runs_root, discover=args.discover, backend=args.backend)
+            emit(result, args.pretty)
+            return 2 if result["status"] == "needs_input" else 0
         if args.command == "operators":
             distribution = core.resolve_distribution()
             if args.operator:

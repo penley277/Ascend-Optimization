@@ -9,6 +9,7 @@
 - **多子代理 swarm**：按独立 run 并行搜索，或在单个 run 内串行执行 analyst/author/reviewer；每个 run 保留独立候选、trace、审查和正式评测。
 - **前端**：本地只读 dashboard，展示流程阶段、轮次、决策证据、源码 diff、正式评测、事件时间线和优化历史。
 - **历史**：跨运行汇总交付起点、正式评测点、最佳包络与未计分尝试，保留源码与运行身份。
+- **服务器导航**：侧栏按服务器汇总运行与算子，服务器名与设备型号分层显示；“服务器与设备”页集中展示各服务器的设备记录。缺少硬件型号的历史记录保留设备选择器，并显示“型号未记录”。
 
 候选源码仍由模型生成；插件不代写目标算子实现，也不把预检或静态筛查当作性能结论。
 
@@ -55,6 +56,26 @@ flowchart LR
 - **身份优先**：决策绑定修改前源码 SHA，审查绑定当前候选 SHA，评测按源码 SHA 归档；前端展示 SHA、运行与轮次，不以曲线平滑替代证据。
 - **显式动作**：工具一次执行一个 runtime 动作；`kda_launch` 只是启动另一个受约束的 harness 会话，不内嵌自动重试、静默提交或伪造评测。
 
+## 依赖与工具链
+
+| 组件 | 版本或能力要求 | 用途 |
+| --- | --- | --- |
+| Python | 3.10+ | MCP server、runtime、打包检查和离线测试 |
+| Node.js | 18+，与 `package.json` 的 `engines.node` 一致 | dsh Host 加载插件；开发时执行 JavaScript 语法检查 |
+| npm | 随所用 Node.js 工具链提供 | 将插件打包为 `.tgz` |
+| GNU Make | 开发与发布命令入口 | 执行仓库根目录的 `Makefile` |
+| DeepSeek Harness（dsh） | 支持 `dsh.bundle`、`dsh.client` 与 `dsh plugin --profile` | 安装插件并提供 Host 与桌面界面 |
+| dsh Host 服务 | `mcpManager`、`skills`、dashboard 代理使用的 `webServer` | 注册 MCP、加载 skill、提供同源 dashboard |
+| dsh 浏览器模块 | React、`@deepseek-ai/dsh-client-ui-layout`、`@deepseek-ai/dsh-client-ui-sidebar` | 由 dsh 提供面板与侧栏集成 |
+| HG-KDA 分发目录 | 包含 `hgkda/` 与 `operators/` | 配置为 `distribution`，供 runtime 读取源码与交付 |
+
+Python 服务端只使用标准库，`package.json` 没有额外的 npm 安装依赖。React 和上述 dsh 服务由宿主加载。获取源码后可直接运行 `make dsh-check` 与 `make dsh-test`。模型调用还需要在所用 dsh profile 中配置模型提供方及凭据；原生子代理需要 Host 提供 `subagent` 工具。
+
+设备侧依赖按工作流准备。Ascend 使用 CANN、采集工具、运行容器与 KGS 服务；NVIDIA 使用匹配驱动的 CUDA、PyTorch/Triton 与固定 native harness；海光 DCU 使用匹配的 DTK、PyTorch/Triton 与固定 native harness。Nsight、rocprof 等工具用于相应的 profiling 动作。远程 native 执行还需要 SSH 客户端、可访问的设备服务器及配置的容器环境。具体字段见[后端参考](skills/kernel-design/references/backends.md)。
+
+Makefile 适用于 Linux、macOS 和 WSL 等提供 GNU Make 与 POSIX shell 的环境。Windows 原生终端可使用下文列出的 `npm pack`、`dsh plugin` 与 Python 命令。
+
+
 ## 安装
 
 在仓库根目录添加本地 marketplace，再安装插件：
@@ -80,22 +101,16 @@ omp --plugin-dir ./Ascend-Optimization/hgkda/harness-plugin
 
 ## 首次配置
 
-插件安装在 profile 的 `node_modules` 下，不能从 cwd 找到分发仓库；先保存分发根（设备动作前再保存环境）：
+先让插件探测本机，不需要准备环境 JSON：
 
 ```text
-kda_configure(distribution="/path/to/Ascend-Optimization")
-kda_configure(environment="/path/to/ascend-910b.json")
+kda_discover()
+kda_configure(distribution="/path/to/Ascend-Optimization", discover=true)
 ```
 
-等价命令行：
+或在仓库根目录执行 `make dsh-discover` 和 `make dsh-configure`。未能确定时返回 `needs_input`，通过 `environment_json` 补充缺项，插件合并新探测的字段并保存完整结果。例如 `kda_configure(discover=true, backend="nvidia", environment_json={"native_harness": "/path/to/harness.py"})`。已有 JSON 可直接用 `environment` 传入。
 
-```bash
-python3 /path/to/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py \
-  configure --distribution /path/to/Ascend-Optimization \
-  --environment /path/to/ascend-910b.json
-```
-
-配置写入 `KDA_HOME/config.json`，立即生效，不需要重启 Host。环境变量仍可临时覆盖；环境文件按 `backend` 校验：Ascend 需要 `container`、`device`、`device_python`、`sdk`、`lock`、`kgs_server`，NVIDIA/海光 DCU 需要 `device`、`device_python`、`native_harness`、`reference_kind`（可附 `transport` 走远程服务器）。
+插件不会猜测 KGS 地址、评测器或远程容器。多设备时不默认选择第一张卡；Ascend 在明确指定的 Docker 容器内探测，DCU 设备索引需要明确指定。配置保存在 `KDA_HOME/config.json`，生成的设备环境保存在 `KDA_HOME/environments/`；`HGKDA_ENVIRONMENT` 可以覆盖默认环境。
 
 ## 配置
 
@@ -124,7 +139,8 @@ python3 /path/to/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py \
 | 工具 | 作用 | 读/写 |
 | --- | --- | --- |
 | `kda_doctor` | 检查分发根、hgkda 导入、operators、dashboard、harness、环境文件 | 只读 |
-| `kda_configure` | 持久化分发根与设备环境到 `KDA_HOME/config.json` | 写插件状态目录 |
+| `kda_discover` | 探测本地设备与环境字段并报告缺项 | 只读 |
+| `kda_configure` | 探测并保存完整环境，或持久化现有配置 | 写插件状态目录 |
 | `kda_operators` | 列出算子索引或读取单个交付详情 | 只读 |
 | `kda_wiki_search` | 元数据过滤后做有界正文检索，返回 `matched_in` 与 snippet，支持 offset 分页 | 只读 |
 | `kda_start` | 交付算子 prepare，或通用 `task.json` 建运行；可用 `start_from` 从既有运行的精确源码热启动 | 写运行目录与登记表 |
@@ -508,28 +524,50 @@ python3 /opt/Ascend-Optimization/hgkda/harness-plugin/server/kda_cli.py doctor -
 - `package.json` 的 `dsh.client` 与 `exports["./client"]` 指向 `client.cjs`；浏览器半区在 DSH 左侧栏注册 `HG-KDA` 全局面板，主区域以同源 iframe 打开 `/hgkda/dashboard/`。
 - `index.js` 在 Host 的 `webServer` 上注册 `/hgkda` 前缀路由（路由路径不带尾部斜杠），覆盖 `/hgkda/dashboard/` 页面、`/hgkda/dashboard/api/*` 与静态资源，把面板代理到 MCP server 内的 dashboard。面板不直接访问 dashboard 端口。
 
-打包（无编译步骤）：
+在仓库根目录打包并安装到 `desktop` profile。先启动一次 Desktop 初始化该 profile，退出后执行安装，再重新打开。
+
+```bash
+make dsh-pack
+make dsh-install DSH_PROFILE=desktop
+make dsh-list DSH_PROFILE=desktop
+```
+
+`dsh-pack` 会检查工具版本、JavaScript 语法、插件版本一致性与 MCP 导入，并运行离线插件测试，然后调用 `npm pack`。归档名从 `package.json` 获取，默认写入仓库根目录 `dist/`。`dsh-install` 包含相同的检查与打包流程。
+
+独立打包和安装也可直接使用工具命令。从插件目录执行：
 
 ```bash
 cd hgkda/harness-plugin
 npm pack --pack-destination ../../dist
-# -> ../../dist/hgkda-kernel-design-0.8.14.tgz
-```
-
-本地桌面版：先启动一次 Desktop 初始化 `desktop` profile，完全退出后安装，再重新打开：
-
-```bash
 dsh plugin --profile desktop add ../../dist/hgkda-kernel-design-0.8.14.tgz
 dsh plugin --profile desktop list
 ```
+
+远端 Host 使用对应的 profile，在远端仓库根目录运行 `make dsh-install DSH_PROFILE=remote`。若 `dsh` 未加入 PATH，可传入 Desktop 自带的 Node 与 CLI，路径按实际安装位置替换：
+
+```bash
+PATH="$HOME/.dsh-desktop/runtime/bin:$PATH" \
+make dsh-install DSH_PROFILE=remote \
+  DSH="$HOME/.dsh-desktop/runtime/bin/node $HOME/.dsh-desktop/dependencies/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+```
+
+首次保存控制端配置时，在仓库根目录运行：
+
+```bash
+make dsh-discover
+make dsh-configure
+make dsh-doctor
+```
+
+`dsh-configure` 默认使用当前仓库作为分发根并探测设备。可用 `DISTRIBUTION` 覆盖分发根，`BACKEND` 限定后端，或 `ENVIRONMENT` 指定现有 JSON 并跳过探测。使用自定义状态目录的 Host 应向 make 传入同一 `KDA_HOME`。
 
 重新打开后，左侧栏出现 `HG-KDA` 面板；Host 同时注册 MCP 工具 `mcp__hgkda__kda_*` 与 skill `kernel-design`（可直接 `/kernel-design` 调起）。
 
 首次使用：
 
-1. 打开左侧 `HG-KDA` 面板，在会话中调用 `kda_configure(distribution=...)` 保存分发根；设备动作前再保存 `environment`。也可以改为在启动 DSH 的环境中设置 `HGKDA_DISTRIBUTION`、`HGKDA_ENVIRONMENT`，然后完全重启 Host。
+1. 打开左侧 `HG-KDA` 面板，在会话中调用 `kda_configure(distribution=..., discover=true)`；如果结果列出缺失字段，只补齐这些字段。
 2. 打开左侧 `HG-KDA` 面板。面板会自动检查 Host 与 MCP server；dashboard 尚未启动或 MCP 仍在连接时会在几秒后自动重试，无需手动刷新。
-3. 如果分发根或设备环境缺失，dashboard 顶部会显示“还需要配置 HG-KDA”，列出失败项和可直接复制的 `kda_configure` / CLI 命令。保存后点“重新检查”，不需要重启。
+3. 如果分发根或设备环境缺失，dashboard 顶部会列出问题、探测结果和可复制的 `kda_configure` 调用。保存后点“重新检查”，不需要重启。
 4. 在会话中依次调用 `kda_doctor`、`kda_operators`、`kda_start`。算子视图也会提示对应的 `kda_start` 调用。
 
 #### Windows 桌面远程 SSH 运行
@@ -621,15 +659,42 @@ omp --plugin-dir ./hgkda/harness-plugin
 - dashboard 能打开并显示流程、轮次与历史。
 - 版本号、tag 和 catalog 条目一致；`python3 scripts/check_versions.py` 通过。
 - 不在仓库内创建运行目录或设备状态。
-- CI：`.github/workflows/hgkda-plugin.yml` 运行插件测试、hgkda 包测试、JS 语法与版本一致性。
+- CI：`.github/workflows/hgkda-plugin.yml` 通过 Makefile 运行插件检查与测试，并执行 hgkda 包测试及知识索引检查。
 
 ## 开发与测试
 
+从仓库根目录运行：
+
 ```bash
-cd hgkda/harness-plugin
-python3 -m unittest discover -s tests -v
-python3 server/kda_cli.py doctor --pretty
+make help
+make dsh-check dsh-test
 ```
+
+| 目标 | 行为 |
+| --- | --- |
+| `dsh-deps` | 检查 Python 3.10+、Node.js 18+ 和 npm 可用性 |
+| `dsh-check` | 依赖检查、三个 JavaScript 入口语法、版本一致性与 MCP 导入检查 |
+| `dsh-test` | 插件离线单元测试 |
+| `dsh-pack` | 执行检查与测试，创建 npm 归档 |
+| `dsh-install` | 打包并调用 dsh 安装到指定 profile |
+| `dsh-list` | 列出指定 profile 的插件 |
+| `dsh-discover` | 只读探测本机设备与可自动填充的环境字段 |
+| `dsh-configure` | 探测并保存完整环境，或使用指定环境文件 |
+| `dsh-doctor` | 检查当前配置、runtime 与设备环境 |
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PYTHON` | `python3` | Python 可执行文件路径 |
+| `NODE` | `node` | Node.js 可执行文件路径 |
+| `NPM` | `npm` | npm 命令，可附带参数 |
+| `DSH` | `dsh` | dsh 命令，可指定 Node 与 CLI 路径组合 |
+| `DSH_PROFILE` | `desktop` | 安装和查询的目标 profile |
+| `DIST_DIR` | 仓库根 `dist/` | 归档输出目录，支持相对或绝对路径 |
+| `DISTRIBUTION` | 当前仓库根 | `dsh-configure` 保存的分发根 |
+| `ENVIRONMENT` | 空 | `dsh-configure` 保存的设备环境 JSON 路径 |
+| `BACKEND` | 自动判断 | `dsh-discover` / `dsh-configure` 的目标后端 |
+
+例如 `make dsh-pack DIST_DIR=/tmp/hgkda-dist PYTHON=/path/to/venv/bin/python`。仅查看安装命令可运行 `make -n dsh-install DSH_PROFILE=remote`。
 
 测试使用临时运行目录和合成 trace，不连接设备、不调用 KGS，也不安装第三方依赖。
 

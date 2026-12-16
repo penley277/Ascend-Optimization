@@ -46,21 +46,31 @@ RUN = {"type": "string", "description": "运行 id、运行目录或 latest；�
 
 TOOLS = [
     _tool(
+        "kda_discover", "探测设备环境",
+        "探测本机可见设备、服务器身份、设备索引和可用 Python/工具路径；不会猜测 native harness、KGS、Ascend 容器或远程 SSH 合同。",
+        {"type": "object", "properties": {
+            "backend": {"type": "string", "enum": ["ascend", "nvidia", "dcu"]}
+        }, "additionalProperties": False},
+        read_only=True,
+    ),
+    _tool(
         "kda_doctor", "HG-KDA 环境检查",
-        "检查分发根、hgkda 导入、operators 交付、dashboard、无头 harness、设备环境与 NVIDIA/DCU 设备节点。",
+        "检查分发根、hgkda 导入、operators 交付、dashboard、无头 harness、设备环境与设备自动探测。",
         {"type": "object", "properties": {}, "additionalProperties": False},
         read_only=True,
     ),
     _tool(
         "kda_configure", "保存 HG-KDA 配置",
-        "把分发根和设备环境持久化到插件状态目录，后续调用不再依赖 Host 环境变量。分发根必须包含 hgkda/ 与 operators/；环境按 backend 校验（Ascend 六字段，或 NVIDIA/DCU 原生评测字段；原生评测可附 transport 走远程服务器）。",
+        "持久化分发根与设备环境；discover=true 时先探测本机设备和 runtime 字段，缺失外部 harness、KGS、容器或 SSH 合同时返回需补充字段。",
         {
             "type": "object",
             "properties": {
                 "distribution": {"type": "string", "description": "含 hgkda/ 与 operators/ 的分发根"},
-                "environment": {"type": "string", "description": "Device environment JSON path"},
-                "environment_json": {"type": "object", "description": "Inline device environment object"},
+                "environment": {"type": "string", "description": "现有设备环境 JSON 路径"},
+                "environment_json": {"type": "object", "description": "显式设备环境对象"},
                 "runs_root": {"type": "string", "description": "新运行的默认根目录（仓库外）"},
+                "discover": {"type": "boolean", "description": "自动探测本机设备与 runtime 字段"},
+                "backend": {"type": "string", "enum": ["ascend", "nvidia", "dcu"], "description": "限制探测后端；省略时按可见设备选择"},
             },
             "additionalProperties": False,
         },
@@ -365,6 +375,9 @@ def summarize(name: str, result: dict) -> str:
                              + (f" · {item.get('error')}" if item.get("error") else ""))
             elif key == "environment":
                 lines.append(f"- 环境文件: {'已找到' if item.get('present') else '未找到'}")
+                discovery = checks.get("discovery") or {}
+                if discovery.get("missing"):
+                    lines.append("  自动探测待补充：" + "、".join(discovery["missing"]))
             elif key == "state_home":
                 lines.append(f"- 状态目录: {item.get('path')}")
             elif key == "config":
@@ -388,6 +401,9 @@ def summarize(name: str, result: dict) -> str:
                 lines.append(f"- {key}: {'ok' if item.get('ok') else 'fail'} {item.get('path') or ''}")
         return "\n".join(lines)
     if name == "kda_configure":
+        if result.get("status") == "needs_input":
+            discovery = result["discovery"]
+            return "环境未保存；请补充：" + "、".join(discovery["missing"] + discovery["errors"])
         lines = [f"配置已保存：{result.get('config')}"]
         if result.get("distribution"):
             lines.append(f"- 分发根：{result['distribution']}")
@@ -563,13 +579,16 @@ def default_run(args: dict) -> str | None:
 
 def call_tool(name: str, args: dict) -> dict:
     args = args or {}
+    if name == "kda_discover":
+        return core.discover_environment(backend=args.get("backend"))
     if name == "kda_doctor":
         return core.doctor()
     if name == "kda_configure":
         environment = (args.get("environment_json")
                        if args.get("environment_json") is not None else args.get("environment"))
         return core.configure(distribution=args.get("distribution"), environment=environment,
-                              runs_root=args.get("runs_root"))
+                              runs_root=args.get("runs_root"), discover=bool(args.get("discover")),
+                              backend=args.get("backend"))
     if name == "kda_operators":
         distribution = core.resolve_distribution()
         operator = args.get("operator")

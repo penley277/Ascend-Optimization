@@ -42,11 +42,11 @@ Not for: rewriting frozen evidence, inventing device configuration, or replacing
 
 1. Call `kda_doctor`. For delivery, require `distribution.ok` and `hgkda_import.ok`; for pure task mode, `mode=task` is sufficient.
 2. Call `kda_operators` for delivery or read the task operator; confirm the source SHA.
-3. Validate the environment for the selected backend. Never guess container, device, or service values.
-4. Persist user-provided paths with `kda_configure` (`distribution`, `environment`, `runs_root`). Environment variables still override.
+3. If no effective environment is configured for a delivery, call `kda_discover`, then `kda_configure(discover=true)` with the distribution and any confirmed overrides. Use `environment_json` to supply only missing fields. Do not guess the backend, device, container, harness, or service when the probe cannot resolve them.
+4. Persist confirmed paths with `kda_configure` (`distribution`, `environment`, `runs_root`). Environment variables still override.
 5. For a local native run, confirm `device.ok` and visible `/dev/nvidia*` (NVIDIA) or `/dev/kfd` plus `/dev/dri/renderD*` (Hygon DCU). With a `transport` block, `kda_doctor` probes the remote SSH host and container instead; confirm both show `ok`. A sandboxed Host without device or network access must be relaunched outside bwrap. The skill does not elevate privileges.
 
-Missing distribution or environment: stop and ask the user for the path. Do not synthesize configuration.
+Use known paths and detected facts first. Ask only for missing or ambiguous fields that the host cannot determine. Do not require the user to author an environment JSON file.
 
 ## Run layout
 
@@ -178,6 +178,7 @@ See `references/swarm.md` for the full plan, start, status, advance, select, and
 | Tool | Purpose |
 | --- | --- |
 | `kda_doctor` | installation, delivery, dashboard, harness, environment, device nodes |
+| `kda_discover` | probe local hardware and return environment fields and gaps |
 | `kda_configure` | persist distribution, environment, runs root |
 | `kda_wiki_search` | metadata-filtered wiki search with bounded body scan, snippets and paging |
 | `kda_operators` | delivery index or a single operator |

@@ -18,16 +18,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Plugin tests
-        run: python3 -m unittest discover -s hgkda/harness-plugin/tests -v
+      - name: Plugin checks and tests
+        run: make dsh-check dsh-test
       - name: HGKDA package tests
         run: PYTHONPATH=hgkda/src python3 -m unittest discover -s development/tests/hgkda
-      - name: JavaScript syntax
-        run: |
-          node --check hgkda/harness-plugin/index.js
-          node --check hgkda/harness-plugin/client.cjs
-          node --check hgkda/harness-plugin/server/dashboard/app.js
-      - name: Version consistency
-        run: python3 hgkda/harness-plugin/scripts/check_versions.py
       - name: Knowledge index freshness
         run: PYTHONPATH=hgkda/src python3 -m hgkda.knowledge_build --check
